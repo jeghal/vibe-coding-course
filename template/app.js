@@ -116,7 +116,7 @@ $$('.main > .lesson ol.quiz').forEach((ol,qi)=>{
    body.innerHTML=`<div class="qz-ch">${x.ch.map((c,i)=>`<button class="qz-opt" data-i="${i}"></button>`).join('')}</div><div class="qz-fb"></div>`;
    body.querySelectorAll('.qz-opt').forEach((b,i)=>{b.textContent=x.ch[i];b.onclick=()=>{
     const good=i===x.ok;res[k]=good;body.querySelectorAll('.qz-opt').forEach((o,j)=>{o.disabled=true;if(j===x.ok)o.classList.add('ok');else if(j===i)o.classList.add('bad')});
-    body.querySelector('.qz-fb').innerHTML=`<p class="${good?'qz-good':'qz-bad'}">${good?'إجابة صحيحة':'ليست هذه'}</p>${x.a?`<div class="qz-a">${x.a}</div>`:''}<button class="qz-btn qz-main">${pos<order.length-1?'السؤال التالي':'النتيجة'}</button>`;
+    body.querySelector('.qz-fb').innerHTML=`<p class="${good?'qz-good':'qz-bad'}">${good?'إجابة صحيحة':'ليست هذه'}</p>${x.a&&!good?`<div class="qz-a">${x.a}</div>`:''}<button class="qz-btn qz-main">${pos<order.length-1?'السؤال التالي':'النتيجة'}</button>`;
     box.querySelector('.qz-dots').outerHTML=dots();
     body.querySelector('.qz-main').onclick=next;body.querySelector('.qz-main').focus()}})}
   else if(mode==='self'){
