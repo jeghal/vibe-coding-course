@@ -1,5 +1,5 @@
 <article class="lesson" id="lesson-24">
-<h1>الدرس الرابع والعشرون: PostgreSQL — الانتقال من Database داخل ملف إلى Database Server</h1>
+<h1>الدرس الرابع والعشرون (أ): الإعداد والاتصال وData Layer</h1>
 
 <div class="objectives">
 <strong>المكتسبات القبلية:</strong> SQLite وSQL وFastAPI وAuthentication وAuthorization وEnvironment Variables.<br><br>
@@ -19,8 +19,6 @@
 <li>استخدام <code>RETURNING</code>.</li>
 <li>فهم Transactions وCommit وRollback.</li>
 <li>إنشاء علاقات بين Users وTasks.</li>
-<li>فهم مفهوم Migration دون إدخال ORM بعد.</li>
-<li>تحويل MyTasks تدريجيًا من SQLite إلى PostgreSQL.</li>
 </ul>
 </div>
 
@@ -908,504 +906,7 @@ database.update_task(...)</code></pre>
 <tr><td>File DB</td><td>Database Server</td></tr>
 </table>
 
-<h2>50. لا تنقل tasks.db إلى PostgreSQL بالنسخ</h2>
-
-<p>
-PostgreSQL ليست File format نفسها.
-</p>
-
-<p>
-نقل البيانات الحقيقي يحتاج Migration/Data Import.
-</p>
-
-<h2>51. Migration — المفهوم</h2>
-
-<p>
-Migration هي تغيير Versioned في Schema:
-</p>
-
-<pre><code>v1 → create users
-v2 → create tasks
-v3 → add created_at
-v4 → add index
-</code></pre>
-
-<p>
-في هذا الدرس نكتفي بالمفهوم ولا ندخل Migration Framework بعد.
-</p>
-
-<h2>52. لماذا CREATE TABLE IF NOT EXISTS ليست Migration كاملة؟</h2>
-
-<p>
-إذا Table موجودة ثم أردت إضافة Column:
-</p>
-
-<pre><code>CREATE TABLE IF NOT EXISTS</code></pre>
-
-<p>
-لن تعدّل Table الموجودة تلقائيًا.
-</p>
-
-<div class="checkpoint">
-إنشاء Schema لأول مرة شيء، وتطوير Schema عبر الزمن شيء آخر.
-</div>
-
-<h2>Migration عملية بدون ORM — SQL Versioned</h2>
-<p>بما أن مشروعنا يستعمل Raw SQL، يمكن تنظيم تغييرات Schema في Files مرقمة بدل تعديل Production يدويًا:</p>
-<pre><code>backend/
-└── migrations/
-    ├── 001_initial.sql
-    └── 002_add_task_priority.sql</code></pre>
-<p>مثال <code>002_add_task_priority.sql</code>:</p>
-<pre><code>ALTER TABLE tasks
-ADD COLUMN priority VARCHAR(10)
-NOT NULL DEFAULT 'normal';
-
-ALTER TABLE tasks
-ADD CONSTRAINT tasks_priority_check
-CHECK (
-    priority IN (
-        'low',
-        'normal',
-        'high'
-    )
-);</code></pre>
-<p>اختبر Migration أولًا على Development/Test Database:</p>
-<pre><code>psql "YOUR_DATABASE_URL" -f migrations/002_add_task_priority.sql</code></pre>
-<div class="flow">Schema change → new numbered migration → test → backup if data matters → apply once → record deployed version</div>
-<div class="danger">لا تعِد تشغيل Migration غير مصممة للتكرار بلا فهم، ولا تعدل Migration قديمة طُبقت على Production؛ أنشئ Version جديدة.</div>
-<div class="note">في مشروع أكبر يمكن استعمال Migration Tool متخصصة. هنا نتعلم المبدأ أولًا لأننا نستعمل Raw SQL.</div>
-
-<h2>53. Development Database</h2>
-
-<p>
-استخدم Database مخصصة للتطوير.
-</p>
-
-<pre><code>mytasks_dev</code></pre>
-
-<p>
-ولا تختبر حذف Tables على Production.
-</p>
-
-<h2>54. Test Database</h2>
-
-<p>
-لاحقًا يمكن إنشاء:
-</p>
-
-<pre><code>mytasks_test</code></pre>
-
-<p>
-حتى لا تفسد بيانات Development أثناء Tests.
-</p>
-
-<h2>55. لا تضع Production Credentials على جهاز مشترك</h2>
-
-<p>
-استخدم Environment Secrets مخصصة لكل Environment.
-</p>
-
-<div class="flow">
-Development
-≠ Testing
-≠ Production
-</div>
-
-<h2>56. PostgreSQL Roles</h2>
-
-<p>
-PostgreSQL تستخدم Roles لإدارة Login وPrivileges.
-</p>
-
-<p>
-User التطبيق يجب أن تملك فقط ما تحتاجه داخل Database التطبيق.
-</p>
-
-<h2>57. لا تستخدم postgres داخل DATABASE_URL للتطبيق</h2>
-
-<div class="danger">
-حساب Administrator قوي أكثر مما يحتاجه تطبيق Web عادي.
-</div>
-
-<h2>58. Constraints في Database</h2>
-
-<p>
-استمر في:
-</p>
-
-<pre><code>NOT NULL
-UNIQUE
-FOREIGN KEY
-PRIMARY KEY</code></pre>
-
-<p>
-Validation في Python لا تلغي أهمية Database Constraints.
-</p>
-
-<h2>59. Unique Username</h2>
-
-<p>
-حتى لو FastAPI تفحص:
-</p>
-
-<pre><code>get_user_by_username()</code></pre>
-
-<p>
-Database نفسها يجب أن تحتوي:
-</p>
-
-<pre><code>UNIQUE</code></pre>
-
-<p>
-لأن Requests متزامنة قد تصل في الوقت نفسه.
-</p>
-
-<h2>60. Exception عند UNIQUE violation</h2>
-
-<p>
-في Production يجب التعامل مع Database Integrity Errors المناسبة بدل الاعتماد فقط على pre-check.
-</p>
-
-<p>
-سنغطي Error Handling الأعمق مع Testing والتنظيم الاحترافي.
-</p>
-
-
-<h2>معالجة UNIQUE violation في Psycopg فعليًا</h2>
-<pre><code>from psycopg.errors import (
-    UniqueViolation
-)
-
-
-try:
-    user = database.create_user(
-        username,
-        password_hash
-    )
-except UniqueViolation:
-    raise HTTPException(
-        status_code=409,
-        detail=(
-            "Username already exists"
-        )
-    )</code></pre>
-<div class="note">المكان الدقيق يعتمد على Transaction وحدود Layers، لكن الفكرة لم تعد نظرية: Integrity Error المتوقعة تتحول إلى HTTP Response مفهومة.</div>
-
-<h2>61. Index — الفكرة</h2>
-
-<p>
-Index تساعد Database على إيجاد Rows بسرعة في بعض Queries.
-</p>
-
-<p>
-مثلاً:
-</p>
-
-<pre><code>WHERE user_id = %s
-ORDER BY id</code></pre>
-
-<p>
-قد تستفيد لاحقًا من Index مناسبة عندما تكبر البيانات.
-</p>
-
-<h2>62. لا تضف Index لكل Column</h2>
-
-<div class="warning">
-Indexes تسرّع بعض القراءات لكنها تستهلك مساحة وتزيد تكلفة الكتابة. أضفها بناءً على Queries الفعلية، لا تلقائيًا.
-</div>
-
-<h2>63. Connection Pool — المفهوم</h2>
-
-<p>
-فتح Connection جديدة لكل Request يمكن أن يصبح مكلفًا عند الحمل العالي.
-</p>
-
-<p>
-Connection Pool تحتفظ بمجموعة Connections يعاد استخدامها.
-</p>
-
-<div class="note">
-Psycopg لديها Pool منفصلة يمكن استعمالها، لكننا لن ندخلها الآن حتى نفهم الاتصال الأساسي أولًا.
-</div>
-
-<h2>64. لماذا لا نضيف Pool الآن؟</h2>
-
-<p>
-لأن هدفنا:
-</p>
-
-<div class="flow">
-FastAPI
-→ PostgreSQL
-→ SQL
-→ Transactions
-</div>
-
-<p>
-وليس Performance Tuning بعد.
-</p>
-
-<h2>65. Async PostgreSQL؟</h2>
-
-<p>
-Psycopg تدعم Async أيضًا.
-</p>
-
-<p>
-لكن تطبيقنا التعليمي يستخدم Routes بسيطة وCode synchronous.
-</p>
-
-<p>
-لن نضيف Async Database لمجرد أنها تبدو أكثر احترافًا.
-</p>
-
-<h2>66. Debugging: connection refused</h2>
-
-<p>افحص:</p>
-
-<ul>
-<li>هل PostgreSQL Service تعمل؟</li>
-<li>هل Host صحيح؟</li>
-<li>هل Port صحيح؟</li>
-<li>هل Server تستمع للاتصال المطلوب؟</li>
-</ul>
-
-<h2>67. Debugging: password authentication failed</h2>
-
-<p>افحص:</p>
-
-<ul>
-<li>Username.</li>
-<li>Password.</li>
-<li>Database URL.</li>
-<li>هل تتصل بالـServer الصحيحة؟</li>
-</ul>
-
-<p>
-لا تطبع Password في Logs.
-</p>
-
-<h2>68. Debugging: database does not exist</h2>
-
-<p>
-تأكد من:
-</p>
-
-<pre><code>database name</code></pre>
-
-<p>
-داخل <code>DATABASE_URL</code>.
-</p>
-
-<h2>69. Debugging: relation does not exist</h2>
-
-<p>
-PostgreSQL قد تقول:
-</p>
-
-<pre><code>relation "tasks" does not exist</code></pre>
-
-<p>افحص:</p>
-
-<ul>
-<li>هل نفذت create_tables؟</li>
-<li>هل أنت داخل Database الصحيحة؟</li>
-<li>هل Table في Schema متوقعة؟</li>
-</ul>
-
-<h2>70. Debugging: Placeholder Error</h2>
-
-<p>
-إذا نقلت Query من SQLite كما هي:
-</p>
-
-<pre><code>WHERE id = ?</code></pre>
-
-<p>
-لن تعمل كما تتوقع مع Psycopg.
-</p>
-
-<p>
-استعمل:
-</p>
-
-<pre><code>WHERE id = %s</code></pre>
-
-<h2>71. Debugging Transaction failed</h2>
-
-<p>
-إذا Statement فشلت داخل Transaction، يجب أن تنتهي Transaction بـRollback قبل متابعة العمل على نفس Connection.
-</p>
-
-<p>
-Context Manager تتولى ذلك في Pattern الذي نستعمله.
-</p>
-
-<h2>72. Debugging عبر psql</h2>
-
-<p>
-إذا لا تعرف هل المشكلة FastAPI أم Database:
-</p>
-
-<pre><code>psql -h localhost -U mytasks_user -d mytasks</code></pre>
-
-<p>ثم:</p>
-
-<pre><code>SELECT id, username
-FROM users;</code></pre>
-
-<p>
-إذا Query تعمل في psql فالاتصال وSchema موجودان، وننتقل لفحص Python.
-</p>
-
-<h2>73. \dt</h2>
-
-<p>داخل psql:</p>
-
-<pre><code>\dt</code></pre>
-
-<p>
-تعرض Tables في Search Path الحالي.
-</p>
-
-<h2>74. \d tasks</h2>
-
-<pre><code>\d tasks</code></pre>
-
-<p>
-تعرض Columns وConstraints ومعلومات Table.
-</p>
-
-<h2>75. لا تشغّل DELETE عشوائيًا في psql</h2>
-
-<div class="danger">
-Terminal Database قوية. راجع <code>WHERE</code> قبل UPDATE أو DELETE، واستعمل Development Database للتجارب.
-</div>
-
-<h2>76. Test الانتقال من SQLite</h2>
-
-<p>
-اختبر Contract نفسها:
-</p>
-
-<table>
-<tr><th>Endpoint</th><th>المتوقع</th></tr>
-<tr><td>Register</td><td>201</td></tr>
-<tr><td>Login</td><td>Token</td></tr>
-<tr><td>GET /tasks</td><td>Tasks المستخدم</td></tr>
-<tr><td>POST /tasks</td><td>201 + Task</td></tr>
-<tr><td>PUT /tasks/{id}</td><td>Updated Task</td></tr>
-<tr><td>DELETE /tasks/{id}</td><td>Success</td></tr>
-<tr><td>Cross-user access</td><td>Fails</td></tr>
-</table>
-
-<h2>77. API Contract يجب ألا تتغير</h2>
-
-<p>
-Frontend React لا يجب أن تعرف هل Backend تستخدم:
-</p>
-
-<pre><code>SQLite
-or
-PostgreSQL</code></pre>
-
-<p>
-إذا بقيت API Contract نفسها.
-</p>
-
-<div class="success">
-هذه قوة الفصل بين Client وBackend وData Layer.
-</div>
-
-<h2>78. Prompt جيد للانتقال من SQLite</h2>
-
-<pre><code>Context:
-I have a working FastAPI app
-using raw sqlite3 in database.py.
-
-Goal:
-Migrate the data layer to PostgreSQL
-using Psycopg 3.
-
-Constraints:
-- keep FastAPI routes unchanged
-- no ORM
-- use DATABASE_URL from environment
-- use psycopg[binary]
-- use dict_row
-- use %s parameters
-- never build SQL with f-strings
-- keep ownership checks
-- preserve API response fields
-- use transactions safely
-
-Before coding:
-list every SQLite-specific line
-that must change.</code></pre>
-<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>السياق:<br>لدي تطبيق FastAPI يعمل<br>ويستخدم sqlite3 مباشرة في database.py.</p><p>الهدف:<br>انقل طبقة البيانات إلى PostgreSQL<br>باستخدام Psycopg 3.</p><p>القيود:<br>- لا تغيّر الـRoutes في FastAPI<br>- بدون ORM<br>- استخدم DATABASE_URL من بيئة التشغيل<br>- استخدم psycopg[binary]<br>- استخدم dict_row<br>- استخدم %s للـParameters<br>- لا تبنِ SQL بـf-strings أبدًا<br>- احتفظ بالتحقق من الملكية<br>- احتفظ بحقول ردود الـAPI<br>- استخدم الـTransactions بأمان</p><p>قبل كتابة الكود:<br>اذكر كل سطر خاص بـSQLite<br>يجب أن يتغير.</p></div></details>
-
-<h2>79. Prompt لمراجعة PostgreSQL Security</h2>
-
-<pre><code>Review my PostgreSQL connection code.
-
-Check:
-1. credentials are not hard-coded
-2. app does not use a superuser
-3. parameters use %s correctly
-4. no SQL string interpolation
-5. connections close correctly
-6. transactions commit/rollback safely
-7. ownership filters remain in queries
-
-Do not add an ORM.</code></pre>
-<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع كود الاتصال بـPostgreSQL عندي.</p><p>افحص:<br>1. أن بيانات الدخول ليست مكتوبة داخل الكود<br>2. أن التطبيق لا يستخدم مستخدمًا بصلاحيات كاملة (Superuser)<br>3. أن الـParameters تستخدم %s بشكل صحيح<br>4. عدم دمج النصوص داخل SQL<br>5. أن الاتصالات تُغلق بشكل صحيح<br>6. أن الـTransactions تنفذ commit أو rollback بأمان<br>7. أن شروط الملكية ما زالت في الـQueries</p><p>لا تضف ORM.</p></div></details>
-
-<h2>80. Prompt لمراجعة Schema</h2>
-
-<pre><code>Review this PostgreSQL schema.
-
-Check:
-- primary keys
-- NOT NULL
-- UNIQUE username
-- BOOLEAN done
-- foreign key tasks.user_id
-- delete behavior
-- field lengths
-- whether any constraint is missing
-
-Do not add indexes unless you can
-justify them from an actual query.</code></pre>
-<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع هيكل قاعدة البيانات (Schema) في PostgreSQL.</p><p>افحص:<br>- الـPrimary Keys<br>- NOT NULL<br>- أن username فريد (UNIQUE)<br>- أن done من نوع BOOLEAN<br>- الـForeign Key في tasks.user_id<br>- ما يحدث عند الحذف<br>- أطوال الحقول<br>- هل ينقص أي قيد</p><p>لا تضف Indexes إلا إذا استطعت<br>تبريرها بـQuery فعلي.</p></div></details>
-
-<h2>81. Prompt Debugging</h2>
-
-<pre><code>My FastAPI app cannot use PostgreSQL.
-
-DATABASE_URL:
-[redacted - do not include password]
-
-Error:
-[paste traceback]
-
-psql test:
-[works / fails]
-
-Relevant connection code:
-[paste]
-
-Please separate the diagnosis into:
-1. PostgreSQL server
-2. credentials
-3. database name
-4. Python driver
-5. SQL/schema
-
-Give one check at a time.</code></pre>
-<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>تطبيق FastAPI عندي لا يستطيع استخدام PostgreSQL.</p><p>DATABASE_URL:<br>[مخفي، لا تضع كلمة المرور]</p><p>الخطأ:<br>[الصق الـTraceback]</p><p>اختبار psql:<br>[يعمل أو يفشل]</p><p>كود الاتصال المعني:<br>[الصقه]</p><p>من فضلك قسّم التشخيص إلى:<br>1. خادم PostgreSQL<br>2. بيانات الدخول<br>3. اسم قاعدة البيانات<br>4. مكتبة Python (Driver)<br>5. SQL أو الـSchema</p><p>أعطني فحصًا واحدًا في كل مرة.</p></div></details>
-
-<h2>82. تمرين سهل</h2>
+<h2>50. تمرين سهل</h2>
 
 <div class="exercise">
 اتصل بـPostgreSQL من <code>psql</code> ثم نفذ:
@@ -1414,7 +915,7 @@ SELECT current_user;</code></pre>
 وتأكد أنك داخل User وDatabase التطبيق.
 </div>
 
-<h2>83. تمرين Python</h2>
+<h2>51. تمرين Python</h2>
 
 <div class="exercise">
 أنشئ Script صغيرة تتصل عبر <code>DATABASE_URL</code> وتنفذ:
@@ -1422,7 +923,7 @@ SELECT current_user;</code></pre>
 باستخدام <code>with psycopg.connect(...)</code>.
 </div>
 
-<h2>84. تمرين Parameters</h2>
+<h2>52. تمرين Parameters</h2>
 
 <div class="exercise">
 حوّل:
@@ -1432,7 +933,7 @@ WHERE id = ?</code></pre>
 من SQLite إلى Psycopg بشكل صحيح، مع تمرير القيمة منفصلة.
 </div>
 
-<h2>85. تمرين RETURNING</h2>
+<h2>53. تمرين RETURNING</h2>
 
 <div class="exercise">
 أنشئ Task بواسطة:
@@ -1443,7 +944,7 @@ WHERE id = ?</code></pre>
 واطبع Dictionary الناتجة.
 </div>
 
-<h2>86. تحدٍّ</h2>
+<h2>54. تحدٍّ</h2>
 
 <div class="exercise">
 حوّل <code>database.py</code> كاملة من SQLite إلى PostgreSQL مع الإبقاء على:
@@ -1456,7 +957,7 @@ WHERE id = ?</code></pre>
 </ul>
 </div>
 
-<h2>87. تحدٍّ Transactions</h2>
+<h2>55. تحدٍّ Transactions</h2>
 
 <div class="exercise">
 أنشئ تجربة Development فقط:
@@ -1468,7 +969,7 @@ WHERE id = ?</code></pre>
 </ol>
 </div>
 
-<h2>88. اختبار ذاتي</h2>
+<h2>56. اختبار ذاتي</h2>
 
 <ol class="quiz">
 <li data-choices="SQLite قاعدة بيانات في ملف، وPostgreSQL Database Server مستقلة|SQLite Server مستقلة، وPostgreSQL ملف|لا فرق بينهما" data-answer="0">ما الفرق الأساسي بين SQLite وPostgreSQL؟</li>
@@ -1480,7 +981,6 @@ WHERE id = ?</code></pre>
 <li data-choices="إرجاع بيانات Row بعد INSERT أو UPDATE أو DELETE مباشرة|إلغاء العملية|إعادة تشغيل Database" data-answer="0">ما فائدة RETURNING؟</li>
 <li data-choices="جمع عدة عمليات كوحدة واحدة تنجح أو تفشل معًا|نسخ Database|تسريع Query واحدة" data-answer="0">ما وظيفة Transaction؟</li>
 <li data-choices="COMMIT تثبت التغييرات، وROLLBACK تلغي Transaction غير المكتملة|COMMIT تلغي، وROLLBACK تثبت|كلاهما يحذف Table" data-answer="0">ما الفرق بين COMMIT وROLLBACK؟</li>
-<li data-choices="لأن Least Privilege أفضل ويقلل أثر أي اختراق للتطبيق|لأنه أبطأ|لأن Superuser لا يستطيع القراءة" data-answer="0">لماذا لا يستخدم التطبيق PostgreSQL Superuser؟</li>
 </ol>
 
 <details class="details">
@@ -1495,96 +995,36 @@ WHERE id = ?</code></pre>
 <li>إرجاع بيانات Row بعد INSERT/UPDATE/DELETE مباشرة.</li>
 <li>جمع عدة عمليات كوحدة نجاح أو فشل.</li>
 <li>COMMIT تثبت التغييرات، ROLLBACK تلغي Transaction غير المكتملة.</li>
-<li>لأن Least Privilege أفضل ويقلل أثر أي اختراق للتطبيق.</li>
 </ol>
 </details>
 
-<h2>89. مهمة المشروع</h2>
+<h2>57. مهمة المشروع</h2>
 
 <div class="exercise">
-<p>حوّل MyTasks Backend الحالية إلى PostgreSQL.</p>
-
-<p><strong>الإعداد:</strong></p>
+<p>انقل Data Layer في MyTasks إلى PostgreSQL:</p>
 <ul>
-<li>Database: <code>mytasks</code>.</li>
-<li>User خاصة بالتطبيق.</li>
-<li><code>DATABASE_URL</code> في Environment.</li>
-<li><code>psycopg[binary]</code>.</li>
+<li>Database اسمها <code>mytasks</code> وUser خاصة بالتطبيق، لا postgres.</li>
+<li><code>DATABASE_URL</code> في Environment، لا في الكود.</li>
+<li><code>psycopg[binary]</code> مع <code>dict_row</code> و<code>%s</code> و<code>RETURNING</code>.</li>
+<li>users وtasks بـIdentity وBOOLEAN وForeign Key.</li>
+<li>Routes في <code>main.py</code> لا تتغير.</li>
 </ul>
-
-<p><strong>Schema:</strong></p>
-<ul>
-<li>users.</li>
-<li>tasks.</li>
-<li>Identity Primary Keys.</li>
-<li>UNIQUE username.</li>
-<li>BOOLEAN done.</li>
-<li>Foreign Key user_id.</li>
-</ul>
-
-<p><strong>Code:</strong></p>
-<ul>
-<li>نفس Data Layer Functions.</li>
-<li><code>%s</code> Parameters.</li>
-<li><code>dict_row</code>.</li>
-<li><code>RETURNING</code>.</li>
-<li>Transactions آمنة.</li>
-<li>لا Credentials في Git.</li>
-</ul>
-
-<p><strong>Regression Tests:</strong></p>
-<ul>
-<li>Register.</li>
-<li>Login.</li>
-<li>Current User.</li>
-<li>CRUD كاملة.</li>
-<li>Persistence.</li>
-<li>Cross-user access.</li>
-</ul>
-
-<p>بعد النجاح:</p>
-
 <pre><code>git add .
 git diff --staged
-git commit -m "Migrate MyTasks database to PostgreSQL"</code></pre>
+git commit -m "Move data layer to PostgreSQL"</code></pre>
 </div>
 
-<h2>90. جسر إلى الدرس القادم</h2>
+<h2>58. جسر إلى الدرس القادم</h2>
 
 <p>
-أصبح لدينا الآن Stack قوية:
-</p>
-
-<div class="flow">
-React
-→ FastAPI
-→ PostgreSQL
-</div>
-
-<p>
-لكن مع نمو المشروع ستصبح الملفات والمسؤوليات أكثر تعقيدًا.
+التطبيق الآن يقرأ ويكتب في PostgreSQL. لكن المشروع الحقيقي يحتاج أكثر من ذلك: Schema تتغير مع الوقت، وDatabase للاختبار منفصلة، وأخطاء اتصال يجب تشخيصها.
 </p>
 
 <p>
-في الدرس القادم سننظم التطبيق كـFull-Stack Project:
+في الدرس القادم (24ب): Migrations، وDevelopment وTest Databases، وRoles، وConstraints، وIndex، وDebugging.
 </p>
 
-<pre><code>frontend/
-backend/
-routers/
-models/
-schemas/
-services?
-database/
-config/
-clear boundaries
-</code></pre>
-
-<p>
-وسنتعلم كيف ننظم المشروع دون الوقوع في Overengineering.
-</p>
-
-<h2>91. خلاصة الدرس</h2>
+<h2>59. خلاصة الدرس</h2>
 
 <div class="summary">
 <strong>PostgreSQL</strong> → Database Server علائقية قوية.<br>
@@ -1593,18 +1033,14 @@ clear boundaries
 <strong>dict_row</strong> → Rows كDictionaries.<br>
 <strong>%s</strong> → Placeholder المستخدمة مع Psycopg Parameters.<br>
 <strong>IDENTITY</strong> → IDs تولدها Database.<br>
-<strong>BOOLEAN</strong> → نوع منطقي حقيقي.<br>
 <strong>RETURNING</strong> → إرجاع Rows المعدلة مباشرة.<br>
-<strong>Transaction</strong> → مجموعة عمليات كوحدة واحدة.<br>
-<strong>COMMIT</strong> → تثبيت التغييرات.<br>
-<strong>ROLLBACK</strong> → إلغاء Transaction عند الفشل.<br>
+<strong>Transaction</strong> → COMMIT تثبت، ROLLBACK تلغي.<br>
 <strong>Foreign Key</strong> → علاقة بين Tables مع Integrity.<br>
-<strong>Migration</strong> → تغيير Versioned في Schema عبر الزمن.<br>
-<strong>قاعدة Vibe Coding:</strong> لا تقبل انتقالًا آليًا من SQLite إلى PostgreSQL إذا غيّر API Contract أو أزال Ownership أو أدخل Credentials داخل الكود أو استبدل Parameters بString interpolation.
+<strong>قاعدة Vibe Coding:</strong> لا تقبل من AI SQL مبنية بـf-string، ولا Credentials داخل الكود.
 </div>
 
 <div class="lesson-nav">
 <a class="nav-btn nav-next" href="#lesson-23">الدرس السابق: Security Fundamentals</a>
-<a class="nav-btn nav-next" href="#lesson-25">الدرس التالي: تنظيم مشروع Full-Stack</a>
+<a class="nav-btn nav-next" href="#lesson-24b">الدرس التالي: Migrations والبيئات والـDebugging</a>
 </div>
 </article>

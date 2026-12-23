@@ -1,5 +1,5 @@
 <article class="lesson" id="lesson-25">
-<h1>الدرس الخامس والعشرون: تنظيم مشروع Full‑Stack — بنية واضحة بدون Overengineering</h1>
+<h1>الدرس الخامس والعشرون (أ): البنية: Backend وFrontend</h1>
 
 <div class="objectives">
 <strong>المكتسبات القبلية:</strong> React وFastAPI وPostgreSQL وAuthentication وAuthorization وSecurity.<br><br>
@@ -14,8 +14,6 @@
 <li>تنظيم React إلى Components وAPI Modules بدون مبالغة.</li>
 <li>تقليل Circular Imports.</li>
 <li>تحديد اتجاه Dependencies داخل المشروع.</li>
-<li>إجراء Refactor هيكلية مع الحفاظ على السلوك نفسه.</li>
-<li>مراجعة Refactor أنجزتها AI باستخدام Git Diff واختبارات Regression.</li>
 </ul>
 </div>
 
@@ -899,535 +897,7 @@ apiCall1()</code></pre>
 وجودها يساعد على جعل المجلدات Packages واضحة، رغم أن Python الحديثة تدعم Namespace Packages أيضًا.
 </p>
 
-<h2>40. تشغيل Backend بعد التنظيم</h2>
-
-<p>
-من Folder <code>backend</code>:
-</p>
-
-<pre><code>fastapi dev app/main.py</code></pre>
-
-<p>
-أو حسب إعداد مشروعك الحالي.
-</p>
-
-<p>
-المهم أن Import Paths تتوافق مع مكان التشغيل.
-</p>
-
-<h2>41. Import Errors بعد نقل الملفات</h2>
-
-<p>
-أكثر Bug شائعة بعد Refactor هي:
-</p>
-
-<pre><code>ModuleNotFoundError
-ImportError</code></pre>
-
-<p>
-ابدأ بـ:
-</p>
-
-<ul>
-<li>Current Working Directory.</li>
-<li>اسم Package.</li>
-<li>Import path.</li>
-<li>وجود الملفات فعلًا.</li>
-</ul>
-
-<h2>42. لا تصلح Import بإضافة sys.path عشوائيًا</h2>
-
-<div class="danger">
-لا تجعل الحل الأول هو تعديل <code>sys.path</code> يدويًا في كل ملف. أصلح Package Structure وWorking Directory أولًا.
-</div>
-
-<h2>43. Refactor خطوة بخطوة</h2>
-
-<p>
-لا تنقل كل المشروع دفعة واحدة.
-</p>
-
-<div class="flow">
-1. move schemas
-→ test
-→ commit
-
-2. move task routes
-→ test
-→ commit
-
-3. move auth routes
-→ test
-→ commit
-
-4. centralize config
-→ test
-→ commit
-</div>
-
-<h2>44. لماذا Commit صغيرة؟</h2>
-
-<p>
-إذا انكسر المشروع بعد Step 3، تعرف أين تبحث.
-</p>
-
-<h2>45. Refactor لا تغير Contract</h2>
-
-<p>
-هذه Endpoints يجب أن تبقى كما هي:
-</p>
-
-<pre><code>POST /register
-POST /token
-GET /users/me
-GET /tasks
-POST /tasks
-PUT /tasks/{id}
-DELETE /tasks/{id}</code></pre>
-
-<p>
-Frontend لا يجب أن تتأثر بمجرد إعادة تنظيم Files.
-</p>
-
-<h2>46. Regression Testing بعد كل نقل</h2>
-
-<p>اختبر:</p>
-
-<ul>
-<li>Register.</li>
-<li>Login.</li>
-<li>GET tasks.</li>
-<li>POST task.</li>
-<li>PUT task.</li>
-<li>DELETE task.</li>
-<li>Cross-user denial.</li>
-</ul>
-
-<h2>47. API Contract كحاجز أمان للتنظيم</h2>
-
-<div class="checkpoint">
-إذا تغيرت Folder Structure لكن Endpoints وResponses بقيت نفسها، فهذا Refactor داخلية جيدة غالبًا.
-</div>
-
-<h2>48. README صغيرة مفيدة</h2>
-
-<p>
-في Root المشروع يمكن إنشاء:
-</p>
-
-<pre><code>README.md</code></pre>
-
-<p>
-تحتوي:
-</p>
-
-<ul>
-<li>ما المشروع؟</li>
-<li>كيف تشغل Backend؟</li>
-<li>كيف تشغل Frontend؟</li>
-<li>ما Environment Variables المطلوبة؟</li>
-<li>ما أوامر الاختبار؟</li>
-</ul>
-
-<h2>49. README لا تحتوي Secrets</h2>
-
-<p>مثال صحيح:</p>
-
-<pre><code>DATABASE_URL=postgresql://USER:PASSWORD@HOST:PORT/DB</code></pre>
-
-<p>
-وليس Credentials حقيقية.
-</p>
-
-<h2>50. env.example</h2>
-
-<p>
-مفيد إنشاء:
-</p>
-
-<pre><code>.env.example</code></pre>
-
-<p>بقيم Placeholder:</p>
-
-<pre><code>DATABASE_URL=
-JWT_SECRET_KEY=</code></pre>
-
-<p>
-حتى يعرف المطور ما المطلوب بدون كشف القيم الحقيقية.
-</p>
-
-<h2>51. Root .gitignore</h2>
-
-<pre><code>backend/.env
-backend/.venv/
-frontend/.env
-frontend/node_modules/
-__pycache__/
-*.pyc</code></pre>
-
-<h2>52. هل نضع tasks.db الآن؟</h2>
-
-<p>
-بعد PostgreSQL لم نعد نستخدم SQLite كSource of Truth.
-</p>
-
-<p>
-أي File قديمة:
-</p>
-
-<pre><code>tasks.db</code></pre>
-
-<p>
-يجب ألا تبقى كمصدر بيانات موازٍ.
-</p>
-
-<h2>53. Source of Truth واحدة</h2>
-
-<div class="flow">
-PostgreSQL = persistent data source
-</div>
-
-<p>
-ولا نخلطها مع SQLite القديمة.
-</p>
-
-<h2>54. هل نحتاج monorepo؟</h2>
-
-<p>
-البنية الحالية:
-</p>
-
-<pre><code>mytasks/
-├── frontend/
-└── backend/</code></pre>
-
-<p>
-هي Monorepo بسيطة لأن Frontend وBackend في Repository واحدة.
-</p>
-
-<p>
-هذا مناسب لمشروعنا.
-</p>
-
-<h2>55. هل نحتاج Repositoryين؟</h2>
-
-<p>
-ليس الآن.
-</p>
-
-<p>
-Repository واحدة أسهل للتعلم والتنسيق.
-</p>
-
-<h2>56. هل نحتاج Docker الآن؟</h2>
-
-<div class="warning">
-لا. يمكن إضافته لاحقًا إذا كان Deployment أو Team Workflow يحتاجه. لا نضيف Docker لمجرد أن المشروع أصبح Full‑Stack.
-</div>
-
-<h2>57. هل نحتاج Microservices؟</h2>
-
-<p>
-قطعًا لا لهذا المشروع.
-</p>
-
-<p>
-لدينا Application واحدة، وBackend واحدة، وDatabase واحدة.
-</p>
-
-<h2>58. Monolith منظمة أفضل من Microservices مبكرة</h2>
-
-<div class="flow">
-organized monolith
-&gt;
-premature microservices
-</div>
-
-<h2>59. ما هو Overengineering؟</h2>
-
-<p>
-إضافة تعقيد لا يحل مشكلة حالية.
-</p>
-
-<p>أمثلة:</p>
-
-<ul>
-<li>10 Layers لتطبيق Tasks صغير.</li>
-<li>Event Bus بلا Events حقيقية.</li>
-<li>Repository Interface بلا أكثر من Implementation واحدة.</li>
-<li>Dependency Injection Container كامل بلا حاجة.</li>
-</ul>
-
-<h2>60. قاعدة عملية</h2>
-
-<p>
-أضف Abstraction عندما:
-</p>
-
-<ul>
-<li>هناك تكرار حقيقي.</li>
-<li>هناك مسؤولية واضحة تحتاج فصلًا.</li>
-<li>هناك أكثر من مكان يستعمل نفس المنطق.</li>
-<li>التغيير الحالي أصبح صعبًا بدون الفصل.</li>
-</ul>
-
-<h2>61. لا تضف Abstraction لأن AI قالت «Scalable»</h2>
-
-<div class="warning">
-كلمة Scalable لا تكفي كتبرير. اسأل: أي مشكلة حالية تحلها هذه الطبقة؟ وما تكلفة إضافتها؟
-</div>
-
-<h2>62. Prompt جيد لتنظيم Backend</h2>
-
-<pre><code>Context:
-I have a working FastAPI + PostgreSQL app.
-Everything works, but main.py is too large.
-
-Goal:
-Refactor only the structure.
-
-Target:
-- app/main.py
-- app/config.py
-- app/database.py
-- app/auth.py
-- app/schemas/
-- app/routers/
-
-Constraints:
-- preserve all endpoints
-- preserve request/response fields
-- no new features
-- no ORM
-- no service layer unless clearly needed
-- no Docker
-- no microservices
-- keep security behavior unchanged
-
-Before editing:
-show the dependency direction
-and a file-move plan.</code></pre>
-<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>السياق:<br>لدي تطبيق FastAPI مع PostgreSQL يعمل.<br>كل شيء يعمل، لكن main.py كبير جدًا.</p><p>الهدف:<br>أعد تنظيم البنية فقط.</p><p>الهدف النهائي:<br>- app/main.py<br>- app/config.py<br>- app/database.py<br>- app/auth.py<br>- app/schemas/<br>- app/routers/</p><p>القيود:<br>- احتفظ بكل الـEndpoints<br>- احتفظ بحقول الطلبات والردود<br>- بدون ميزات جديدة<br>- بدون ORM<br>- بدون طبقة Services إلا إذا كانت ضرورية بوضوح<br>- بدون Docker<br>- بدون Microservices<br>- لا تغيّر سلوك الأمان</p><p>قبل التعديل:<br>اعرض اتجاه الاعتماد بين الملفات<br>وخطة نقل الملفات.</p></div></details>
-
-<h2>63. Prompt لمراجعة Overengineering</h2>
-
-<pre><code>Review this proposed architecture.
-
-For every folder/layer:
-- what responsibility does it own?
-- which current problem does it solve?
-- what code would live there?
-- can it be removed without hurting clarity?
-
-Mark each as:
-- necessary now
-- useful soon
-- premature</code></pre>
-<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع هذه البنية المقترحة.</p><p>لكل مجلد أو طبقة:<br>- ما المسؤولية التي يملكها؟<br>- أي مشكلة حالية يحلها؟<br>- أي كود سيوضع فيه؟<br>- هل يمكن حذفه دون أن يقل الوضوح؟</p><p>صنّف كلًّا منها:<br>- ضروري الآن<br>- مفيد قريبًا<br>- سابق لأوانه</p></div></details>
-
-<h2>64. Prompt لمراجعة Circular Imports</h2>
-
-<pre><code>Review these Python imports.
-
-Show the dependency graph.
-
-Check for:
-- circular imports
-- routers importing main.py
-- database importing routers
-- schemas importing application startup
-- config depending on higher layers
-
-Suggest the smallest restructuring.</code></pre>
-<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع هذه الـimports في Python.</p><p>اعرض مخطط الاعتماد بين الملفات.</p><p>ابحث عن:<br>- استيراد دائري (Circular Imports)<br>- routers تستورد main.py<br>- database تستورد routers<br>- schemas تستورد كود تشغيل التطبيق<br>- config يعتمد على طبقات أعلى</p><p>اقترح أصغر إعادة تنظيم.</p></div></details>
-
-<h2>65. Prompt Refactor آمنة</h2>
-
-<pre><code>Move task routes from main.py
-to app/routers/tasks.py.
-
-Do not change:
-- endpoint URLs
-- HTTP methods
-- status codes
-- auth dependencies
-- SQL
-- response shapes
-
-After moving:
-list exact files changed
-and regression tests to run.</code></pre>
-<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>انقل Routes المهام من main.py<br>إلى app/routers/tasks.py.</p><p>لا تغيّر:<br>- روابط الـEndpoints<br>- الـHTTP Methods<br>- الـStatus Codes<br>- اعتماديات تسجيل الدخول<br>- SQL<br>- أشكال الردود</p><p>بعد النقل:<br>اذكر الملفات التي تغيّرت بالضبط<br>واختبارات الانحدار (Regression Tests) التي يجب تشغيلها.</p></div></details>
-
-<h2>66. Debugging بعد Refactor</h2>
-
-<p>
-إذا Server لم تبدأ:
-</p>
-
-<pre><code>1. read traceback
-2. locate first import failure
-3. inspect file path
-4. inspect current directory
-5. test import alone
-</code></pre>
-
-<h2>67. Debugging Router غير ظاهرة</h2>
-
-<p>
-إذا Endpoint اختفت من <code>/docs</code>:
-</p>
-
-<ul>
-<li>هل أنشأت <code>router = APIRouter()</code>؟</li>
-<li>هل Route تستخدم <code>@router.get</code> بدل <code>@app.get</code>؟</li>
-<li>هل عملت <code>app.include_router(...)</code>؟</li>
-</ul>
-
-<h2>68. Debugging Prefix</h2>
-
-<p>
-إذا Route أصبحت:
-</p>
-
-<pre><code>/tasks/tasks</code></pre>
-
-<p>
-قد تكون كررت Prefix:
-</p>
-
-<pre><code>prefix="/tasks"</code></pre>
-
-<p>
-ومسار:
-</p>
-
-<pre><code>@router.get("/tasks")</code></pre>
-
-<p>
-الأفضل داخل Router في Contract هذه:
-</p>
-
-<pre><code>@router.get("")</code></pre>
-
-<h2>69. Debugging Config</h2>
-
-<p>
-إذا Server تعطي:
-</p>
-
-<pre><code>DATABASE_URL is missing</code></pre>
-
-<p>
-إذا كنت تستخدم Environment Variables من النظام، تأكد أنها موجودة في نفس Session التي تشغّل Backend. وإذا كنت تستخدم <code>.env</code>، فتأكد أنك تشغّل المشروع من <code>backend/</code> وأن Settings Loader تقرأ الملف كما شرحنا.
-</p>
-
-<h2>70. Debugging Frontend API Module</h2>
-
-<p>
-إذا Request لا تعمل بعد نقلها من App:
-</p>
-
-<ul>
-<li>افحص Export.</li>
-<li>افحص Import.</li>
-<li>افحص API URL.</li>
-<li>افحص Token Parameter.</li>
-<li>افحص Network Tab.</li>
-</ul>
-
-<h2>71. Refactor لا تعني Rewriting</h2>
-
-<p>
-لا تطلب:
-</p>
-
-<pre><code>Rewrite the project professionally</code></pre>
-
-<p>
-اطلب:
-</p>
-
-<pre><code>Move one responsibility at a time
-without behavior changes</code></pre>
-
-<h2>72. Git Workflow لهذا الدرس</h2>
-
-<pre><code>git status
-git add .
-git commit -m "Checkpoint before project refactor"</code></pre>
-
-<p>ثم بعد كل خطوة:</p>
-
-<pre><code>git diff
-run tests
-git add .
-git commit -m "Move task routes to router"</code></pre>
-
-<h2>73. File Ownership Map</h2>
-
-<table>
-<tr><th>File/Folder</th><th>المسؤولية</th></tr>
-<tr><td>main.py</td><td>Application setup.</td></tr>
-<tr><td>config.py</td><td>Environment/config.</td></tr>
-<tr><td>database.py</td><td>PostgreSQL access.</td></tr>
-<tr><td>auth.py</td><td>Hashing/JWT helpers.</td></tr>
-<tr><td>dependencies.py</td><td>Dependencies مثل get_current_user دون استيراد main.py.</td></tr>
-<tr><td>schemas/</td><td>Request/Response models.</td></tr>
-<tr><td>routers/</td><td>HTTP endpoints.</td></tr>
-<tr><td>frontend/api/</td><td>HTTP calls from Browser.</td></tr>
-<tr><td>frontend/components/</td><td>UI components.</td></tr>
-</table>
-
-<h2>74. تمرين سهل</h2>
-
-<div class="exercise">
-خذ <code>TaskCreate</code> و<code>TaskUpdate</code> وانقلهما إلى:
-<pre><code>app/schemas/tasks.py</code></pre>
-ثم أصلح Imports فقط، بدون تغيير Behavior.
-</div>
-
-<h2>75. تمرين Router</h2>
-
-<div class="exercise">
-انقل Routes الخاصة بالTasks إلى:
-<pre><code>app/routers/tasks.py</code></pre>
-واستخدم <code>APIRouter</code> و<code>include_router</code>.
-</div>
-
-<h2>76. تمرين Config</h2>
-
-<div class="exercise">
-اجعل:
-<pre><code>DATABASE_URL
-JWT_SECRET_KEY</code></pre>
-تُقرأان في <code>config.py</code> فقط، ثم استوردهما من بقية الملفات.
-</div>
-
-<h2>77. تمرين Frontend</h2>
-
-<div class="exercise">
-انقل كل <code>fetch()</code> الخاصة بالTasks من <code>App.jsx</code> إلى:
-<pre><code>src/api/tasks.js</code></pre>
-مع بقاء State وUI behavior كما هي.
-</div>
-
-<h2>78. تحدٍّ Refactor كامل</h2>
-
-<div class="exercise">
-أعد تنظيم المشروع إلى البنية المقترحة، لكن نفذ خطوة واحدة في كل Commit.
-بعد كل Commit اختبر:
-<ul>
-<li>Backend تبدأ.</li>
-<li>/docs تحتوي Routes الصحيحة.</li>
-<li>React تعمل.</li>
-<li>Login يعمل.</li>
-<li>CRUD تعمل.</li>
-<li>Authorization لم تنكسر.</li>
-</ul>
-</div>
-
-<h2>79. اختبار ذاتي</h2>
+<h2>40. اختبار ذاتي</h2>
 
 <ol class="quiz">
 <li data-choices="لأن المسؤوليات تصبح مختلطة والملف يصعب فهمه وصيانته|لأن Python تمنع الملفات الطويلة|لأن FastAPI لا تقرأ main.py" data-answer="0">لماذا لا نضع كل شيء في main.py بعد أن يكبر المشروع؟</li>
@@ -1437,9 +907,6 @@ JWT_SECRET_KEY</code></pre>
 <li data-choices="عندما يوجد Business Logic حقيقي مشترك أو معقد يحتاج فصلًا|دائمًا من أول يوم|أبدًا" data-answer="0">متى نحتاج Service Layer؟</li>
 <li data-choices="عندما تستورد Module A الـModule B وB تستورد A بشكل يسبب مشكلة تحميل|Loop لا تتوقف|استيراد نفس Module مرتين في ملف واحد" data-answer="0">ما هي Circular Import؟</li>
 <li data-choices="تجمع Environment Variables وتفشل مبكرًا إذا كانت ناقصة|تسرّع التطبيق|تخفي الأخطاء" data-answer="0">لماذا Config مركزية مفيدة؟</li>
-<li data-choices="حتى لا تنكسر Frontend بسبب تغيير داخلي فقط|لأن Refactor ممنوع|لتقليل عدد الملفات" data-answer="0">لماذا Refactor يجب أن تحافظ على API Contract؟</li>
-<li data-choices="إضافة تعقيد أو Layers بلا مشكلة حقيقية تحلها|كتابة كود سريع جدًا|استخدام Python بدل JavaScript" data-answer="0">ما هو Overengineering؟</li>
-<li data-choices="لتحديد مكان الكسر والرجوع بسهولة ومراجعة Diff صغيرة|لأن Git لا يقبل Commits كبيرة|لزيادة عدد Commits" data-answer="0">لماذا نستخدم Commits صغيرة أثناء Refactor؟</li>
 </ol>
 
 <details class="details">
@@ -1452,96 +919,46 @@ JWT_SECRET_KEY</code></pre>
 <li>عندما يوجد Business Logic حقيقي مشترك أو معقد يحتاج فصلًا.</li>
 <li>عندما Module A تستورد B وB تستورد A بشكل يؤدي لمشكلة تحميل.</li>
 <li>تجمع Environment Variables وتفشل مبكرًا إذا كانت ناقصة.</li>
-<li>حتى لا تنكسر Frontend بسبب تغيير داخلي فقط.</li>
-<li>إضافة تعقيد أو Layers بلا مشكلة حقيقية تحلها.</li>
-<li>لتحديد مكان الكسر والرجوع بسهولة ومراجعة Diff صغيرة.</li>
 </ol>
 </details>
 
-<h2>80. مهمة المشروع</h2>
+<h2>41. مهمة المشروع</h2>
 
 <div class="exercise">
-<p>نظم MyTasks الحالية إلى:</p>
-
-<pre><code>mytasks/
-├── backend/
-│   └── app/
-│       ├── main.py
-│       ├── config.py
-│       ├── database.py
-│       ├── auth.py
-│       ├── schemas/
-│       └── routers/
-└── frontend/
-    └── src/
-        ├── api/
-        └── components/</code></pre>
-
-<p><strong>الشروط:</strong></p>
+<p>لا تنقل أي ملف بعد. اكتب خطة فقط:</p>
 <ul>
-<li>لا Feature جديدة.</li>
-<li>لا ORM.</li>
-<li>لا Docker.</li>
-<li>لا Microservices.</li>
-<li>لا تغيير Endpoints.</li>
-<li>لا تغيير Response Shapes.</li>
-<li>لا تغيير Security Rules.</li>
-<li>كل خطوة في Commit منفصلة.</li>
+<li>ارسم البنية المستهدفة لـMyTasks: <code>backend/app/</code> بـ<code>routers/</code> و<code>schemas/</code> و<code>config.py</code>، و<code>frontend/src/</code> بـ<code>api/</code> و<code>components/</code>.</li>
+<li>لكل ملف حالي: إلى أين سيذهب؟ وما مسؤوليته الوحيدة؟</li>
+<li>اكتب اتجاه Dependencies: من يستورد من؟</li>
 </ul>
-
-<p>بعد انتهاء Refactor كاملة:</p>
-
-<pre><code>git status
-git diff HEAD~4..HEAD</code></pre>
-
-<p>
-ثم راجع أن التغييرات هيكلية فقط تقريبًا.
-</p>
+<p>سننفذ هذه الخطة خطوة خطوة في الدرس القادم.</p>
 </div>
 
-<h2>81. جسر إلى الدرس القادم</h2>
+<h2>42. جسر إلى الدرس القادم</h2>
 
 <p>
-أصبح المشروع الآن منظمًا بشكل يسمح باختباره بوضوح.
+عرفنا الآن أين يذهب كل شيء ولماذا. لكن نقل الملفات في مشروع يعمل قد يكسره بسهولة.
 </p>
 
 <p>
-في الدرس القادم سنتعلم:
+في الدرس القادم (25ب) ننقل جزءًا واحدًا في كل Commit، ونصلح Import Errors، ونختبر بعد كل خطوة، ونتعلم متى نقول لـAI: هذا Overengineering.
 </p>
 
-<pre><code>Testing
-Unit Tests
-Integration Tests
-pytest
-FastAPI TestClient
-Arrange / Act / Assert
-Regression Tests
-Test Database
-Mocking concept
-</code></pre>
-
-<p>
-وسنحوّل كثيرًا من الاختبارات اليدوية التي نفذناها سابقًا إلى اختبارات آلية.
-</p>
-
-<h2>82. خلاصة الدرس</h2>
+<h2>43. خلاصة الدرس</h2>
 
 <div class="summary">
 <strong>Project Structure</strong> → توزيع المسؤوليات على ملفات ومجلدات واضحة.<br>
 <strong>APIRouter</strong> → تنظيم FastAPI Routes خارج main.py.<br>
 <strong>Schemas</strong> → Pydantic Models للبيانات وValidation.<br>
 <strong>Config</strong> → مكان مركزي للإعدادات وEnvironment Variables.<br>
-<strong>Data Layer</strong> → الاتصال بPostgreSQL وتنفيذ SQL.<br>
 <strong>API Layer</strong> → HTTP Calls في Frontend.<br>
 <strong>Circular Import</strong> → اعتماد دائري بين Modules يجب تجنبه.<br>
 <strong>Service Layer</strong> → نضيفها فقط عند وجود Business Logic تحتاجها.<br>
-<strong>Refactor</strong> → تغيير البنية مع الحفاظ على السلوك.<br>
-<strong>Overengineering</strong> → تعقيد لا يحل مشكلة حالية.<br>
-<strong>قاعدة Vibe Coding:</strong> لا تطلب من AI «تنظيم المشروع باحتراف» بشكل مفتوح؛ حدد المسؤوليات، انقل جزءًا واحدًا، اختبر، راجع Diff، ثم انتقل للجزء التالي.
+<strong>قاعدة Vibe Coding:</strong> قبل أن تطلب من AI تنظيم المشروع، اكتب أنت البنية المستهدفة ومسؤولية كل ملف.
 </div>
 
 <div class="lesson-nav">
-<a class="nav-btn nav-next" href="#lesson-24">الدرس السابق: PostgreSQL</a>
-<a class="nav-btn nav-next" href="#lesson-26">الدرس التالي: Testing</a>
+<a class="nav-btn nav-next" href="#lesson-24b">الدرس السابق: Migrations والبيئات والـDebugging</a>
+<a class="nav-btn nav-next" href="#lesson-25b">الدرس التالي: إعادة التنظيم بأمان دون Overengineering</a>
 </div>
 </article>

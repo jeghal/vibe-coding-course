@@ -1,7 +1,7 @@
 {
   "title": "دورة Vibe Coding من الصفر",
   "short": "Vibe Coding",
-  "search": "دورة عربية لتعلم البرمجة بمساعدة الذكاء الاصطناعي من الصفر في 32 درسًا، من HTML وPython إلى FastAPI وReact والنشر. يتنقل المتعلم درسًا درسًا عبر فهرس جانبي وشريط سفلي، ويضع علامة على الدروس المنتهية، وينسخ الكود بزر.",
+  "search": "دورة عربية لتعلم البرمجة بمساعدة الذكاء الاصطناعي من الصفر في 35 درسًا، من HTML وPython إلى FastAPI وReact والنشر. يتنقل المتعلم درسًا درسًا عبر فهرس جانبي وشريط سفلي، ويضع علامة على الدروس المنتهية، وينسخ الكود بزر.",
   "groups": [
     {
       "title": "البداية",
@@ -115,7 +115,12 @@
         {
           "id": "lesson-18",
           "file": "18-fastapi-sqlite.html",
-          "nav": "18. FastAPI + SQLite"
+          "nav": "18أ. FastAPI + SQLite: البناء"
+        },
+        {
+          "id": "lesson-18b",
+          "file": "18b-fastapi-sqlite-testing.html",
+          "nav": "18ب. FastAPI + SQLite: الاختبار وDebugging"
         },
         {
           "id": "lesson-19",
@@ -160,12 +165,22 @@
         {
           "id": "lesson-24",
           "file": "24-postgresql.html",
-          "nav": "24. PostgreSQL"
+          "nav": "24أ. PostgreSQL: الإعداد وData Layer"
+        },
+        {
+          "id": "lesson-24b",
+          "file": "24b-postgresql-ops.html",
+          "nav": "24ب. PostgreSQL: Migrations وDebugging"
         },
         {
           "id": "lesson-25",
           "file": "25-fullstack-structure.html",
-          "nav": "25. تنظيم مشروع Full-Stack"
+          "nav": "25أ. تنظيم المشروع: البنية"
+        },
+        {
+          "id": "lesson-25b",
+          "file": "25b-safe-refactor.html",
+          "nav": "25ب. تنظيم المشروع: Refactor بأمان"
         },
         {
           "id": "lesson-26",
