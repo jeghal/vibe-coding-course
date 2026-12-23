@@ -1445,15 +1445,15 @@ Do not rewrite both files unless necessary.</code></pre>
 <h2>75. اختبار ذاتي</h2>
 
 <ol class="quiz">
-<li>ما الفرق بين دور main.py وdatabase.py؟</li>
-<li>لماذا نستخدم row_factory؟</li>
-<li>لماذا نحول done إلى bool قبل Response؟</li>
-<li>أين نضع 404؟</li>
-<li>لماذا لا يجب أن تستورد database.py HTTPException؟</li>
-<li>ما معنى Source of Truth؟</li>
-<li>كيف نثبت أن Persistence تعمل؟</li>
-<li>لماذا نحافظ على API Contract نفسها عند تغيير Storage؟</li>
-<li>لماذا Parameterized Queries ما زالت مهمة؟</li>
+<li data-choices="main.py تتعامل مع HTTP، وdatabase.py مع SQLite وSQL|main.py مع SQL، وdatabase.py مع HTTP|كلاهما يتعامل مع الواجهة" data-answer="0">ما الفرق بين دور main.py وdatabase.py؟</li>
+<li data-choices="لتسريع Queries|للوصول إلى Columns بالأسماء بدل Indices فقط|لحذف Rows الفارغة" data-answer="1">لماذا نستخدم row_factory؟</li>
+<li data-choices="لأن SQLite ترفض الأرقام|لتقليل حجم Response|حتى تعيد API قيمة Boolean مفهومة بدل 0 و1" data-answer="2">لماذا نحول done إلى bool قبل Response؟</li>
+<li data-choices="في HTTP Layer داخل Route|داخل database.py|داخل React" data-answer="0">أين نضع 404؟</li>
+<li data-choices="لأن ذلك يبطئ البرنامج|حتى تبقى Data Layer مستقلة عن Web Framework|لأن Python تمنع ذلك" data-answer="1">لماذا لا يجب أن تستورد database.py HTTPException؟</li>
+<li data-choices="أسرع مصدر للبيانات|نسخة احتياطية من البيانات|المصدر الأساسي والوحيد الموثوق للبيانات الحالية" data-answer="2">ما معنى Source of Truth؟</li>
+<li data-choices="ننشئ بيانات، نوقف Server، نعيد تشغيله، ثم نجلب البيانات|نحدّث الصفحة مرتين|نقرأ الكود فقط" data-answer="0">كيف نثبت أن Persistence تعمل؟</li>
+<li data-choices="حتى لا تنكسر Clients لمجرد تغيير طريقة التخزين الداخلية|لأن تغييرها ممنوع في FastAPI|لتقليل حجم الكود" data-answer="0">لماذا نحافظ على API Contract نفسها عند تغيير Storage؟</li>
+<li data-choices="لم تعد مهمة بعد FastAPI|لفصل Values عن SQL وتقليل خطر SQL Injection|لتسريع قراءة البيانات فقط" data-answer="1">لماذا Parameterized Queries ما زالت مهمة؟</li>
 </ol>
 
 <details class="details">

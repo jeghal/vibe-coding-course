@@ -1409,16 +1409,16 @@ Response Body</code></pre>
 <h2>80. اختبار ذاتي</h2>
 
 <ol class="quiz">
-<li>ماذا تفعل fetch()؟</li>
-<li>لماذا نستخدم async/await؟</li>
-<li>لماذا نفحص response.ok؟</li>
-<li>ما دور useEffect في GET الأولى؟</li>
-<li>ما الفرق بين Loading وEmpty؟</li>
-<li>ما هي CORS؟</li>
-<li>لماذا اختلاف Port يعني Origin مختلفة؟</li>
-<li>من يصنع ID بعد ربط Backend؟</li>
-<li>هل VITE_API_URL سر؟</li>
-<li>لماذا POST تكون في Event Handler وليس Effect؟</li>
+<li data-choices="ترسل HTTP Request من Browser وتعيد Promise لـResponse|تنشئ Component جديدة|تحفظ البيانات في SQLite" data-answer="0">ماذا تفعل fetch()؟</li>
+<li data-choices="لتسريع Server|لمنع الأخطاء نهائيًا|للتعامل مع العمليات غير المتزامنة بشكل أوضح" data-answer="2">لماذا نستخدم async/await؟</li>
+<li data-choices="لأن fetch لا تعتبر 404 أو 500 Exception تلقائيًا|لأن response.ok يحذف الأخطاء|لأن fetch لا تعيد Response أبدًا" data-answer="0">لماذا نفحص response.ok؟</li>
+<li data-choices="لمزامنة Component مع API عند ظهورها|لتغيير لون الصفحة|لحفظ البيانات في Database" data-answer="0">ما دور useEffect في GET الأولى؟</li>
+<li data-choices="Loading تعني أن الطلب فشل|Loading تعني الانتظار، وEmpty أن الطلب نجح والبيانات فارغة|لا فرق بينهما" data-answer="1">ما الفرق بين Loading وEmpty؟</li>
+<li data-choices="مكتبة React|نوع من Databases|قواعد Browser للتواصل بين Origins مختلفة" data-answer="2">ما هي CORS؟</li>
+<li data-choices="لأن Origin تشمل protocol وhost وport|لأن Port يغيّر اللغة|لأن Browser لا يرى Port" data-answer="0">لماذا اختلاف Port يعني Origin مختلفة؟</li>
+<li data-choices="React|SQLite أو Backend، وليس React|المستخدم" data-answer="1">من يصنع ID بعد ربط Backend؟</li>
+<li data-choices="نعم، يجب إخفاؤه|نعم، وهو كلمة مرور Database|لا، هو Configuration مرئية في Client" data-answer="2">هل VITE_API_URL سر؟</li>
+<li data-choices="لأن POST سببها فعل المستخدم، لا مجرد Render|لأن Effect لا يقبل fetch|لأن Event Handler أسرع" data-answer="0">لماذا POST تكون في Event Handler وليس Effect؟</li>
 </ol>
 
 <details class="details">

@@ -1136,15 +1136,15 @@ DELETE /tasks/{task_id}</code></pre>
 <h2>73. اختبار ذاتي</h2>
 
 <ol class="quiz">
-<li>ما دور FastAPI في Architecture؟</li>
-<li>ماذا تمثل <code>app = FastAPI()</code>؟</li>
-<li>ماذا يفعل <code>@app.get("/tasks")</code>؟</li>
-<li>ما فائدة Pydantic BaseModel؟</li>
-<li>ما الفرق بين Path Parameter وRequest Body؟</li>
-<li>متى نستخدم HTTPException؟</li>
-<li>لماذا <code>/docs</code> مفيدة؟</li>
-<li>لماذا البيانات تختفي بعد إعادة تشغيل Server؟</li>
-<li>ما المشكلة في <code>len(tasks) + 1</code> كـID؟</li>
+<li data-choices="Backend Framework تستقبل HTTP Requests وتنفذ المنطق وتعيد Responses|مكتبة لتصميم الواجهات|قاعدة بيانات" data-answer="0">ما دور FastAPI في Architecture؟</li>
+<li data-choices="Database جديدة|Instance للتطبيق الذي نربط به Routes|ملف إعدادات" data-answer="1">ماذا تمثل <code>app = FastAPI()</code>؟</li>
+<li data-choices="ينشئ ملفًا اسمه tasks|يحذف كل Tasks|يربط GET على /tasks بالـFunction التي تحته" data-answer="2">ماذا يفعل <code>@app.get("/tasks")</code>؟</li>
+<li data-choices="تصميم الواجهة|تعريف شكل البيانات والتحقق منها وتحويلها|تشغيل Server" data-answer="1">ما فائدة Pydantic BaseModel؟</li>
+<li data-choices="Path تأتي من URL، وBody من محتوى Request|Path من محتوى Request، وBody من URL|كلاهما من URL" data-answer="0">ما الفرق بين Path Parameter وRequest Body؟</li>
+<li data-choices="لإيقاف Server|لطباعة رسالة في Terminal|عندما نريد إرجاع HTTP Error مقصودة مثل 404" data-answer="2">متى نستخدم HTTPException؟</li>
+<li data-choices="لاختبار وتوثيق Endpoints تفاعليًا|لتخزين البيانات|لتسريع Server" data-answer="0">لماذا <code>/docs</code> مفيدة؟</li>
+<li data-choices="لأن FastAPI تحذفها عمدًا|لأنها محفوظة في RAM داخل List فقط|لأن Browser يمسحها" data-answer="1">لماذا البيانات تختفي بعد إعادة تشغيل Server؟</li>
+<li data-choices="الحذف قد يؤدي لاحقًا إلى تكرار ID موجودة|أنه بطيء جدًا|أنه لا يعمل مع الأرقام" data-answer="0">ما المشكلة في <code>len(tasks) + 1</code> كـID؟</li>
 </ol>
 
 <details class="details">
