@@ -19,7 +19,7 @@ const norm=t=>t.toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أ�
 const esc=t=>t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let IDX=null;
 function buildIdx(){IDX=[];lessons.forEach(l=>{let sec={id:l.id,h:l.querySelector('h1').textContent,t:''};const push=()=>{sec.n=norm(sec.h+' '+sec.t);IDX.push(sec)};
- for(const c of l.children){if(c.tagName==='H2'){push();sec={id:c.id,h:c.textContent,t:'',l:l.id}}else if(!c.matches('.lesson-meta,.ltoc,.done-box,.lesson-nav'))sec.t+=' '+c.textContent}push();
+ for(const c of l.children){if(c.tagName==='H2'){push();sec={id:c.id,h:c.textContent,t:'',l:l.id}}else if(!c.matches('.lesson-meta,.ltoc,.done-box,.lesson-nav,.qz'))sec.t+=' '+c.textContent}push();
  IDX.forEach(x=>{if(!x.l)x.l=l.id})})}
 const sres=$('#sbResults');
 $('#sbSearch').oninput=e=>{const raw=e.target.value.trim(),q=norm(raw);const groups=$$('.sb-group');
@@ -83,8 +83,68 @@ let tick=false;addEventListener('scroll',()=>{if(tick)return;tick=true;requestAn
  const d=document.documentElement,p=d.scrollTop/(d.scrollHeight-d.clientHeight||1);$('#readFill').style.width=(p*100)+'%';
  if(!st.single){const y=innerHeight*.3;const l=lessons.find(l=>{const r=l.getBoundingClientRect();return r.top<=y&&r.bottom>y});if(l&&l.id!==cur)setCurrent(l.id)}})},{passive:true});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+// interactive quizzes: one question at a time, built from each lesson's <ol class="quiz">
+// - <li data-choices="A|B|C" data-answer="1"> : multiple choice, instant feedback
+// - otherwise, with answers in the next <details class="details">: think, reveal, self-mark
+// - otherwise (no answers): checklist with yes / not yet
+st.quiz=st.quiz||{};
+$$('.main > .lesson ol.quiz').forEach((ol,qi)=>{
+ const l=ol.closest('.lesson');const key=l.id+(qi?'-'+qi:'');
+ let det=ol.nextElementSibling;if(!(det&&det.matches('details.details')))det=null;
+ const ans=det?[...det.querySelectorAll('ol > li')].map(x=>x.innerHTML):[];
+ const Q=[...ol.children].map((li,i)=>({q:li.innerHTML,a:ans[i]||'',
+  ch:li.dataset.choices?li.dataset.choices.split('|').map(s=>s.trim()):null,ok:+li.dataset.answer}));
+ if(!Q.length)return;
+ const mode=Q.every(x=>x.ch)?'mcq':ans.length?'self':'check';
+ ol.classList.add('qz-src');det?.classList.add('qz-src');
+ const box=document.createElement('div');box.className='qz';ol.before(box);
+ let order=[],pos=0,res={};
+ const dots=()=>`<div class="qz-dots">${order.map((k,i)=>`<i class="${res[k]===true?'y':res[k]===false?'n':i===pos?'c':''}"></i>`).join('')}</div>`;
+ const head=()=>`<div class="qz-head"><b>${mode==='check'?'راجع نفسك':'اختبر نفسك'}</b><span>${pos+1} من ${order.length}</span></div>`+dots();
+ function start(only){order=only||Q.map((_,i)=>i);pos=0;res={};show()}
+ function intro(){const last=st.quiz[key];
+  box.innerHTML=`<div class="qz-head"><b>${mode==='check'?'راجع نفسك':'اختبر نفسك'}</b><span>${Q.length} أسئلة</span></div>
+  <p class="qz-sub">${mode==='mcq'?'اختر الإجابة، وستعرف فورًا إن كانت صحيحة.':mode==='self'?'فكّر في الإجابة أولًا، ثم اكشفها وقيّم نفسك.':'أجب بصدق: هل تستطيع ذلك الآن؟'}</p>
+  ${last?`<p class="qz-last">آخر نتيجة: ${last.s} من ${last.t}</p>`:''}
+  <button class="qz-btn qz-main">${last?'أعد الاختبار':'ابدأ'}</button>`;
+  box.querySelector('.qz-main').onclick=()=>start()}
+ function next(){pos++;pos<order.length?show():end()}
+ function show(){const k=order[pos],x=Q[k];
+  box.innerHTML=head()+`<div class="qz-q">${x.q}</div><div class="qz-body"></div>`;
+  const body=box.querySelector('.qz-body');
+  if(mode==='mcq'){
+   body.innerHTML=`<div class="qz-ch">${x.ch.map((c,i)=>`<button class="qz-opt" data-i="${i}"></button>`).join('')}</div><div class="qz-fb"></div>`;
+   body.querySelectorAll('.qz-opt').forEach((b,i)=>{b.textContent=x.ch[i];b.onclick=()=>{
+    const good=i===x.ok;res[k]=good;body.querySelectorAll('.qz-opt').forEach((o,j)=>{o.disabled=true;if(j===x.ok)o.classList.add('ok');else if(j===i)o.classList.add('bad')});
+    body.querySelector('.qz-fb').innerHTML=`<p class="${good?'qz-good':'qz-bad'}">${good?'إجابة صحيحة':'ليست هذه'}</p>${x.a?`<div class="qz-a">${x.a}</div>`:''}<button class="qz-btn qz-main">${pos<order.length-1?'السؤال التالي':'النتيجة'}</button>`;
+    box.querySelector('.qz-dots').outerHTML=dots();
+    body.querySelector('.qz-main').onclick=next;body.querySelector('.qz-main').focus()}})}
+  else if(mode==='self'){
+   body.innerHTML=`<button class="qz-btn qz-main">أظهر الإجابة</button>`;
+   body.querySelector('.qz-main').onclick=()=>{
+    body.innerHTML=`<div class="qz-a">${x.a}</div><p class="qz-sub">هل كانت إجابتك قريبة من هذه؟</p><div class="qz-row"><button class="qz-btn qz-yes">عرفتها</button><button class="qz-btn qz-no">لم أعرفها</button></div>`;
+    body.querySelector('.qz-yes').onclick=()=>{res[k]=true;next()};body.querySelector('.qz-no').onclick=()=>{res[k]=false;next()}}}
+  else{
+   body.innerHTML=`<div class="qz-row"><button class="qz-btn qz-yes">نعم</button><button class="qz-btn qz-no">ليس بعد</button></div>`;
+   body.querySelector('.qz-yes').onclick=()=>{res[k]=true;next()};body.querySelector('.qz-no').onclick=()=>{res[k]=false;next()}}
+  if(box.getBoundingClientRect().top<60)box.scrollIntoView({block:'start',behavior:'instant'})}
+ function end(){const miss=order.filter(k=>!res[k]);const s=order.length-miss.length,t=order.length,full=t===Q.length;
+  if(full){st.quiz[key]={s,t};save()}
+  const btnDone=l.querySelector('.done-btn');const canDone=btnDone&&!st.done[l.id]&&full&&s>=Math.ceil(t*.7);
+  box.innerHTML=`<div class="qz-head"><b>النتيجة</b></div>
+  <p class="qz-score">${s} من ${t}</p>
+  <p class="qz-sub">${miss.length===0?(mode==='check'?'أنت جاهز.':'ممتاز! أتقنت هذا الدرس.'):mode==='check'?'راجع الدروس المرتبطة بما لم تُتقنه بعد.':'راجع الأقسام المرتبطة بالأسئلة التي لم تعرفها، ثم أعدها.'}</p>
+  ${miss.length?`<div class="qz-miss">${miss.map(k=>`<div>${Q[k].q}</div>`).join('')}</div>`:''}
+  <div class="qz-row">${miss.length?`<button class="qz-btn qz-main qz-retry">أعد ما لم تعرفه (${miss.length})</button>`:''}<button class="qz-btn qz-again">أعد الاختبار كاملًا</button></div>
+  ${canDone?`<button class="qz-btn qz-yes qz-done">علّم الدرس كمُنتهٍ</button>`:''}`;
+  box.querySelector('.qz-retry')?.addEventListener('click',()=>start(miss));
+  box.querySelector('.qz-again').onclick=()=>start();
+  box.querySelector('.qz-done')?.addEventListener('click',e=>{btnDone.click();e.target.remove()});
+  if(box.getBoundingClientRect().top<0)box.scrollIntoView({block:'start',behavior:'instant'})}
+ intro();
+});
 // swipe between lessons (RTL: swipe left = next)
 let sx=0,sy=0;document.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
-document.addEventListener('touchend',e=>{if(!st.single||document.body.classList.contains('menu-open')||e.target.closest('pre,table,.flow'))return;
+document.addEventListener('touchend',e=>{if(!st.single||document.body.classList.contains('menu-open')||e.target.closest('pre,table,.flow,.qz'))return;
  const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>90&&Math.abs(dy)<40)go(dx>0?1:-1)},{passive:true});
 })();
