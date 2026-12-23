@@ -1,8 +1,8 @@
-<article class="lesson" id="lesson-18b">
-<h1>الدرس الثامن عشر (ب): اختبار FastAPI + SQLite والفصل بين الطبقات</h1>
+<article class="lesson" id="lesson-19">
+<h1>الدرس التاسع عشر: FastAPI + SQLite — الاختبار والفصل بين الطبقات</h1>
 
 <div class="objectives">
-<strong>المكتسبات القبلية:</strong> الدرس 18أ (<code>database.py</code> و<code>main.py</code> كاملتان).<br><br>
+<strong>المكتسبات القبلية:</strong> الدرس 18 (<code>database.py</code> و<code>main.py</code> كاملتان).<br><br>
 <strong>في نهاية الدرس ستكون قادرًا على:</strong>
 <ul>
 <li>اختبار Persistence بعد إعادة تشغيل Server.</li>
@@ -672,7 +672,7 @@ git commit -m "Connect MyTasks FastAPI to SQLite"</code></pre>
 
 
 <h2>اختبار آلي تمهيدي — قبل أن يكبر المشروع</h2>
-<p>من هذه النقطة نضيف أول Test آلية صغيرة، ثم نتوسع في الدرس 26.</p>
+<p>من هذه النقطة نضيف أول Test آلية صغيرة، ثم نتوسع في الدرس 33.</p>
 <pre><code>python -m pip install pytest httpx</code></pre>
 <p>أنشئ <code>tests/test_api_basic.py</code>:</p>
 <pre><code>from fastapi.testclient import TestClient
@@ -691,7 +691,7 @@ def test_tasks_endpoint_works():
         list
     )</code></pre>
 <pre><code>python -m pytest -v</code></pre>
-<div class="note">هذا تمهيد فقط. مع Authentication وPostgreSQL سنحتاج Fixtures وTest Database في الدرس 26.</div>
+<div class="note">هذا تمهيد فقط. مع Authentication وPostgreSQL سنحتاج Fixtures وTest Database في الدرس 33.</div>
 
 <h2>44. جسر إلى الدرس القادم</h2>
 
@@ -738,6 +738,6 @@ Lists
 
 <div class="lesson-nav">
 <a class="nav-btn nav-next" href="#lesson-18">الدرس السابق: بناء Data Layer وربط Routes</a>
-<a class="nav-btn nav-next" href="#lesson-19">الدرس التالي: React من الصفر</a>
+<a class="nav-btn nav-next" href="#lesson-20">الدرس التالي: React من الصفر</a>
 </div>
 </article>

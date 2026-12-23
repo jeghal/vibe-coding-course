@@ -1,6 +1,6 @@
 <section class="lesson" id="reference-snapshot">
 <h1>ملحق مرجعي: Snapshot نهائية متماسكة لمشروع MyTasks</h1>
-<div class="note"><strong>الغرض:</strong> هذه ليست بديلًا عن بناء المشروع خطوة بخطوة. استعملها في نهاية الدرس 27 للمقارنة عندما تريد التأكد أن الملفات الأساسية متناسقة. Token في Frontend هنا محفوظة في Memory عمدًا، لذلك Refresh تتطلب Login جديدة.</div>
+<div class="note"><strong>الغرض:</strong> هذه ليست بديلًا عن بناء المشروع خطوة بخطوة. استعملها في نهاية الدرس 34 للمقارنة عندما تريد التأكد أن الملفات الأساسية متناسقة. Token في Frontend هنا محفوظة في Memory عمدًا، لذلك Refresh تتطلب Login جديدة.</div>
 <p>شجرة الملفات الأساسية:</p>
 <pre><code>mytasks/
 ├── backend/
@@ -422,7 +422,7 @@ class TaskCreate(BaseModel):
 class TaskUpdate(TaskCreate):
     done: bool
 </code></pre>
-<div class="note">Contract موحدة مع الدروس 16–27: حقل مفقود أو <code>&quot;&quot;</code> → 422 من Pydantic، وعنوان من Spaces فقط → 400 من Route بعد <code>strip()</code>. هذا ما يختبره <code>test_empty_title_rejected</code> في الدرس 26.</div></details>
+<div class="note">Contract موحدة مع الدروس 16–34: حقل مفقود أو <code>&quot;&quot;</code> → 422 من Pydantic، وعنوان من Spaces فقط → 400 من Route بعد <code>strip()</code>. هذا ما يختبره <code>test_empty_title_rejected</code> في الدرس 33.</div></details>
 <details class="details"><summary><strong>backend/app/routers/auth.py</strong></summary><pre><code>from typing import Annotated
 
 from fastapi import (

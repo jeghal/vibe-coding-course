@@ -1,5 +1,5 @@
-<article class="lesson" id="lesson-22">
-<h1>الدرس الثاني والعشرون (أ): Ownership في SQL والـRoutes</h1>
+<article class="lesson" id="lesson-26">
+<h1>الدرس السادس والعشرون: Authorization — Ownership في SQL والـRoutes</h1>
 
 <div class="objectives">
 <strong>المكتسبات القبلية:</strong> Authentication وJWT وCurrent User وFastAPI وSQLite.<br><br>
@@ -80,13 +80,13 @@ Ownership تعني أن Resource تنتمي إلى User معينة.
 </p>
 
 
-<div class="warning"><strong>حدّث اختبار الدرس 18:</strong> الملف <code>tests/test_api_basic.py</code> كان صالحًا قبل Authentication. بعد الدرس 21 يحتاج تشغيله إلى <code>JWT_SECRET_KEY</code>، وبعد حماية Routes في هذا الدرس أصبح <code>GET /tasks</code> بدون Token يعيد 401 وليس 200. لا تترك Test فاشلة: احذفها، أو عدّلها لتثبت الحماية الجديدة:
+<div class="warning"><strong>حدّث اختبار الدرس 19:</strong> الملف <code>tests/test_api_basic.py</code> كان صالحًا قبل Authentication. بعد الدروس 23–25 يحتاج تشغيله إلى <code>JWT_SECRET_KEY</code>، وبعد حماية Routes في هذا الدرس أصبح <code>GET /tasks</code> بدون Token يعيد 401 وليس 200. لا تترك Test فاشلة: احذفها، أو عدّلها لتثبت الحماية الجديدة:
 <pre><code>def test_tasks_requires_auth():
     with TestClient(app) as client:
         response = client.get(&quot;/tasks&quot;)
 
     assert response.status_code == 401</code></pre>
-الاختبارات الكاملة مع Token وTest Database تأتي في الدرس 26.</div>
+الاختبارات الكاملة مع Token وTest Database تأتي في الدرس 33.</div>
 
 <h2>قبل user_id: ماذا نفعل بقاعدة الدرس 18 الموجودة؟</h2>
 <div class="danger">إذا كانت <code>tasks.db</code> قديمة بدون <code>user_id</code>، فإن تغيير <code>CREATE TABLE IF NOT EXISTS</code> لن يضيف العمود. قد ترى <code>no such column: user_id</code>.</div>
@@ -811,7 +811,7 @@ git commit -m "Scope tasks to their owner"</code></pre>
 </p>
 
 <p>
-في الدرس القادم (22ب) نختبر بمستخدمين A وB أن أحدهما لا يرى ولا يعدّل ولا يحذف Tasks الآخر، ثم نعدّل React، ونتعلم Defense in Depth وDebugging أخطاء Authorization.
+في الدرس القادم (27) نختبر بمستخدمين A وB أن أحدهما لا يرى ولا يعدّل ولا يحذف Tasks الآخر، ثم نعدّل React، ونتعلم Defense in Depth وDebugging أخطاء Authorization.
 </p>
 
 <h2>37. خلاصة الدرس</h2>
@@ -826,7 +826,7 @@ git commit -m "Scope tasks to their owner"</code></pre>
 </div>
 
 <div class="lesson-nav">
-<a class="nav-btn nav-next" href="#lesson-21c">الدرس السابق: ربط React بتسجيل الدخول</a>
-<a class="nav-btn nav-next" href="#lesson-22b">الدرس التالي: اختبار Cross-user وDefense in Depth</a>
+<a class="nav-btn nav-next" href="#lesson-25">الدرس السابق: ربط React بتسجيل الدخول</a>
+<a class="nav-btn nav-next" href="#lesson-27">الدرس التالي: اختبار Cross-user وDefense in Depth</a>
 </div>
 </article>

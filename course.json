@@ -115,27 +115,27 @@
         {
           "id": "lesson-18",
           "file": "18-fastapi-sqlite.html",
-          "nav": "18أ. FastAPI + SQLite: البناء"
-        },
-        {
-          "id": "lesson-18b",
-          "file": "18b-fastapi-sqlite-testing.html",
-          "nav": "18ب. FastAPI + SQLite: الاختبار وDebugging"
+          "nav": "18. FastAPI + SQLite: البناء"
         },
         {
           "id": "lesson-19",
-          "file": "19-react.html",
-          "nav": "19. React من الصفر"
+          "file": "19-fastapi-sqlite-testing.html",
+          "nav": "19. FastAPI + SQLite: الاختبار وDebugging"
         },
         {
           "id": "lesson-20",
-          "file": "20-react-fastapi.html",
-          "nav": "20أ. React + FastAPI: CRUD"
+          "file": "20-react.html",
+          "nav": "20. React من الصفر"
         },
         {
-          "id": "lesson-20b",
-          "file": "20b-react-fastapi-debugging.html",
-          "nav": "20ب. React + FastAPI: التنظيم وDebugging"
+          "id": "lesson-21",
+          "file": "21-react-fastapi.html",
+          "nav": "21. React + FastAPI: CRUD"
+        },
+        {
+          "id": "lesson-22",
+          "file": "22-react-fastapi-debugging.html",
+          "nav": "22. React + FastAPI: التنظيم وDebugging"
         }
       ]
     },
@@ -143,59 +143,59 @@
       "title": "الأمان والتنظيم والاختبارات",
       "lessons": [
         {
-          "id": "lesson-21",
-          "file": "21-authentication.html",
-          "nav": "21أ. المستخدمون وكلمات المرور"
-        },
-        {
-          "id": "lesson-21b",
-          "file": "21b-jwt.html",
-          "nav": "21ب. JWT والـEndpoints المحمية"
-        },
-        {
-          "id": "lesson-21c",
-          "file": "21c-react-auth.html",
-          "nav": "21ج. React وتسجيل الدخول"
-        },
-        {
-          "id": "lesson-22",
-          "file": "22-authorization.html",
-          "nav": "22أ. Authorization: Ownership"
-        },
-        {
-          "id": "lesson-22b",
-          "file": "22b-authorization-testing.html",
-          "nav": "22ب. Authorization: الاختبار والحماية"
-        },
-        {
           "id": "lesson-23",
-          "file": "23-security.html",
-          "nav": "23. Security Fundamentals"
+          "file": "23-authentication.html",
+          "nav": "23. Authentication: المستخدمون وكلمات المرور"
         },
         {
           "id": "lesson-24",
-          "file": "24-postgresql.html",
-          "nav": "24أ. PostgreSQL: الإعداد وData Layer"
-        },
-        {
-          "id": "lesson-24b",
-          "file": "24b-postgresql-ops.html",
-          "nav": "24ب. PostgreSQL: Migrations وDebugging"
+          "file": "24-jwt.html",
+          "nav": "24. Authentication: JWT والـEndpoints المحمية"
         },
         {
           "id": "lesson-25",
-          "file": "25-fullstack-structure.html",
-          "nav": "25أ. تنظيم المشروع: البنية"
-        },
-        {
-          "id": "lesson-25b",
-          "file": "25b-safe-refactor.html",
-          "nav": "25ب. تنظيم المشروع: Refactor بأمان"
+          "file": "25-react-auth.html",
+          "nav": "25. Authentication: React وتسجيل الدخول"
         },
         {
           "id": "lesson-26",
-          "file": "26-testing.html",
-          "nav": "26. Testing"
+          "file": "26-authorization.html",
+          "nav": "26. Authorization: Ownership"
+        },
+        {
+          "id": "lesson-27",
+          "file": "27-authorization-testing.html",
+          "nav": "27. Authorization: الاختبار والحماية"
+        },
+        {
+          "id": "lesson-28",
+          "file": "28-security.html",
+          "nav": "28. Security Fundamentals"
+        },
+        {
+          "id": "lesson-29",
+          "file": "29-postgresql.html",
+          "nav": "29. PostgreSQL: الإعداد وData Layer"
+        },
+        {
+          "id": "lesson-30",
+          "file": "30-postgresql-ops.html",
+          "nav": "30. PostgreSQL: Migrations وDebugging"
+        },
+        {
+          "id": "lesson-31",
+          "file": "31-fullstack-structure.html",
+          "nav": "31. تنظيم المشروع: البنية"
+        },
+        {
+          "id": "lesson-32",
+          "file": "32-safe-refactor.html",
+          "nav": "32. تنظيم المشروع: Refactor بأمان"
+        },
+        {
+          "id": "lesson-33",
+          "file": "33-testing.html",
+          "nav": "33. Testing"
         }
       ]
     },
@@ -203,29 +203,29 @@
       "title": "المشروع والنشر",
       "lessons": [
         {
-          "id": "lesson-27",
-          "file": "27-fullstack-project.html",
-          "nav": "27. مشروع Full-Stack كامل"
+          "id": "lesson-34",
+          "file": "34-fullstack-project.html",
+          "nav": "34. مشروع Full-Stack كامل"
         },
         {
-          "id": "lesson-28",
-          "file": "28-deployment.html",
-          "nav": "28أ. Deployment: التجهيز"
+          "id": "lesson-35",
+          "file": "35-deployment.html",
+          "nav": "35. Deployment: التجهيز"
         },
         {
-          "id": "lesson-28b",
-          "file": "28b-deployment-live.html",
-          "nav": "28ب. Deployment: النشر والـRollback"
+          "id": "lesson-36",
+          "file": "36-deployment-live.html",
+          "nav": "36. Deployment: النشر والـRollback"
         },
         {
-          "id": "lesson-29",
-          "file": "29-ai-workflow.html",
-          "nav": "29. Workflow احترافية مع AI"
+          "id": "lesson-37",
+          "file": "37-ai-workflow.html",
+          "nav": "37. Workflow احترافية مع AI"
         },
         {
-          "id": "lesson-30",
-          "file": "30-capstone.html",
-          "nav": "30. المشروع النهائي من الفكرة إلى النشر"
+          "id": "lesson-38",
+          "file": "38-capstone.html",
+          "nav": "38. المشروع النهائي من الفكرة إلى النشر"
         }
       ]
     },

@@ -2,6 +2,13 @@
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const KEY='vibe-course-v4',st=Object.assign({done:{},last:null,pos:{},fs:17,dark:matchMedia('(prefers-color-scheme: dark)').matches,single:true},(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(_){return {}}})());
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(_){}};
+// renumbering: lesson ids moved from 18b/21c style to 1..38; carry saved state over once
+const MIG={"lesson-18b":"lesson-19","lesson-19":"lesson-20","lesson-20":"lesson-21","lesson-20b":"lesson-22","lesson-21":"lesson-23","lesson-21b":"lesson-24","lesson-21c":"lesson-25","lesson-22":"lesson-26","lesson-22b":"lesson-27","lesson-23":"lesson-28","lesson-24":"lesson-29","lesson-24b":"lesson-30","lesson-25":"lesson-31","lesson-25b":"lesson-32","lesson-26":"lesson-33","lesson-27":"lesson-34","lesson-28":"lesson-35","lesson-28b":"lesson-36","lesson-29":"lesson-37","lesson-30":"lesson-38"};
+const mid=k=>{const m=/^(lesson-\d+[a-z]?)(.*)$/s.exec(k);return m&&MIG[m[1]]?MIG[m[1]]+m[2]:k};
+if(!st.ids2){const rk=o=>o&&typeof o==='object'?Object.fromEntries(Object.entries(o).map(([k,v])=>[mid(k),v])):o;
+ ['done','pos','part','read','notes','quiz','bm'].forEach(k=>{if(st[k])st[k]=rk(st[k])});
+ if(st.bm)Object.values(st.bm).forEach(b=>{if(b&&b.l)b.l=mid(b.l)});if(st.last)st.last=mid(st.last);st.ids2=1;save()}
+{const h=location.hash.slice(1);if(/^lesson-\d+[a-z]$/.test(h)||/^lesson-\d+[a-z]-/.test(h)){const n=mid(h);if(n!==h)history.replaceState(null,'','#'+n)}}
 const lessons=$$('.main > .lesson');const ids=lessons.map(l=>l.id);
 const countable=ids.filter(i=>/^lesson-\d+[a-z]?$/.test(i));
 const title=id=>{const a=$(`.sidebar a[data-id="${id}"]`);return a?a.textContent:id};
