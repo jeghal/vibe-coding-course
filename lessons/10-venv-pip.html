@@ -877,15 +877,15 @@ Check:
 <h2>66. اختبار ذاتي</h2>
 
 <ol class="quiz">
-<li>ما الهدف من Virtual Environment؟</li>
-<li>ماذا يفعل <code>python -m venv .venv</code>؟</li>
-<li>كيف تعرف أن البيئة مفعلة؟</li>
-<li>ما وظيفة pip؟</li>
-<li>لماذا نفضل أحيانًا <code>python -m pip</code>؟</li>
-<li>ما وظيفة <code>requirements.txt</code>؟</li>
-<li>هل نرفع <code>.venv/</code> إلى Git؟</li>
-<li>هل <code>.env</code> و<code>.venv</code> الشيء نفسه؟</li>
-<li>ما أول شيء تفحصه عند <code>ModuleNotFoundError</code>؟</li>
+<li data-choices="تسريع تشغيل Python|عزل Dependencies لكل مشروع|حماية المشروع من الفيروسات" data-answer="1">ما الهدف من Virtual Environment؟</li>
+<li data-choices="ينشئ Virtual Environment في مجلد .venv|يحذف مجلد .venv|يثبّت Python جديدة على الجهاز" data-answer="0">ماذا يفعل <code>python -m venv .venv</code>؟</li>
+<li data-choices="تظهر رسالة على الشاشة كل دقيقة|من اسمها في Prompt أو بفحص مسار Python|لا يمكن معرفة ذلك" data-answer="1">كيف تعرف أن البيئة مفعلة؟</li>
+<li data-choices="تشغيل ملفات Python|كتابة الكود تلقائيًا|تثبيت وإدارة Python Packages" data-answer="2">ما وظيفة pip؟</li>
+<li data-choices="لربط pip بـPython الحالية بوضوح|لأنه أسرع في التحميل|لأن pip وحدها لا تعمل أبدًا" data-answer="0">لماذا نفضل أحيانًا <code>python -m pip</code>؟</li>
+<li data-choices="حفظ كلمات المرور|توثيق Dependencies التي يحتاجها المشروع|تشغيل المشروع تلقائيًا" data-answer="1">ما وظيفة <code>requirements.txt</code>؟</li>
+<li data-choices="نعم، دائمًا|نعم، إذا كان المشروع صغيرًا|لا، نضيفه عادة إلى .gitignore" data-answer="2">هل نرفع <code>.venv/</code> إلى Git؟</li>
+<li data-choices="نعم، اسمان لنفس الشيء|لا: .env ملف إعدادات محتمل، و.venv بيئة Python|لا: .env بيئة Python، و.venv ملف إعدادات" data-answer="1">هل <code>.env</code> و<code>.venv</code> الشيء نفسه؟</li>
+<li data-choices="إعادة تثبيت كل Packages فورًا|حذف المشروع وإنشاؤه من جديد|البيئة الحالية ومسار Python ومسار pip" data-answer="2">ما أول شيء تفحصه عند <code>ModuleNotFoundError</code>؟</li>
 </ol>
 
 <details class="details">

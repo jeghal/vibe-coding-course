@@ -905,14 +905,14 @@ main.py</code></pre>
 <h2>59. اختبار ذاتي</h2>
 
 <ol class="quiz">
-<li>ما الفرق بين <code>r</code> و<code>w</code> و<code>a</code>؟</li>
-<li>لماذا نفضل <code>with open()</code>؟</li>
-<li>ماذا تفعل <code>read()</code>؟</li>
-<li>ما معنى Exception؟</li>
-<li>متى نستخدم <code>FileNotFoundError</code>؟</li>
-<li>ما الفرق بين <code>else</code> و<code>finally</code> في try؟</li>
-<li>لماذا <code>except: pass</code> خطيرة؟</li>
-<li>من أين تبدأ قراءة Traceback غالبًا؟</li>
+<li data-choices="r للقراءة، وw للكتابة مع احتمال مسح القديم، وa للإضافة في النهاية|r للكتابة، وw للقراءة، وa للحذف|كلها للقراءة بصيغ مختلفة" data-answer="0">ما الفرق بين <code>r</code> و<code>w</code> و<code>a</code>؟</li>
+<li data-choices="لأنه يقرأ الملف أسرع|لأنه يغلق الملف تلقائيًا حتى عند حدوث مشكلة|لأنه يمنع الكتابة في الملف" data-answer="1">لماذا نفضل <code>with open()</code>؟</li>
+<li data-choices="تحذف محتوى الملف|تعيد اسم الملف|تقرأ محتوى الملف كنص" data-answer="2">ماذا تفعل <code>read()</code>؟</li>
+<li data-choices="مشكلة تحدث أثناء تشغيل البرنامج|خطأ في كتابة الكود يمنع تشغيله|تحذير لا يؤثر على البرنامج" data-answer="0">ما معنى Exception؟</li>
+<li data-choices="عند محاولة فتح ملف غير موجود|عند كتابة ملف كبير جدًا|عند قسمة رقم على صفر" data-answer="0">متى نستخدم <code>FileNotFoundError</code>؟</li>
+<li data-choices="else تعمل دائمًا، وfinally عند عدم حدوث خطأ|else تعمل إذا لم يحدث خطأ، وfinally تعمل دائمًا|كلاهما يعمل فقط عند حدوث خطأ" data-answer="1">ما الفرق بين <code>else</code> و<code>finally</code> في try؟</li>
+<li data-choices="لأنها تبطئ البرنامج|لأنها غير مدعومة في Python الحديثة|لأنها قد تخفي Bugs حقيقية تمامًا" data-answer="2">لماذا <code>except: pass</code> خطيرة؟</li>
+<li data-choices="من السطر الأول دائمًا|من السطر الأخير: نوع الخطأ والرسالة، ثم الملف والسطر|من منتصف الرسالة" data-answer="1">من أين تبدأ قراءة Traceback غالبًا؟</li>
 </ol>
 
 <details class="details">
