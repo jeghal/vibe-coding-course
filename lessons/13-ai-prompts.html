@@ -181,6 +181,7 @@ After coding:
 - show only the changed function
 - explain the change
 - tell me what to test manually</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>السياق (Context):<br>لدي تطبيق مهام بسيط بـPython.</p><p>الهدف (Goal):<br>أضف Function تعلّم المهمة كمنجزة.</p><p>النطاق (Scope):<br>- غيّر tasks.py فقط<br>- لا تغيّر main.py</p><p>القيود (Constraints):<br>- بدون Classes<br>- بدون Packages خارجية<br>- لا تُعد تنظيم Functions لا علاقة لها<br>- احتفظ ببنية البيانات الحالية</p><p>الاختبارات (Tests):<br>1. id مهمة موجودة ← تصبح done تساوي True<br>2. id غير موجود ← تعيد False<br>3. باقي المهام لا تتغير</p><p>بعد كتابة الكود:<br>- اعرض الـFunction التي تغيّرت فقط<br>- اشرح التغيير<br>- أخبرني بما يجب أن أختبره يدويًا</p></div></details>
 
 <div class="success">
 هذه Prompt أفضل بكثير من: <code>Add completed tasks</code>.
@@ -253,6 +254,7 @@ Read this project structure and explain:
 5. important functions
 6. how data flows through the app
 7. which files are safe to edit for the feature I describe</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>أنا مبتدئ.</p><p>لا تغيّر أي كود بعد.</p><p>اقرأ هيكل هذا المشروع واشرح:<br>1. نقطة البداية (Entry Point)<br>2. ملفات Frontend<br>3. ملفات Backend<br>4. مكان تخزين البيانات<br>5. الـFunctions المهمة<br>6. كيف تنتقل البيانات داخل التطبيق<br>7. أي الملفات آمنة للتعديل من أجل الميزة التي سأصفها</p></div></details>
 
 <h2>14. Prompt لتعديل صغير</h2>
 
@@ -263,6 +265,7 @@ Do not change CSS.
 Do not rename classes.
 Do not reformat unrelated code.
 Show the exact diff only.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>غيّر نص الزر فقط<br>من "Add" إلى "Add Task".</p><p>لا تغيّر CSS.<br>لا تغيّر أسماء الـClasses.<br>لا تُعد تنسيق كود لا علاقة له.<br>اعرض الـDiff بالضبط فقط.</p></div></details>
 
 <p>
 هذا مثال ممتاز لتدريب نفسك على Scope صارمة.
@@ -278,6 +281,7 @@ Explain:
 - why it happens
 - what value the program expected
 - what value it actually received</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>لا تحلّ المشكلة بعد.</p><p>اشرح:<br>- ماذا تعني رسالة الخطأ<br>- أي سطر يسببه<br>- لماذا يحدث<br>- ما القيمة التي كان البرنامج يتوقعها<br>- ما القيمة التي وصلته فعلًا</p></div></details>
 
 <p>
 هذه طريقة أفضل للتعلم من طلب الحل مباشرة.
@@ -286,6 +290,7 @@ Explain:
 <h2>16. Prompt Debugging ضعيفة</h2>
 
 <pre><code>My code doesn't work. Fix it.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>الكود لا يعمل. أصلحه.</p><p>(مثال على برومبت ضعيف: لا سياق ولا خطأ ولا نطاق.)</p></div></details>
 
 <p>
 المشكلة:
@@ -320,6 +325,7 @@ Please:
 2. explain it simply
 3. give the smallest fix
 4. do not rewrite unrelated code</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>المتوقع:<br>الضغط على Add Task يضيف مهمة واحدة.</p><p>الفعلي:<br>لا يظهر شيء.</p><p>Console المتصفح:<br>TypeError: Cannot read properties of null</p><p>الـHTML المعني:<br>[الصقه]</p><p>الـJavaScript المعني:<br>[الصقه]</p><p>من فضلك:<br>1. حدّد السبب بالضبط<br>2. اشرحه ببساطة<br>3. أعطني أصغر إصلاح<br>4. لا تُعد كتابة كود لا علاقة له</p></div></details>
 
 <h2>18. Full Error أفضل من وصفك للخطأ</h2>
 
@@ -370,6 +376,7 @@ Please:
 2. identify the logical bug
 3. provide the smallest correction
 4. give 3 test cases</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>الكود يعمل دون Exceptions.</p><p>المتوقع:<br>تُطبع المهام المنجزة فقط.</p><p>الفعلي:<br>تُطبع كل المهام.</p><p>بيانات الإدخال:<br>[الصقها]</p><p>الـLoop المعنية:<br>[الصقها]</p><p>من فضلك:<br>1. تتبّع الشرط خطوة بخطوة<br>2. حدّد الخطأ المنطقي<br>3. أعطني أصغر تصحيح<br>4. أعطني 3 حالات اختبار</p></div></details>
 
 <h2>21. اطلب Test Cases قبل الكود</h2>
 
@@ -471,6 +478,7 @@ Check:
 
 Do not redesign the project.
 Report risks first.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع هذا التغيير بحثًا عن مشاكل أمنية بمستوى المبتدئ.</p><p>افحص:<br>- أسرار مكتوبة داخل الكود<br>- استخدام innerHTML غير الآمن<br>- بناء SQL بدمج النصوص<br>- غياب التحقق من المدخلات (Validation)<br>- بيانات دخول مكشوفة<br>- عمليات خطرة على الملفات</p><p>لا تُعد تصميم المشروع.<br>اذكر المخاطر أولًا.</p></div></details>
 
 <h2>28. Prompt لمراجعة Diff</h2>
 
@@ -491,6 +499,7 @@ Then classify each change:
 - expected
 - suspicious
 - unrelated</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع هذا الـgit diff.</p><p>التغيير الذي أقصده:<br>[صِف ميزة واحدة]</p><p>افحص:<br>1. هل كل سطر تغيّر مرتبط بالميزة<br>2. الحذف غير المقصود<br>3. تنسيق لا علاقة له<br>4. Dependencies جديدة<br>5. مخاطر أمنية<br>6. سلوك قد يكسر ميزات موجودة</p><p>ثم صنّف كل تغيير:<br>- متوقع<br>- مشبوه<br>- لا علاقة له</p></div></details>
 
 <h2>29. لماذا Diff أهم من «الكود النهائي»؟</h2>
 
@@ -604,6 +613,7 @@ Do not add persistence.
 
 After step 1:
 explain and stop.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>سنبني هذه الميزة على 4 خطوات.</p><p>الخطوة 1 فقط:<br>أضف بنية البيانات.</p><p>لا تنفّذ الواجهة.<br>لا تضف استدعاءات API.<br>لا تضف حفظًا دائمًا (Persistence).</p><p>بعد الخطوة 1:<br>اشرح ثم توقّف.</p></div></details>
 
 <p>
 ثم تنتقل إلى Step 2 بعد فهم الأولى.
@@ -709,6 +719,7 @@ Explain:
 4. whether it is reversible
 5. which folder I must be in
 6. how I can verify the result safely</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>لا تطلب مني تنفيذ هذا الأمر بعد.</p><p>اشرح:<br>1. ماذا يقرأ<br>2. ماذا يكتب<br>3. ماذا يحذف<br>4. هل يمكن التراجع عنه<br>5. في أي مجلد يجب أن أكون<br>6. كيف أتحقق من النتيجة بأمان</p></div></details>
 
 <h2>46. Prompt لرفض التعقيد</h2>
 
@@ -721,6 +732,7 @@ Simplify it using:
 - explicit beginner-friendly code
 
 Preserve the same behavior.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>هذا الحل معقد أكثر من اللازم لمشروعي الحالي.</p><p>بسّطه باستخدام:<br>- ملفات أقل<br>- طبقات تجريد أقل<br>- بدون Dependencies جديدة<br>- كود صريح مناسب للمبتدئين</p><p>حافظ على السلوك نفسه.</p></div></details>
 
 <h2>47. Prompt لإيقاف Feature Creep</h2>
 
@@ -736,6 +748,7 @@ Specifically do not add:
 
 Implement only:
 [feature]</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>لا تضف ميزات لم أطلبها.</p><p>تحديدًا لا تضف:<br>- تسجيل الدخول (Authentication)<br>- قاعدة بيانات<br>- تحليلات (Analytics)<br>- الوضع الليلي<br>- صفحة إعدادات<br>- Dependencies إضافية</p><p>نفّذ فقط:<br>[الميزة]</p></div></details>
 
 <h2>48. Prompt للمقارنة بين خيارين</h2>
 
@@ -750,6 +763,7 @@ For each option, evaluate:
 - security impact
 
 Then recommend the simpler adequate option.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>قارن بين الخيار A والخيار B لهذا المشروع الصغير.</p><p>قيّم كل خيار من حيث:<br>- التعقيد<br>- الـDependencies<br>- قيمته في التعلم<br>- سهولة الصيانة<br>- أثره على الأداء<br>- أثره على الأمان</p><p>ثم أوصِ بالخيار الأبسط الذي يكفي.</p></div></details>
 
 <h2>49. Prompt لطلب Patch صغيرة</h2>
 
@@ -758,6 +772,7 @@ Then recommend the simpler adequate option.</code></pre>
 - the exact lines to add/remove
 
 Do not print unchanged files.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>أرني فقط:<br>- الـFunction التي تتغير<br>- الأسطر بالضبط التي تُضاف أو تُحذف</p><p>لا تطبع ملفات لم تتغير.</p></div></details>
 
 <p>
 مفيد جدًا عندما يكون المشروع كبيرًا.
@@ -771,6 +786,7 @@ Do not print unchanged files.</code></pre>
 
 <pre><code>Now show the complete final content of tasks.py only.
 Do not include other files.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>الآن اعرض المحتوى النهائي الكامل لـtasks.py فقط.<br>لا تضمّن ملفات أخرى.</p></div></details>
 
 <p>
 اختر الشكل حسب الحاجة.
@@ -862,6 +878,7 @@ Tell me:
 - what is known
 - what is uncertain
 - the next smallest check to run</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>إذا كانت الأدلة غير كافية،<br>لا تخترع سببًا.</p><p>أخبرني:<br>- ما المعروف<br>- ما غير المؤكد<br>- أصغر فحص تالٍ يجب تنفيذه</p></div></details>
 
 <p>
 مهم جدًا في Debugging.
@@ -875,6 +892,7 @@ After each step:
 - tell me what result A means
 - what result B means
 - what to check next</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>أعطني خطوة تشخيص واحدة في كل مرة.</p><p>بعد كل خطوة:<br>- أخبرني ماذا تعني النتيجة A<br>- وماذا تعني النتيجة B<br>- وماذا أفحص بعدها</p></div></details>
 
 <p>
 هذا مفيد للمبتدئ حتى لا يحصل على 20 أمرًا دفعة واحدة.
@@ -906,6 +924,7 @@ stop and explain it first.</code></pre>
 4. do not invent custom password encryption
 5. use established secure patterns
 6. identify what I must test</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>قبل كتابة كود تسجيل الدخول (Authentication):<br>1. اشرح نموذج التهديد (Threat Model) بمستوى المبتدئ<br>2. حدّد الأسرار (Secrets)<br>3. اشرح ما يجب أن يبقى على Server<br>4. لا تخترع تشفيرًا خاصًا لكلمات المرور<br>5. استخدم أنماطًا آمنة معروفة<br>6. حدّد ما يجب أن أختبره</p></div></details>
 
 <h2>61. لا تجعل AI تخزن Secrets في الكود</h2>
 
@@ -931,6 +950,7 @@ Now review only the changed code for:
 - unnecessary complexity
 
 Do not add new features.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>الميزة تعمل.</p><p>الآن راجع الكود الذي تغيّر فقط من حيث:<br>- الوضوح<br>- التكرار<br>- التعامل مع الأخطاء<br>- الأمان<br>- التعقيد غير الضروري</p><p>لا تضف ميزات جديدة.</p></div></details>
 
 <h2>63. لا تجمع Refactor مع Feature جديدة غالبًا</h2>
 
@@ -959,6 +979,7 @@ Refactor only:
 Do not add features.
 Do not change public function names.
 Give me before/after behavior tests.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>يجب أن يبقى السلوك مطابقًا تمامًا.</p><p>أعد تنظيم (Refactor) فقط:<br>[الجزء المحدد]</p><p>لا تضف ميزات.<br>لا تغيّر أسماء الـFunctions المستخدمة من خارج الملف.<br>أعطني اختبارات للسلوك قبل التغيير وبعده.</p></div></details>
 
 <h2>65. Checklist قبل إرسال Prompt</h2>
 
@@ -1008,6 +1029,7 @@ Do not rewrite unrelated functions.</code></pre>
 <div class="exercise">
 حوّل Prompt التالية:
 <pre><code>Fix my calculator.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>أصلح آلتي الحاسبة.</p><p>(مثال على برومبت ضعيف يجب تحسينه.)</p></div></details>
 إلى Prompt تحتوي:
 <pre><code>Context
 Expected behavior

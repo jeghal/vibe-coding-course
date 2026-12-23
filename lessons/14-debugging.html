@@ -708,6 +708,7 @@ Please:
 3. give one diagnostic check first
 4. then suggest the smallest fix
 5. do not rewrite unrelated code</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>المتوقع:<br>[ما يجب أن يحدث]</p><p>الفعلي:<br>[ما يحدث]</p><p>خطوات إعادة إنتاج المشكلة:<br>1. ...<br>2. ...<br>3. ...</p><p>الخطأ كاملًا:<br>[الصقه]</p><p>الكود المعني:<br>[الصق أصغر جزء معني]</p><p>آخر تغيير:<br>[صِفه]</p><p>من فضلك:<br>1. حدّد السبب الأرجح من الأدلة<br>2. اشرح لماذا<br>3. أعطني فحصًا تشخيصيًا واحدًا أولًا<br>4. ثم اقترح أصغر إصلاح<br>5. لا تُعد كتابة كود لا علاقة له</p></div></details>
 
 <h2>47. Prompt إذا لا توجد Error</h2>
 
@@ -727,6 +728,7 @@ Relevant condition/function:
 
 Please trace the values step by step
 and identify the logical bug.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>البرنامج يعمل دون Exceptions.</p><p>المتوقع:<br>...</p><p>الفعلي:<br>...</p><p>المدخلات:<br>...</p><p>الشرط أو الـFunction المعنية:<br>...</p><p>من فضلك تتبّع القيم خطوة بخطوة<br>وحدّد الخطأ المنطقي.</p></div></details>
 
 <h2>48. Prompt إذا كنت غير متأكد من الطبقة</h2>
 
@@ -744,6 +746,7 @@ For each step:
 - what failure means
 
 Do not suggest code changes yet.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>لست متأكدًا هل الخطأ في:<br>- Frontend<br>- API<br>- Backend<br>- Database</p><p>أعطني تسلسلًا للتشخيص.</p><p>لكل خطوة:<br>- ماذا أفحص<br>- النتيجة المتوقعة<br>- ماذا يعني الفشل</p><p>لا تقترح تغييرات في الكود بعد.</p></div></details>
 
 <h2>49. Prompt لمراجعة Traceback</h2>
 
@@ -761,6 +764,7 @@ Then identify:
 - smallest next check
 
 Do not hide the exception.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>اشرح هذا الـTraceback في Python لمبتدئ.</p><p>لكل إطار (Frame):<br>- الملف<br>- السطر<br>- الـFunction<br>- ماذا كان البرنامج يفعل</p><p>ثم حدّد:<br>- نوع الخطأ الأصلي<br>- السبب المحتمل<br>- أصغر فحص تالٍ</p><p>لا تُخفِ الـException.</p></div></details>
 
 <h2>50. متى لا تستخدم AI؟</h2>
 

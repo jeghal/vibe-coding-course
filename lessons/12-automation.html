@@ -1059,6 +1059,7 @@ Safety requirements:
 - Use pathlib.
 - Handle OSError without hiding it.
 - Keep the code simple and explain each file operation.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>أنا مبتدئ أبني أداة بـPython لتنظيم الملفات.</p><p>متطلبات الأمان:<br>- اعمل فقط داخل مجلد اختبار أحدده.<br>- لا تحذف ملفات.<br>- لا تكتب فوق ملفات موجودة.<br>- تجاهل المجلدات.<br>- تجاهل الملفات المخفية.<br>- أضف DRY_RUN=True افتراضيًا (تجربة دون تنفيذ).<br>- اطبع كل عملية نقل مخطط لها قبل التنفيذ.<br>- استخدم pathlib.<br>- تعامل مع OSError دون إخفائه.<br>- اجعل الكود بسيطًا واشرح كل عملية على الملفات.</p></div></details>
 
 <h2>54. Prompt لمراجعة Automation قبل تشغيلها</h2>
 
@@ -1075,6 +1076,7 @@ Tell me:
 6. Whether it has a dry-run mode.
 7. What could go wrong.
 8. The safest test procedure.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع سكريبت الأتمتة هذا بـPython قبل أن أشغّله.</p><p>لا تعدّله بعد.</p><p>أخبرني:<br>1. أي مجلدات يقرأ.<br>2. أي ملفات ينقل أو يغيّر.<br>3. هل يحذف أي شيء.<br>4. هل يمكن أن يكتب فوق ملفات.<br>5. هل يتبع الاختصارات (Symlinks) أو المجلدات الفرعية.<br>6. هل فيه وضع تجربة دون تنفيذ (Dry Run).<br>7. ما الذي قد يسوء.<br>8. أكثر طريقة آمنة لاختباره.</p></div></details>
 
 <h2>55. Prompt بعد ظهور Error</h2>
 
@@ -1097,6 +1099,7 @@ Please:
 2. Explain the cause.
 3. Suggest the smallest safe fix.
 4. Do not suggest deleting or overwriting files.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>أداة تنظيم الملفات فشلت.</p><p>المجلد الحالي:<br>[الصق نتيجة pwd]</p><p>محتوى مجلد الاختبار:<br>[الصق نتيجة ls]</p><p>الـTraceback كاملًا:<br>[الصقه]</p><p>الكود المعني:<br>[الصقه]</p><p>من فضلك:<br>1. حدّد عملية الملفات التي فشلت بالضبط.<br>2. اشرح السبب.<br>3. اقترح أصغر إصلاح آمن.<br>4. لا تقترح حذف ملفات أو الكتابة فوقها.</p></div></details>
 
 <h2>56. متى ترفض اقتراح AI؟</h2>
 
