@@ -57,11 +57,11 @@ def build(out):
     for extra in sorted(on_disk - listed):
         print(f"build.py: warning: lessons/{extra} is not in course.json and was left out", file=sys.stderr)
 
-    count = sum(1 for lid in seen if re.fullmatch(r"lesson-\d+", lid))
+    count = sum(1 for lid in seen if re.fullmatch(r"lesson-\d+[a-z]?", lid))
     phases, extras = [], []
     for group in course["groups"]:
         ids = [i["id"] for i in group["lessons"]]
-        nums = [int(i.split("-")[1]) for i in ids if re.fullmatch(r"lesson-\d+", i)]
+        nums = [int(re.match(r"\d+", i.split("-")[1]).group()) for i in ids if re.fullmatch(r"lesson-\d+[a-z]?", i)]
         if group.get("appendix"):
             extras += [f'<a href="#{i["id"]}">{i["nav"].split(": ", 1)[-1]}</a>' for i in group["lessons"]]
             continue

@@ -1,0 +1,1108 @@
+<article class="lesson" id="lesson-21b">
+<h1>الدرس الحادي والعشرون (ب): JWT والـEndpoints المحمية</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> الدرس 21أ (users Table وPassword Hashing وRegister وLogin).<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم Bearer Token وJWT.</li>
+<li>إنشاء Access Token بمدة انتهاء.</li>
+<li>حفظ Secret Key خارج الكود.</li>
+<li>استخدام <code>OAuth2PasswordBearer</code>.</li>
+<li>استخراج Current User من Token.</li>
+<li>إنشاء Endpoint محمية مثل <code>/users/me</code>.</li>
+<li>اختبار Authentication من <code>/docs</code>.</li>
+<li>فهم ما الذي لا يجب وضعه داخل JWT.</li>
+<li>Debugging لأخطاء 401 وتسجيل الدخول.</li>
+</ul>
+</div>
+
+<h2>1. ما هو Token؟</h2>
+
+<p>
+بعد Login ناجحة، لا نريد إرسال username/password مع كل Request.
+</p>
+
+<p>
+نرسل Token:
+</p>
+
+<div class="flow">
+Login once
+→ receive token
+→ send token with protected requests
+</div>
+
+<h2>2. Bearer Token</h2>
+
+<p>
+تُرسل عادة في Header:
+</p>
+
+<pre><code>Authorization:
+Bearer YOUR_TOKEN</code></pre>
+
+<p>
+من يحمل Bearer Token صالحة يمكنه استعمالها حسب صلاحياتها.
+</p>
+
+<div class="danger">
+عامل Access Token كبيانات حساسة. لا تضعها في Git أو Logs عامة أو Screenshot عامة.
+</div>
+
+<h2>3. ما هي JWT؟</h2>
+
+<p>
+JWT اختصار:
+</p>
+
+<pre><code>JSON Web Token</code></pre>
+
+<p>
+هي Token تحمل Claims ويمكن توقيعها حتى تستطيع Server التحقق من أنها لم تُعدل.
+</p>
+
+<h2>4. JWT ليست مشفرة تلقائيًا</h2>
+
+<div class="warning">
+لا تضع Password أو Secret أو معلومات حساسة داخل JWT وتفترض أنها مخفية. JWT المستخدمة هنا Signed وليست صندوقًا سريًا مشفرًا.
+</div>
+
+<h2>5. Claim اسمها sub</h2>
+
+<p>
+سنضع Identity داخل:
+</p>
+
+<pre><code>sub</code></pre>
+
+<p>
+مثلاً username:
+</p>
+
+<pre><code>{
+  "sub": "awbach"
+}</code></pre>
+
+<p>
+<code>sub</code> اختصار Subject.
+</p>
+
+<h2>6. JWT Secret Key</h2>
+
+<p>
+Server تحتاج Secret لتوقيع Tokens.
+</p>
+
+<p>
+لا نكتب:
+</p>
+
+<pre><code>SECRET_KEY = "my-secret"</code></pre>
+
+<p>
+داخل Repository.
+</p>
+
+<h2>7. توليد Secret محلية</h2>
+
+<p>
+يمكنك توليد قيمة عشوائية من Python:
+</p>
+
+<pre><code>python -c "import secrets; print(secrets.token_hex(32))"</code></pre>
+
+<p>
+انسخ النتيجة إلى Environment Variable، وليس إلى Git.
+</p>
+
+<h2>8. PowerShell — Session الحالية</h2>
+
+<pre><code>$env:JWT_SECRET_KEY="YOUR_RANDOM_VALUE"</code></pre>
+
+<h2>9. CMD — Session الحالية</h2>
+
+<pre><code>set JWT_SECRET_KEY=YOUR_RANDOM_VALUE</code></pre>
+
+<p>
+هذه أمثلة محلية مؤقتة. إدارة Secrets في Production موضوع مستقل.
+</p>
+
+<h2>10. قراءة Secret من Environment</h2>
+
+<p>في <code>auth.py</code>:</p>
+
+<pre><code>import os
+
+
+SECRET_KEY = os.getenv(
+        "JWT_SECRET_KEY"
+    )
+
+if not SECRET_KEY:
+    raise RuntimeError(
+        "JWT_SECRET_KEY is not set"
+    )</code></pre>
+
+<h2>11. لا تضع Secret في VITE_</h2>
+
+<div class="danger">
+<code>VITE_*</code> تذهب إلى Frontend ويمكن للمستخدم رؤيتها. JWT signing secret يجب أن تبقى في Backend فقط.
+</div>
+
+<h2>12. Algorithm</h2>
+
+<pre><code>ALGORITHM = "HS256"</code></pre>
+
+<p>
+Server تستخدم نفس Algorithm وSecret للتحقق من التوقيع.
+</p>
+
+<h2>13. انتهاء Token</h2>
+
+<p>
+لا نريد Access Token أبدية.
+</p>
+
+<pre><code>ACCESS_TOKEN_EXPIRE_MINUTES = 30</code></pre>
+
+<p>
+في التطبيق الحقيقي تختار المدة حسب Threat Model وUX.
+</p>
+
+
+<div class="note"><strong>إصدار Python في الدورة:</strong> نستخدم Python 3.11+. الاسم <code>datetime.UTC</code> أضيف في Python 3.11. لدعم إصدار أقدم يمكن استعمال <code>timezone.utc</code>.</div>
+
+
+<h2>14. create_access_token()</h2>
+
+<pre><code>from datetime import (
+    UTC,
+    datetime,
+    timedelta
+)
+
+import jwt
+
+
+def create_access_token(
+    subject
+):
+    expire = (
+        datetime.now(UTC)
+        + timedelta(
+            minutes = ACCESS_TOKEN_EXPIRE_MINUTES
+        )
+    )
+
+    payload = {
+        "sub": subject,
+        "exp": expire
+    }
+
+    return jwt.encode(
+        payload,
+        SECRET_KEY,
+        algorithm=ALGORITHM
+    )</code></pre>
+
+<h2>15. exp</h2>
+
+<p>
+<code>exp</code> Claim تحدد وقت انتهاء Token.
+</p>
+
+<p>
+بعد انتهاء الصلاحية، يجب أن تفشل المصادقة.
+</p>
+
+<h2>16. Token Model</h2>
+
+<pre><code>class Token(BaseModel):
+    access_token: str
+    token_type: str</code></pre>
+
+<h2>17. /token Endpoint</h2>
+
+<pre><code>from typing import Annotated
+
+from fastapi import Depends
+
+
+@app.post(
+    "/token",
+    response_model=Token
+)
+def login_for_access_token(
+    form_data: Annotated[
+        OAuth2PasswordRequestForm,
+        Depends()
+    ]
+):
+    user = authenticate_user(
+        form_data.username,
+        form_data.password
+    )
+
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail=(
+                "Incorrect username "
+                "or password"
+            ),
+            headers={
+                "WWW-Authenticate":
+                    "Bearer"
+            }
+        )
+
+    access_token = auth.create_access_token(
+            user["username"]
+        )
+
+    return {
+        "access_token":
+            access_token,
+        "token_type":
+            "bearer"
+    }</code></pre>
+
+<h2>18. Login Request ليست JSON هنا</h2>
+
+<p>
+<code>OAuth2PasswordRequestForm</code> تتوقع Form Fields:
+</p>
+
+<pre><code>username
+password</code></pre>
+
+<p>
+وهذا مهم عندما نبني React Login لاحقًا.
+</p>
+
+<h2>19. OAuth2PasswordBearer</h2>
+
+<p>في <code>auth.py</code>:</p>
+
+<pre><code>from fastapi.security import (
+    OAuth2PasswordBearer
+)
+
+
+oauth2_scheme = OAuth2PasswordBearer(
+        tokenUrl="token"
+    )</code></pre>
+
+<p>
+<code>tokenUrl</code> تخبر OpenAPI أين يحصل Client على Token.
+</p>
+
+<h2>20. كيف تصل Token إلى Backend؟</h2>
+
+<p>
+FastAPI تقرأ:
+</p>
+
+<pre><code>Authorization:
+Bearer TOKEN</code></pre>
+
+<p>
+عبر Security Dependency.
+</p>
+
+<h2>21. decode_access_token()</h2>
+
+<pre><code>from jwt.exceptions import (
+    InvalidTokenError
+)
+
+
+def decode_access_token(
+    token
+):
+    try:
+        payload = jwt.decode(
+            token,
+            SECRET_KEY,
+            algorithms=[
+                ALGORITHM
+            ]
+        )
+
+        username = payload.get("sub")
+
+        if username is None:
+            return None
+
+        return username
+
+    except InvalidTokenError:
+        return None</code></pre>
+
+<h2>22. لا تثق في Payload قبل التحقق</h2>
+
+<p>
+نستخدم <code>jwt.decode()</code> مع Secret وAlgorithm للتحقق من Token.
+</p>
+
+<p>
+لا تأخذ username من Token String يدويًا وتثق بها دون Verification.
+</p>
+
+<h2>23. get_current_user()</h2>
+
+<p>في <code>main.py</code> أو ملف Security منفصل لاحقًا:</p>
+
+<pre><code>def get_current_user(
+    token: Annotated[
+        str,
+        Depends(
+            auth.oauth2_scheme
+        )
+    ]
+):
+    username = auth.decode_access_token(
+            token
+        )
+
+    if username is None:
+        raise HTTPException(
+            status_code=401,
+            detail=(
+                "Could not validate "
+                "credentials"
+            ),
+            headers={
+                "WWW-Authenticate":
+                    "Bearer"
+            }
+        )
+
+    user = database.get_user_by_username(
+            username
+        )
+
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail=(
+                "Could not validate "
+                "credentials"
+            ),
+            headers={
+                "WWW-Authenticate":
+                    "Bearer"
+            }
+        )
+
+    return {
+        "id": user["id"],
+        "username": user["username"]
+    }</code></pre>
+
+<h2>24. لماذا نرجع User من Database مرة أخرى؟</h2>
+
+<p>
+Token تقول من تدعي أنها تمثل، ثم Server تتحقق أن User ما زالت موجودة في Database.
+</p>
+
+<h2>25. /users/me</h2>
+
+<pre><code>@app.get("/users/me")
+def read_current_user(
+    current_user: Annotated[
+        dict,
+        Depends(
+            get_current_user
+        )
+    ]
+):
+    return current_user</code></pre>
+
+<p>
+هذه أول Protected Endpoint لدينا.
+</p>
+
+<h2>26. ماذا يحدث بدون Token؟</h2>
+
+<p>
+Request إلى:
+</p>
+
+<pre><code>GET /users/me</code></pre>
+
+<p>
+بدون Bearer Token يجب أن تفشل Authentication.
+</p>
+
+<h2>27. ماذا يحدث بـToken صحيحة؟</h2>
+
+<div class="flow">
+Bearer token
+→ verify signature
+→ verify expiration
+→ read sub
+→ find user
+→ return current user
+</div>
+
+<h2>28. اختبار Register من /docs</h2>
+
+<p>أرسل إلى:</p>
+
+<pre><code>POST /register</code></pre>
+
+<p>JSON:</p>
+
+<pre><code>{
+  "username": "student1",
+  "password": "strong-pass-123"
+}</code></pre>
+
+<p>
+المتوقع:
+</p>
+
+<pre><code>201</code></pre>
+
+<p>
+مع User public data بدون Password.
+</p>
+
+<h2>29. اختبار Duplicate</h2>
+
+<p>
+أرسل نفس username مرة ثانية.
+</p>
+
+<p>المتوقع:</p>
+
+<pre><code>409</code></pre>
+
+<h2>30. اختبار Login</h2>
+
+<p>في:</p>
+
+<pre><code>POST /token</code></pre>
+
+<p>
+استعمل Form Data:
+</p>
+
+<pre><code>username = student1
+password = strong-pass-123</code></pre>
+
+<p>
+المتوقع:
+</p>
+
+<pre><code>{
+  "access_token": "...",
+  "token_type": "bearer"
+}</code></pre>
+
+<h2>31. زر Authorize في /docs</h2>
+
+<p>
+بفضل OAuth2 Security Scheme، ستظهر واجهة Authorization داخل Docs.
+</p>
+
+<p>
+بعد Login يمكنك استعمال Token لاختبار Endpoints المحمية.
+</p>
+
+<h2>32. اختبار /users/me</h2>
+
+<p>
+بعد Authorization:
+</p>
+
+<pre><code>GET /users/me</code></pre>
+
+<p>
+المتوقع:
+</p>
+
+<pre><code>{
+  "id": 1,
+  "username": "student1"
+}</code></pre>
+
+<h2>33. اختبار Password خاطئة</h2>
+
+<p>
+Login بكلمة مرور خاطئة يجب أن تعيد:
+</p>
+
+<pre><code>401</code></pre>
+
+<p>
+ولا تعطي معلومات إضافية عن الجزء الخاطئ.
+</p>
+
+<h2>34. اختبار Token معدلة</h2>
+
+<p>
+إذا عدلت Token يدويًا أو أصبحت غير صالحة:
+</p>
+
+<pre><code>401</code></pre>
+
+<h2>35. اختبار Token منتهية</h2>
+
+<p>
+Token بعد <code>exp</code> يجب ألا تعمل.
+</p>
+
+<p>
+لا تجعل Server تتجاهل Expiration لمجرد تسهيل التطوير.
+</p>
+
+<h2>36. ما الذي لا نضعه داخل JWT؟</h2>
+
+<ul>
+<li>Password.</li>
+<li>Password Hash.</li>
+<li>Database Secret.</li>
+<li>Private API Key.</li>
+<li>معلومات حساسة لا تحتاجها Claims.</li>
+</ul>
+
+<p>
+احتفظ بالـClaims صغيرة وضرورية.
+</p>
+
+<h2>37. هل JWT = Session؟</h2>
+
+<p>
+ليستا الشيء نفسه.
+JWT Approach هنا Token-based Authentication.
+هناك أيضًا Session/Cookie Architectures.
+</p>
+
+<p>
+لا يوجد حل واحد صحيح لكل التطبيقات.
+</p>
+
+<h2>38. أين تخزن Frontend الـToken؟</h2>
+
+<p>
+هذا قرار Security مهم يعتمد على Architecture.
+</p>
+
+<div class="warning">
+لا تتعامل مع <code>localStorage</code> كإجابة تلقائية لكل مشروع. Tokens في Browser تتأثر بمخاطر مثل XSS. سنبني أولًا Authentication الصحيحة في Backend، ثم نناقش Client Strategy بعناية عند دمجها.
+</div>
+
+<h2>39. لا تضع Token في VITE_</h2>
+
+<p>
+<code>VITE_*</code> للإعدادات العامة التي يمكن كشفها للClient.
+</p>
+
+<p>
+Access Token تخص User Session ولا تُبنى داخل Build كمتغير ثابت.
+</p>
+
+<h2>40. HTTPS في Production</h2>
+
+<p>
+Username وPassword وBearer Tokens يجب أن تنتقل عبر HTTPS في Production.
+</p>
+
+<div class="danger">
+HTTP المحلي للتطوير شيء، وإرسال Credentials عبر HTTP عامة على الإنترنت شيء آخر.
+</div>
+
+<h2>41. CORS ليست Authentication</h2>
+
+<p>
+CORS تحدد Origins التي يسمح Browser لها بقراءة Responses.
+</p>
+
+<p>
+لكنها لا تثبت هوية المستخدم.
+</p>
+
+<div class="flow">
+CORS ≠ Authentication
+</div>
+
+<h2>42. إخفاء /docs ليس Security</h2>
+
+<p>
+حتى لو أخفيت Documentation، Endpoints ما زالت موجودة.
+الحماية الحقيقية تكون Authentication وAuthorization وValidation وممارسات Security الصحيحة.
+</p>
+
+<h2>43. Debugging: 401 دائمًا</h2>
+
+<p>افحص بالترتيب:</p>
+
+<ol>
+<li>هل Header موجودة؟</li>
+<li>هل تبدأ بـBearer؟</li>
+<li>هل Token من نفس Server/Secret؟</li>
+<li>هل انتهت صلاحيتها؟</li>
+<li>هل <code>sub</code> موجودة؟</li>
+<li>هل User موجودة في Database؟</li>
+</ol>
+
+<h2>44. Debugging: Server لا تبدأ</h2>
+
+<p>
+إذا:
+</p>
+
+<pre><code>JWT_SECRET_KEY is not set</code></pre>
+
+<p>
+هذا مقصود.
+ضع Environment Variable في Terminal التي ستشغل FastAPI.
+</p>
+
+<h2>45. Debugging: Login تعطي 422</h2>
+
+<p>
+تذكر أن <code>/token</code> هنا تستخدم Form Data وليس JSON.
+</p>
+
+<p>
+إذا أرسلت:
+</p>
+
+<pre><code>{
+  "username": "...",
+  "password": "..."
+}</code></pre>
+
+<p>
+كـJSON من Client غير متوافق مع هذه Contract.
+</p>
+
+<h2>46. Debugging: ModuleNotFoundError</h2>
+
+<p>افحص:</p>
+
+<pre><code>python -m pip show pwdlib
+python -m pip show pyjwt
+python -m pip --version</code></pre>
+
+<p>
+وتأكد أنك داخل <code>.venv</code> الصحيحة.
+</p>
+
+<h2>47. Debugging: Duplicate username Race</h2>
+
+<p>
+حتى لو فحصنا username قبل INSERT، Database Constraint:
+</p>
+
+<pre><code>UNIQUE</code></pre>
+
+<p>
+هي الحماية النهائية من التكرار.
+</p>
+
+<p>
+في تطبيق Production سنعالج Database Integrity Error بوضوح أيضًا.
+</p>
+
+
+<h2>معالجة Duplicate Race فعليًا</h2>
+<p>فحص username قبل INSERT يحسن UX، لكن Constraint <code>UNIQUE</code> هي الحماية النهائية.</p>
+<pre><code>import sqlite3
+
+
+try:
+    return database.create_user(
+        username,
+        hashed_password
+    )
+except sqlite3.IntegrityError:
+    raise HTTPException(
+        status_code=409,
+        detail=(
+            "Username already exists"
+        )
+    )</code></pre>
+<p>عند PostgreSQL سنستخدم Exception المناسبة من Psycopg لنفس الفكرة.</p>
+
+
+<h2>48. Security Rule: لا Log للCredentials</h2>
+
+<p>تجنب:</p>
+
+<pre><code>print(
+    username,
+    password,
+    token
+)</code></pre>
+
+<p>
+Logs قد تُحفظ وتُرسل إلى أنظمة أخرى.
+</p>
+
+<h2>49. Security Rule: لا تخترع JWT</h2>
+
+<div class="warning">
+لا تبنِ Token بنفسك باستخدام Base64 أو String عشوائية وتعتبرها JWT آمنة. استخدم مكتبات معروفة وتحقق من التوقيع والانتهاء.
+</div>
+
+<h2>50. Security Rule: لا تضع Secret في Git</h2>
+
+<p>
+إذا دخلت Secret إلى Repository عامة، حذف السطر لاحقًا لا يكفي دائمًا لأن Git History قد تحتفظ بها.
+</p>
+
+<p>
+الإجراء الصحيح يتضمن Rotation للSecret المتسربة.
+</p>
+
+<h2>51. auth.py — نسخة تعليمية مجمعة</h2>
+
+<pre><code>import os
+from datetime import (
+    UTC,
+    datetime,
+    timedelta
+)
+
+import jwt
+from fastapi.security import (
+    OAuth2PasswordBearer
+)
+from jwt.exceptions import (
+    InvalidTokenError
+)
+from pwdlib import (
+    PasswordHash
+)
+
+
+SECRET_KEY = os.getenv(
+    "JWT_SECRET_KEY"
+)
+
+if not SECRET_KEY:
+    raise RuntimeError(
+        "JWT_SECRET_KEY is not set"
+    )
+
+
+ALGORITHM = "HS256"
+
+ACCESS_TOKEN_EXPIRE_MINUTES = 30
+
+
+password_hash = PasswordHash.recommended()
+
+
+oauth2_scheme = OAuth2PasswordBearer(
+        tokenUrl="token"
+    )
+
+
+def hash_password(password):
+    return password_hash.hash(
+        password
+    )
+
+
+def verify_password(
+    plain_password,
+    hashed_password
+):
+    return password_hash.verify(
+        plain_password,
+        hashed_password
+    )
+
+
+def create_access_token(
+    subject
+):
+    expire = (
+        datetime.now(UTC)
+        + timedelta(
+            minutes = ACCESS_TOKEN_EXPIRE_MINUTES
+        )
+    )
+
+    payload = {
+        "sub": subject,
+        "exp": expire
+    }
+
+    return jwt.encode(
+        payload,
+        SECRET_KEY,
+        algorithm=ALGORITHM
+    )
+
+
+def decode_access_token(
+    token
+):
+    try:
+        payload = jwt.decode(
+            token,
+            SECRET_KEY,
+            algorithms=[
+                ALGORITHM
+            ]
+        )
+
+        return payload.get(
+            "sub"
+        )
+
+    except InvalidTokenError:
+        return None</code></pre>
+
+<h2>52. لماذا لا نضع كل Security في main.py؟</h2>
+
+<p>
+لأن:
+</p>
+
+<ul>
+<li>Hashing لها مسؤولية.</li>
+<li>JWT لها مسؤولية.</li>
+<li>HTTP Routes لها مسؤولية.</li>
+<li>Database لها مسؤولية.</li>
+</ul>
+
+<p>
+لكن لا نريد أيضًا عشرين File.
+</p>
+
+<div class="flow">
+main.py → HTTP
+<br>
+auth.py → Authentication helpers
+<br>
+database.py → Storage
+</div>
+
+<h2>53. Test Matrix</h2>
+
+<table>
+<tr><th>الحالة</th><th>المتوقع</th></tr>
+<tr><td>Register جديد</td><td>201</td></tr>
+<tr><td>Register username مكرر</td><td>409</td></tr>
+<tr><td>Login صحيح</td><td>200 + Token</td></tr>
+<tr><td>Password خاطئة</td><td>401</td></tr>
+<tr><td>/users/me بدون Token</td><td>401</td></tr>
+<tr><td>/users/me Token صحيحة</td><td>200 + User</td></tr>
+<tr><td>Token معدلة</td><td>401</td></tr>
+<tr><td>Token منتهية</td><td>401</td></tr>
+</table>
+
+<h2>54. Prompt جيد لإضافة Authentication</h2>
+
+<pre><code>Context:
+I have a beginner FastAPI + SQLite app.
+
+Goal:
+Add username/password authentication.
+
+Architecture:
+- main.py: HTTP routes
+- database.py: SQLite
+- auth.py: password hashing and JWT
+
+Requirements:
+- hash passwords with pwdlib
+- never store plaintext passwords
+- use PyJWT
+- secret comes from environment variable
+- access token has expiration
+- use OAuth2PasswordBearer
+- add /register, /token, /users/me
+- never return password_hash
+
+Constraints:
+- no roles yet
+- no permissions yet
+- no social login
+- no refresh tokens yet
+- no ORM
+
+Before coding:
+show the authentication flow and database changes.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>السياق:<br>لدي تطبيق بسيط بـFastAPI وSQLite.</p><p>الهدف:<br>أضف تسجيل الدخول باسم مستخدم وكلمة مرور.</p><p>البنية:<br>- main.py: الـRoutes الخاصة بـHTTP<br>- database.py: SQLite<br>- auth.py: Hashing كلمات المرور والـJWT</p><p>المتطلبات:<br>- اعمل Hashing لكلمات المرور بـpwdlib<br>- لا تحفظ كلمات المرور كنص صريح أبدًا<br>- استخدم PyJWT<br>- السر (Secret) يُقرأ من Environment Variable<br>- للـAccess Token مدة انتهاء<br>- استخدم OAuth2PasswordBearer<br>- أضف /register و/token و/users/me<br>- لا تُعِد password_hash في أي رد أبدًا</p><p>القيود:<br>- بدون أدوار (Roles) الآن<br>- بدون صلاحيات (Permissions) الآن<br>- بدون تسجيل دخول عبر الشبكات الاجتماعية<br>- بدون Refresh Tokens الآن<br>- بدون ORM</p><p>قبل كتابة الكود:<br>اعرض مسار تسجيل الدخول والتغييرات في قاعدة البيانات.</p></div></details>
+
+<h2>55. Prompt لمراجعة Password Handling</h2>
+
+<pre><code>Review my password handling only.
+
+Check:
+1. plaintext password storage
+2. password logging
+3. hashing library
+4. verify logic
+5. accidental password/hash in API responses
+6. duplicate username handling
+
+Do not redesign the whole app.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع طريقة تعاملي مع كلمات المرور فقط.</p><p>افحص:<br>1. حفظ كلمات المرور كنص صريح<br>2. تسجيل كلمات المرور في السجلات (Logs)<br>3. مكتبة الـHashing<br>4. منطق التحقق من كلمة المرور<br>5. ظهور كلمة المرور أو الـHash بالخطأ في ردود الـAPI<br>6. التعامل مع اسم مستخدم مكرر</p><p>لا تُعد تصميم التطبيق كله.</p></div></details>
+
+<h2>56. Prompt لمراجعة JWT</h2>
+
+<pre><code>Review my JWT authentication.
+
+Check:
+- secret is not hard-coded
+- signing algorithm is explicit
+- exp exists
+- token is verified before trusting sub
+- invalid/expired token returns 401
+- sensitive data is not stored in claims
+- Bearer header is used correctly
+
+Do not add roles or permissions yet.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع تسجيل الدخول بـJWT عندي.</p><p>افحص:<br>- أن السر ليس مكتوبًا داخل الكود<br>- أن خوارزمية التوقيع محددة صراحة<br>- أن exp موجود<br>- أن الـToken يُتحقق منه قبل الوثوق بـsub<br>- أن الـToken غير الصالح أو المنتهي يعيد 401<br>- أن البيانات الحساسة لا تُحفظ داخل الـClaims<br>- أن ترويسة Bearer مستخدمة بشكل صحيح</p><p>لا تضف أدوارًا أو صلاحيات بعد.</p></div></details>
+
+<h2>57. Prompt Debugging 401</h2>
+
+<pre><code>My protected FastAPI endpoint returns 401.
+
+Endpoint:
+...
+
+Authorization header format:
+Bearer [redacted]
+
+Token creation code:
+[paste]
+
+Token decode code:
+[paste]
+
+Server error:
+[paste]
+
+Do not ask me to paste the real token or secret.
+
+Trace:
+login → token creation → Authorization header → decode → user lookup
+
+Identify the first failing stage.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>الـEndpoint المحمي عندي في FastAPI يعيد 401.</p><p>الـEndpoint:<br>...</p><p>شكل ترويسة Authorization:<br>Bearer [مخفي]</p><p>كود إنشاء الـToken:<br>[الصقه]</p><p>كود فك الـToken:<br>[الصقه]</p><p>خطأ الـServer:<br>[الصقه]</p><p>لا تطلب مني لصق الـToken الحقيقي أو السر.</p><p>تتبّع:<br>تسجيل الدخول ← إنشاء الـToken ← ترويسة Authorization ← فك الـToken ← البحث عن المستخدم</p><p>حدّد أول مرحلة تفشل.</p></div></details>
+
+<h2>58. تحدٍّ</h2>
+
+<div class="exercise">
+أضف:
+<pre><code>GET /users/me</code></pre>
+محميًا بـBearer Token.
+ثم اختبره من <code>/docs</code> قبل ربط React.
+</div>
+
+<h2>59. تحدٍّ Security Review</h2>
+
+<div class="exercise">
+افتح:
+<pre><code>git diff
+git status</code></pre>
+وابحث يدويًا عن:
+<ul>
+<li>Password حقيقية.</li>
+<li>JWT Secret.</li>
+<li>Token حقيقية.</li>
+<li><code>password_hash</code> داخل Response Model.</li>
+<li>أي Secret داخل ملف Frontend.</li>
+</ul>
+</div>
+
+<h2>60. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li data-choices="Token تُرسل في Authorization Header لإثبات جلسة المصادقة|كلمة مرور المستخدم بنص عادي|Cookie يحفظ لغة الواجهة" data-answer="0">ما هي Bearer Token؟</li>
+<li data-choices="لا، Signed JWT لا تعني أن محتواها مشفر|نعم، كل JWT مشفرة دائمًا|نعم، إذا كانت قصيرة" data-answer="0">هل JWT هنا مشفرة؟</li>
+<li data-choices="تحديد انتهاء صلاحية Token|تحديد اسم المستخدم|تشفير Token" data-answer="0">ما فائدة <code>exp</code>؟</li>
+<li data-choices="في Backend داخل Secrets أو Environment فقط|في Frontend ليستعملها Browser|في Git حتى لا تضيع" data-answer="0">أين يجب أن تكون JWT Secret؟</li>
+<li data-choices="استخراج Bearer Token ودمج Security Scheme مع FastAPI وOpenAPI|تشفير كلمات المرور|إنشاء حسابات المستخدمين" data-answer="0">ما وظيفة <code>OAuth2PasswordBearer</code>؟</li>
+<li data-choices="للتأكد أن المستخدم ما زال موجودًا والحصول على بياناته الحالية|لأن Token تحتوي كلمة المرور|لتجديد Token تلقائيًا" data-answer="0">لماذا نعيد User من Database بعد فك Token؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>Token ترسل في Authorization Header لإثبات جلسة المصادقة.</li>
+<li>لا؛ Signed JWT لا تعني أن محتواها مشفر.</li>
+<li>تحديد انتهاء صلاحية Token.</li>
+<li>في Backend Secret/Environment فقط، لا في Git ولا Frontend.</li>
+<li>استخراج Bearer Token ودمج Security Scheme مع FastAPI/OpenAPI.</li>
+<li>للتأكد أن المستخدم ما زال موجودًا والحصول على بياناته الحالية.</li>
+</ol>
+</details>
+
+<h2>61. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>أضف Authentication إلى MyTasks Backend الحالية:</p>
+
+<p><strong>Database:</strong></p>
+<ul>
+<li><code>users</code> Table.</li>
+<li>username فريدة.</li>
+<li>password_hash فقط.</li>
+</ul>
+
+<p><strong>Backend:</strong></p>
+<ul>
+<li><code>POST /register</code>.</li>
+<li><code>POST /token</code>.</li>
+<li><code>GET /users/me</code>.</li>
+<li><code>auth.py</code>.</li>
+<li>JWT Secret من Environment.</li>
+<li>Token Expiration.</li>
+</ul>
+
+<p><strong>Security Checks:</strong></p>
+<ul>
+<li>لا Password نصية في Database.</li>
+<li>لا Password أو Hash في Responses.</li>
+<li>لا Secret في Git.</li>
+<li>لا Secret في <code>VITE_*</code>.</li>
+<li>Token معدلة/منتهية → 401.</li>
+</ul>
+
+<p>بعد نجاح الاختبارات:</p>
+
+<pre><code>git add .
+git status
+git diff --staged
+git commit -m "Add user authentication with hashed passwords and JWT"</code></pre>
+</div>
+
+<h2>62. جسر إلى الدرس القادم</h2>
+
+<p>
+الآن يستطيع Backend أن يجيب عن سؤال: من هو المستخدم الحالي؟ واختبرنا ذلك من <code>/docs</code>.
+</p>
+
+<p>
+في الدرس القادم (21ج) نربط React بهذا كله: نموذج Login وRegister، وإرسال Token مع كل Request محمية، وLogout عند 401.
+</p>
+
+<h2>63. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>Bearer Token</strong> → Token تُرسل في Authorization Header.<br>
+<strong>JWT</strong> → Token موقعة تحمل Claims.<br>
+<strong>sub</strong> → هوية Subject داخل Token.<br>
+<strong>exp</strong> → وقت انتهاء Token.<br>
+<strong>OAuth2PasswordBearer</strong> → Security Scheme لقراءة Bearer Token.<br>
+<strong>Current User</strong> → المستخدم المستخرج بعد التحقق من Token وDatabase.<br>
+<strong>قاعدة Vibe Coding:</strong> لا تقبل كود Authentication من AI إذا كان يخزن Password نصية، يخترع Cryptography، يضع Secret في الكود، أو يثق في Token دون Verification.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-21">الدرس السابق: المستخدمون وكلمات المرور</a>
+<a class="nav-btn nav-next" href="#lesson-21c">الدرس التالي: ربط React بتسجيل الدخول</a>
+</div>
+</article>

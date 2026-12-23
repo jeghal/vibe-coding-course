@@ -1,0 +1,662 @@
+<article class="lesson" id="lesson-21c">
+<h1>الدرس الحادي والعشرون (ج): ربط React بتسجيل الدخول</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> الدرسان 21أ و21ب (Register وLogin وJWT و<code>/users/me</code>) والدرس 20 (React + FastAPI).<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>إرسال Login من React كـForm Data إلى <code>/token</code>.</li>
+<li>إرسال Bearer Token مع كل Request محمية.</li>
+<li>تنظيم Requests في <code>api/http.js</code> و<code>api/auth.js</code> و<code>api/tasks.js</code>.</li>
+<li>بناء LoginForm وRegisterForm.</li>
+<li>حفظ Token في Memory وفهم لماذا لا نضعه في localStorage هنا.</li>
+<li>تسجيل الخروج تلقائيًا عند 401.</li>
+</ul>
+</div>
+
+<h2>1. React Login Flow — الفكرة</h2>
+
+<div class="flow">
+Login Form
+→ POST /token as form data
+→ access_token
+→ keep session token safely
+→ Authorization: Bearer ...
+→ protected request
+</div>
+
+<p>
+سننفذ دمج Client Security بتدرج، لكن أهم شيء الآن فهم Contract.
+</p>
+
+<h2>2. إرسال Form Data من React</h2>
+
+<p>
+فكريًا:
+</p>
+
+<pre><code>const body =
+  new URLSearchParams()
+
+body.set(
+  "username",
+  username
+)
+
+body.set(
+  "password",
+  password
+)
+
+const response =
+  await fetch(
+    `${API_URL}/token`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type":
+          "application/x-www-form-urlencoded"
+      },
+      body
+    }
+  )</code></pre>
+
+<h2>3. إرسال Bearer Token</h2>
+
+<pre><code>await fetch(
+  `${API_URL}/users/me`,
+  {
+    headers: {
+      Authorization:
+        `Bearer ${token}`
+    }
+  }
+)</code></pre>
+
+<p>
+لا تطبع Token في Console بلا حاجة.
+</p>
+
+
+<h2>4. مختبر كامل: ربط React بالـAuthentication فعليًا</h2>
+<p>الآن نربط Login وRegister وToken وCurrent User وLogout وRequests المحمية.</p>
+<h2>5. src/api/http.js</h2>
+<pre><code>export class ApiError
+  extends Error {
+  constructor(message, status) {
+    super(message)
+    this.status = status
+  }
+}
+
+
+export async function ensureOk(
+  response
+) {
+  if (response.ok) {
+    return
+  }
+
+  let message =
+    `HTTP ${response.status}`
+
+  try {
+    const data =
+      await response.json()
+
+    if (
+      typeof data.detail ===
+      "string"
+    ) {
+      message = data.detail
+    }
+  } catch {
+    // non-JSON body
+  }
+
+  throw new ApiError(
+    message,
+    response.status
+  )
+}</code></pre>
+<h2>6. src/api/auth.js</h2>
+<pre><code>import { ensureOk } from "./http"
+
+const API_URL =
+  import.meta.env.VITE_API_URL
+
+
+export async function registerUser(
+  username,
+  password
+) {
+  const response = await fetch(
+    `${API_URL}/register`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type":
+          "application/json"
+      },
+      body: JSON.stringify({
+        username,
+        password
+      })
+    }
+  )
+
+  await ensureOk(response)
+  return response.json()
+}
+
+
+export async function loginUser(
+  username,
+  password
+) {
+  const body = new URLSearchParams()
+  body.set("username", username)
+  body.set("password", password)
+
+  const response = await fetch(
+    `${API_URL}/token`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type":
+          "application/x-www-form-urlencoded"
+      },
+      body
+    }
+  )
+
+  await ensureOk(response)
+  return response.json()
+}
+
+
+export async function getCurrentUser(
+  token
+) {
+  const response = await fetch(
+    `${API_URL}/users/me`,
+    {
+      headers: {
+        Authorization:
+          `Bearer ${token}`
+      }
+    }
+  )
+
+  await ensureOk(response)
+  return response.json()
+}</code></pre>
+<h2>7. src/api/tasks.js — كل Request محمية ترسل Token</h2>
+<pre><code>import { ensureOk } from "./http"
+
+const API_URL =
+  import.meta.env.VITE_API_URL
+
+function authHeaders(token) {
+  return {
+    Authorization:
+      `Bearer ${token}`
+  }
+}
+
+export async function getTasks(token) {
+  const response = await fetch(
+    `${API_URL}/tasks`,
+    { headers: authHeaders(token) }
+  )
+  await ensureOk(response)
+  return response.json()
+}
+
+export async function createTask(
+  token,
+  title
+) {
+  const response = await fetch(
+    `${API_URL}/tasks`,
+    {
+      method: "POST",
+      headers: {
+        ...authHeaders(token),
+        "Content-Type":
+          "application/json"
+      },
+      body: JSON.stringify({ title })
+    }
+  )
+  await ensureOk(response)
+  return response.json()
+}
+
+export async function updateTask(
+  token,
+  task
+) {
+  const response = await fetch(
+    `${API_URL}/tasks/${task.id}`,
+    {
+      method: "PUT",
+      headers: {
+        ...authHeaders(token),
+        "Content-Type":
+          "application/json"
+      },
+      body: JSON.stringify({
+        title: task.title,
+        done: task.done
+      })
+    }
+  )
+  await ensureOk(response)
+  return response.json()
+}
+
+export async function deleteTask(
+  token,
+  taskId
+) {
+  const response = await fetch(
+    `${API_URL}/tasks/${taskId}`,
+    {
+      method: "DELETE",
+      headers: authHeaders(token)
+    }
+  )
+  await ensureOk(response)
+  return response.json()
+}</code></pre>
+<h2>8. LoginForm.jsx</h2>
+<pre><code>import { useState } from "react"
+
+export default function LoginForm({
+  onLogin,
+  error
+}) {
+  const [username, setUsername] =
+    useState("")
+  const [password, setPassword] =
+    useState("")
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    await onLogin(username, password)
+  }
+
+  return (
+    &lt;form onSubmit={handleSubmit}&gt;
+      &lt;h2&gt;Login&lt;/h2&gt;
+      &lt;input
+        placeholder="Username"
+        value={username}
+        onChange={
+          (event) =&gt;
+            setUsername(
+              event.target.value
+            )
+        }
+      /&gt;
+      &lt;input
+        type="password"
+        placeholder="Password"
+        value={password}
+        onChange={
+          (event) =&gt;
+            setPassword(
+              event.target.value
+            )
+        }
+      /&gt;
+      &lt;button&gt;Login&lt;/button&gt;
+      {error &amp;&amp; (
+        &lt;p className="error"&gt;
+          {error}
+        &lt;/p&gt;
+      )}
+    &lt;/form&gt;
+  )
+}</code></pre>
+<h2>9. RegisterForm.jsx</h2>
+<pre><code>import { useState } from "react"
+
+export default function RegisterForm({
+  onRegister,
+  error
+}) {
+  const [username, setUsername] =
+    useState("")
+  const [password, setPassword] =
+    useState("")
+  const [message, setMessage] =
+    useState("")
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setMessage("")
+
+    const created =
+      await onRegister(
+        username,
+        password
+      )
+
+    if (created) {
+      setMessage(
+        "Account created. "
+        + "You can log in now."
+      )
+    }
+  }
+
+  return (
+    &lt;form onSubmit={handleSubmit}&gt;
+      &lt;h2&gt;Register&lt;/h2&gt;
+      &lt;input
+        placeholder="Username"
+        value={username}
+        onChange={
+          (event) =&gt;
+            setUsername(
+              event.target.value
+            )
+        }
+      /&gt;
+      &lt;input
+        type="password"
+        placeholder="Password"
+        value={password}
+        onChange={
+          (event) =&gt;
+            setPassword(
+              event.target.value
+            )
+        }
+      /&gt;
+      &lt;button&gt;Register&lt;/button&gt;
+      {message &amp;&amp; &lt;p&gt;{message}&lt;/p&gt;}
+      {error &amp;&amp; (
+        &lt;p className=&quot;error&quot;&gt;
+          {error}
+        &lt;/p&gt;
+      )}
+    &lt;/form&gt;
+  )
+}</code></pre>
+<h2>10. App.jsx — Token في Memory للتعلم</h2>
+<pre><code>import {
+  useEffect,
+  useState
+} from "react"
+
+import LoginForm
+  from "./components/LoginForm"
+import RegisterForm
+  from "./components/RegisterForm"
+
+import {
+  getCurrentUser,
+  loginUser,
+  registerUser
+} from "./api/auth"
+import { getTasks } from "./api/tasks"
+
+
+export default function App() {
+  const [token, setToken] =
+    useState("")
+  const [currentUser, setCurrentUser] =
+    useState(null)
+  const [tasks, setTasks] =
+    useState([])
+  const [error, setError] =
+    useState("")
+  const [registerError, setRegisterError] =
+    useState("")
+
+  async function handleLogin(
+    username,
+    password
+  ) {
+    setError("")
+    try {
+      const data = await loginUser(
+        username,
+        password
+      )
+      setToken(data.access_token)
+    } catch (error) {
+      setError(error.message)
+    }
+  }
+
+  async function handleRegister(
+    username,
+    password
+  ) {
+    setRegisterError("")
+    try {
+      await registerUser(
+        username,
+        password
+      )
+      return true
+    } catch (error) {
+      setRegisterError(error.message)
+      return false
+    }
+  }
+
+  function logout() {
+    setToken("")
+    setCurrentUser(null)
+    setTasks([])
+    setError("")
+  }
+
+  useEffect(() =&gt; {
+    if (!token) return
+
+    let ignore = false
+
+    async function loadSession() {
+      try {
+        const [user, loadedTasks] =
+          await Promise.all([
+            getCurrentUser(token),
+            getTasks(token)
+          ])
+
+        if (!ignore) {
+          setCurrentUser(user)
+          setTasks(loadedTasks)
+        }
+      } catch (error) {
+        if (ignore) return
+
+        if (error.status === 401) {
+          setToken("")
+          setCurrentUser(null)
+          setTasks([])
+          setError(
+            "Session expired. "
+            + "Please log in again."
+          )
+          return
+        }
+
+        setError(error.message)
+      }
+    }
+
+    loadSession()
+
+    return () =&gt; {
+      ignore = true
+    }
+  }, [token])
+
+  if (!token) {
+    return (
+      &lt;main className="app"&gt;
+        &lt;LoginForm
+          onLogin={handleLogin}
+          error={error}
+        /&gt;
+        &lt;RegisterForm
+          onRegister={handleRegister}
+          error={registerError}
+        /&gt;
+      &lt;/main&gt;
+    )
+  }
+
+  return (
+    &lt;main className="app"&gt;
+      &lt;header&gt;
+        &lt;p&gt;
+          Signed in as {" "}
+          {currentUser?.username}
+        &lt;/p&gt;
+        &lt;button onClick={logout}&gt;
+          Logout
+        &lt;/button&gt;
+      &lt;/header&gt;
+
+      {error &amp;&amp; (
+        &lt;p className="error"&gt;
+          {error}
+        &lt;/p&gt;
+      )}
+
+      {/* TaskForm/TaskList use token
+          for create/update/delete */}
+    &lt;/main&gt;
+  )
+}</code></pre>
+<h2>11. تمرير Token إلى CRUD</h2>
+<pre><code>const created =
+  await createTask(token, title)
+
+const updated =
+  await updateTask(
+    token,
+    {
+      ...task,
+      done: !task.done
+    }
+  )
+
+await deleteTask(
+  token,
+  task.id
+)</code></pre>
+<h2>12. 401 وLogout</h2>
+<div class="flow">API 401 → ApiError.status → logout() → Login UI</div>
+<h2>13. لماذا لا نضع Token في localStorage هنا؟</h2>
+<p>Storage Strategy قرار أمني. في النسخة التعليمية Token في Memory؛ لذلك Refresh تعيدك إلى Login. الهدف هنا فهم Flow أولًا.</p>
+<div class="checkpoint">أصبح المسار كاملًا: Register → Login → Token → Current User → Protected Tasks → 401 → Logout.</div>
+
+<h2>14. اختبر المسار يدويًا</h2>
+
+<ol>
+<li>Register بمستخدم جديد → تظهر رسالة نجاح.</li>
+<li>Register بالاسم نفسه مرة ثانية → رسالة خطأ واضحة (409).</li>
+<li>Login بكلمة مرور خاطئة → رسالة خطأ عامة، دون تحديد أي جزء كان خطأ.</li>
+<li>Login صحيح → تظهر Tasks الخاصة بالمستخدم.</li>
+<li>أعد تحميل الصفحة → تعود إلى Login لأن Token كانت في Memory فقط.</li>
+<li>أوقف Backend أو غيّر Token → يحدث Logout وتظهر شاشة Login.</li>
+</ol>
+
+<div class="warning">
+افتح تبويب Network في المتصفح وتأكد أن Header <code>Authorization: Bearer ...</code> موجودة في Requests المحمية فقط، وأن Token لا تظهر في Console.
+</div>
+
+<h2>15. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li data-choices="Form Data بصيغة application/x-www-form-urlencoded|JSON عادي|Query Parameters في الرابط" data-answer="0">بأي صيغة يرسل React طلب Login إلى <code>/token</code> هنا؟</li>
+<li data-choices="في Authorization Header بصيغة Bearer|في Body كل طلب|في رابط الصفحة" data-answer="0">أين نضع Token في Requests المحمية؟</li>
+<li data-choices="لأن التخزين قرار أمني، وفي النسخة التعليمية نبقيها في Memory|لأن localStorage لا يعمل في React|لأن Token تنتهي فورًا" data-answer="0">لماذا لا نحفظ Token في localStorage في هذا الدرس؟</li>
+<li data-choices="نسجّل خروج المستخدم ونعرض شاشة Login|نعيد إرسال الطلب بلا توقف|نتجاهل الخطأ" data-answer="0">ماذا نفعل عندما يعيد Backend الرمز 401؟</li>
+<li data-choices="Token في Memory تضيع عند إعادة تحميل الصفحة|Backend حذف المستخدم|كلمة المرور تغيرت" data-answer="0">لماذا تعود إلى Login بعد Refresh؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>Form Data بصيغة <code>application/x-www-form-urlencoded</code>، لأن <code>OAuth2PasswordRequestForm</code> تنتظرها.</li>
+<li>في <code>Authorization: Bearer ...</code>.</li>
+<li>Storage Strategy قرار أمني؛ نبدأ بـMemory لفهم Flow أولًا.</li>
+<li>Logout وعرض Login.</li>
+<li>لأن Token محفوظة في Memory فقط.</li>
+</ol>
+</details>
+
+<h2>16. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>اربط MyTasks Frontend بـAuthentication:</p>
+<ul>
+<li><code>api/http.js</code> و<code>api/auth.js</code> و<code>api/tasks.js</code>.</li>
+<li>LoginForm وRegisterForm.</li>
+<li>كل Request للمهام ترسل Bearer Token.</li>
+<li>401 → Logout.</li>
+<li>لا Token في Console ولا في <code>VITE_*</code>.</li>
+</ul>
+<p>بعد نجاح الاختبار اليدوي:</p>
+<pre><code>git add .
+git status
+git diff --staged
+git commit -m "Connect React to authentication"</code></pre>
+</div>
+
+<h2>17. جسر إلى الدرس القادم</h2>
+
+<p>
+الآن يستطيع النظام الإجابة عن:
+</p>
+
+<div class="flow">
+من هو المستخدم الحالي؟
+</div>
+
+<p>
+لكن ما زالت Tasks غير مرتبطة بأصحابها.
+</p>
+
+<p>
+في الدرس القادم سنبني:
+</p>
+
+<pre><code>Authorization
+Ownership
+user_id
+Permissions
+401 vs 403
+Protect task routes
+Prevent cross-user access
+</code></pre>
+
+<p>
+وبذلك يصبح كل مستخدم قادرًا على رؤية وتعديل Tasks الخاصة به فقط.
+</p>
+
+<h2>18. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>Login من React</strong> → Form Data إلى <code>/token</code>.<br>
+<strong>access_token</strong> → تُحفظ في Memory في النسخة التعليمية.<br>
+<strong>Bearer Token</strong> → تُرسل في Authorization Header مع كل Request محمية.<br>
+<strong>401</strong> → Logout والعودة إلى Login.<br>
+<strong>قاعدة Vibe Coding:</strong> لا تقبل من AI كودًا يطبع Token في Console، أو يضعها في <code>VITE_*</code>، أو يرسلها إلى Requests لا تحتاجها.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-21b">الدرس السابق: JWT والـEndpoints المحمية</a>
+<a class="nav-btn nav-next" href="#lesson-22">الدرس التالي: Permissions وAuthorization</a>
+</div>
+</article>

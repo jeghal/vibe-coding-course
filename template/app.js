@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const KEY='vibe-course-v4',st=Object.assign({done:{},last:null,pos:{},fs:17,dark:matchMedia('(prefers-color-scheme: dark)').matches,single:true},(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(_){return {}}})());
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(_){}};
 const lessons=$$('.main > .lesson');const ids=lessons.map(l=>l.id);
-const countable=ids.filter(i=>/^lesson-\d+$/.test(i));
+const countable=ids.filter(i=>/^lesson-\d+[a-z]?$/.test(i));
 const title=id=>{const a=$(`.sidebar a[data-id="${id}"]`);return a?a.textContent:id};
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),1600)};
 // prefs
@@ -216,7 +216,7 @@ $('#bPrev').onclick=()=>go(-1);$('#bNext').onclick=()=>go(1);
 // resume (lesson + position)
 let posT;addEventListener('scroll',()=>{clearTimeout(posT);posT=setTimeout(()=>{if(cur&&!document.body.classList.contains('home')){st.pos[cur]=Math.round(scrollY);save()}},400)},{passive:true});
 if(!st.last){$('#resume').innerHTML=`<div class="resume"><span>ابدأ بتجهيز أدواتك، ثم الدرس الأول.</span><a href="#${ids[0]}">ابدأ الدورة</a></div>`}
-else if(!location.hash){$('#resume').innerHTML=`<div class="resume"><span>تابع من حيث توقفت: <b></b></span><a href="#${st.last}" id="resumeGo">متابعة</a></div>`;$('#resume b').textContent=(m=>m?'الدرس '+m[1]+': '+m[2]:title(st.last))(title(st.last).match(/^(\d+)\.\s*(.*)/));
+else if(!location.hash){$('#resume').innerHTML=`<div class="resume"><span>تابع من حيث توقفت: <b></b></span><a href="#${st.last}" id="resumeGo">متابعة</a></div>`;$('#resume b').textContent=(m=>m?'الدرس '+m[1]+': '+m[2]:title(st.last))(title(st.last).match(/^(\d+[^\s.]*)\.\s*(.*)/));
  $('#resumeGo').onclick=e=>{e.preventDefault();const y=st.pos[st.last]||0;location.hash=st.last;setTimeout(()=>scrollTo({top:y,behavior:'instant'}),60)}}
 // reading bar + active in full-page mode
 let tick=false;addEventListener('scroll',()=>{if(tick)return;tick=true;requestAnimationFrame(()=>{tick=false;
