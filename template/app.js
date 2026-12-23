@@ -51,7 +51,9 @@ lessons.forEach(l=>{
 $$('pre').forEach(p=>{const b=document.createElement('button');b.className='copy';b.type='button';b.dataset.t='نسخ';b.setAttribute('aria-label','نسخ الكود');
  b.onclick=async()=>{const t=p.querySelector('code')?.innerText??p.innerText;try{await navigator.clipboard.writeText(t)}catch(_){const x=document.createElement('textarea');x.value=t;document.body.append(x);x.select();document.execCommand('copy');x.remove()}b.dataset.t='تم ✓';b.classList.add('ok');setTimeout(()=>{b.dataset.t='نسخ';b.classList.remove('ok')},1400)};p.append(b)});
 // progress
-function refresh(){const n=countable.filter(i=>st.done[i]).length;$('#progText').textContent=`${n} من ${countable.length}`;
+function refresh(){
+ $$('.phase').forEach(ph=>{const ls=ph.dataset.ids.split(' ');const lc=ls.filter(i=>countable.includes(i));const set=lc.length?lc:ls;const d=set.filter(i=>st.done[i]).length;ph.querySelector('em').textContent=lc.length?d+' من '+lc.length:(d?'✓':'');ph.querySelector('i').style.width=(d/set.length*100)+'%';ph.classList.toggle('complete',d===set.length)});
+const n=countable.filter(i=>st.done[i]).length;$('#progText').textContent=`${n} من ${countable.length}`;
  $$('.sidebar a').forEach(a=>a.classList.toggle('done',!!st.done[a.dataset.id]));
  $$('.sb-group').forEach(g=>{const ls=[...g.querySelectorAll('a[data-id^="lesson-"]')];const c=g.querySelector('.gc');if(c&&ls.length)c.textContent=ls.filter(a=>st.done[a.dataset.id]).length+' من '+ls.length})}
 refresh();
@@ -65,7 +67,7 @@ function setCurrent(id,scroll){
  $('#bPrev').title=k>0?title(ids[k-1]):'';$('#bNext').title=k<ids.length-1?title(ids[k+1]):'';
  if(scroll&&st.single)window.scrollTo({top:0,behavior:'instant'})}
 function route(){const h=decodeURIComponent(location.hash.slice(1));
- if(!h){if(st.single){document.body.classList.add('home');lessons.forEach((l,i)=>l.classList.toggle('current',i===0));cur=ids[0];$('#bPrev').disabled=true;$('#bNext').disabled=false}return}
+ if(!h){if(st.single){document.body.classList.add('home');lessons.forEach(l=>l.classList.remove('current'));cur=null;$$('.sidebar a').forEach(a=>a.classList.remove('active'));$('#bPrev').disabled=true;$('#bNext').disabled=false}return}
  const el=document.getElementById(h);if(!el)return;const les=el.closest('.main > .lesson');menu(false);
  if(les){const changed=les.id!==cur;setCurrent(les.id,false);requestAnimationFrame(()=>{if(el!==les)el.scrollIntoView(changed?{behavior:'instant'}:undefined);else if(changed)window.scrollTo({top:0,behavior:'instant'})})}}
 window.addEventListener('hashchange',route);route();
@@ -73,7 +75,8 @@ const go=d=>{const k=ids.indexOf(cur)+d;if(ids[k])location.hash=ids[k]};
 $('#bPrev').onclick=()=>go(-1);$('#bNext').onclick=()=>go(1);
 // resume (lesson + position)
 let posT;addEventListener('scroll',()=>{clearTimeout(posT);posT=setTimeout(()=>{if(cur&&!document.body.classList.contains('home')){st.pos[cur]=Math.round(scrollY);save()}},400)},{passive:true});
-if(st.last&&st.last!==ids[0]&&!location.hash){$('#resume').innerHTML=`<div class="resume"><span>تابع من حيث توقفت: <b></b></span><a href="#${st.last}" id="resumeGo">متابعة</a></div>`;$('#resume b').textContent=title(st.last);
+if(!st.last){$('#resume').innerHTML=`<div class="resume"><span>ابدأ بتجهيز أدواتك، ثم الدرس الأول.</span><a href="#${ids[0]}">ابدأ الدورة</a></div>`}
+else if(!location.hash){$('#resume').innerHTML=`<div class="resume"><span>تابع من حيث توقفت: <b></b></span><a href="#${st.last}" id="resumeGo">متابعة</a></div>`;$('#resume b').textContent=(m=>m?'الدرس '+m[1]+': '+m[2]:title(st.last))(title(st.last).match(/^(\d+)\.\s*(.*)/));
  $('#resumeGo').onclick=e=>{e.preventDefault();const y=st.pos[st.last]||0;location.hash=st.last;setTimeout(()=>scrollTo({top:y,behavior:'instant'}),60)}}
 // reading bar + active in full-page mode
 let tick=false;addEventListener('scroll',()=>{if(tick)return;tick=true;requestAnimationFrame(()=>{tick=false;

@@ -57,13 +57,26 @@ def build(out):
         print(f"build.py: warning: lessons/{extra} is not in course.json and was left out", file=sys.stderr)
 
     count = sum(1 for lid in seen if re.fullmatch(r"lesson-\d+", lid))
+    phases, extras = [], []
+    for group in course["groups"]:
+        ids = [i["id"] for i in group["lessons"]]
+        nums = [int(i.split("-")[1]) for i in ids if re.fullmatch(r"lesson-\d+", i)]
+        if group.get("appendix"):
+            extras += [f'<a href="#{i["id"]}">{i["nav"].split(": ", 1)[-1]}</a>' for i in group["lessons"]]
+            continue
+        sub = f"الدروس {min(nums)}–{max(nums)}" if len(nums) > 1 else group.get("note", "")
+        phases.append(
+            f'<a class="phase" href="#{ids[0]}" data-ids="{" ".join(ids)}">'
+            f'<b>{group["title"]}</b><small>{sub}</small><em></em><span class="pbar"><i></i></span></a>')
+    if extras:
+        phases.append(f'<p class="extras">ملاحق: {" · ".join(extras)}</p>')
     parts = {
         "TITLE": html.escape(course["title"], quote=False),
         "SEARCH": html.escape(course["search"]),
         "COUNT": str(count),
         "STYLE": read("template/style.css"),
         "SCRIPT": read("template/app.js"),
-        "HERO": read("template/hero.html").strip(),
+        "HERO": read("template/hero.html").strip().replace("{{PHASES}}", "\n".join(phases)),
         "SIDEBAR": "\n".join(groups),
         "LESSONS": "\n\n\n".join(lessons),
     }
