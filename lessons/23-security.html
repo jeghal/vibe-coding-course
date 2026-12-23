@@ -962,6 +962,7 @@ For each dependency:
 5. was it added only for convenience?
 
 Do not install or upgrade anything yet.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع الـDependencies التي أضافها هذا الـDiff.</p><p>لكل Dependency:<br>1. لماذا نحتاجها؟<br>2. أين تُستورد؟<br>3. هل تستطيع المكتبة القياسية أو التقنيات الحالية القيام بالعمل؟<br>4. هل هي حساسة أمنيًا؟<br>5. هل أُضيفت لمجرد الراحة؟</p><p>لا تثبّت ولا ترفع إصدار أي شيء بعد.</p></div></details>
 
 <h2>69. Prompt Security Review عام</h2>
 
@@ -990,6 +991,7 @@ For each finding:
 - smallest fix
 
 Do not redesign the architecture.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع هذا التطبيق الكامل (Full-Stack) البسيط<br>بحثًا عن مشاكل أمنية.</p><p>البنية:<br>React ← FastAPI ← SQLite</p><p>افحص فقط:<br>- تسجيل الدخول (Authentication)<br>- الصلاحيات (Authorization)<br>- الأسرار<br>- SQL Injection<br>- XSS<br>- CORS<br>- التحقق من المدخلات<br>- كشف تفاصيل الأخطاء<br>- السجلات (Logging)<br>- الـDependencies</p><p>لكل ملاحظة:<br>- درجة الخطورة<br>- الملف أو الـFunction بالضبط<br>- لماذا هي مهمة<br>- أصغر إصلاح</p><p>لا تُعد تصميم البنية.</p></div></details>
 
 <h2>70. Prompt لمراجعة Secrets</h2>
 
@@ -1004,6 +1006,7 @@ Look for:
 
 Do not repeat secret values in your answer.
 Redact them.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>ابحث في هذا الـDiff عن أسرار، بالفهم لا بالبحث الحرفي فقط.</p><p>ابحث عن:<br>- سر الـJWT<br>- كلمات المرور<br>- الـTokens<br>- مفاتيح الـAPI<br>- روابط خاصة تحتوي بيانات دخول</p><p>لا تكرر قيم الأسرار في إجابتك.<br>أخفِها.</p></div></details>
 
 <h2>71. Prompt لمراجعة XSS</h2>
 
@@ -1017,6 +1020,7 @@ Check:
 - whether normal JSX escaping is preserved
 
 Do not add a sanitizer library unless needed.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع كود React هذا بحثًا عن مخاطر XSS.</p><p>افحص:<br>- dangerouslySetInnerHTML<br>- إدخال HTML مباشرة في الـDOM<br>- التعامل مع روابط غير موثوقة<br>- HTML غير آمن من طرف ثالث<br>- هل الحماية التلقائية في JSX ما زالت قائمة</p><p>لا تضف مكتبة تنظيف (Sanitizer) إلا عند الحاجة.</p></div></details>
 
 <h2>72. Prompt لمراجعة SQL</h2>
 
@@ -1030,6 +1034,7 @@ Check:
 5. no sensitive columns are returned unnecessarily
 
 Do not convert to ORM.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع كل Query في SQL.</p><p>افحص:<br>1. أن مدخلات المستخدم مُمرّرة كـParameters<br>2. أن UPDATE وDELETE فيهما WHERE<br>3. أن الملكية مفروضة<br>4. ألا يُبنى SQL ديناميكيًا من مدخلات خام<br>5. ألا تُعاد أعمدة حساسة دون حاجة</p><p>لا تحوّله إلى ORM.</p></div></details>
 
 <h2>73. Prompt لمراجعة CORS</h2>
 
@@ -1047,6 +1052,7 @@ Check:
 
 Explain whether CORS is being mistaken
 for authentication.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع إعدادات CORS عندي.</p><p>الـOrigins الخاصة بالـFrontend:<br>[الصقها]</p><p>افحص:<br>- الـOrigins بالضبط<br>- استخدام الـCredentials<br>- الـMethods المسموح بها<br>- الـHeaders المسموح بها<br>- استخدام * دون داعٍ</p><p>اشرح هل يُظن خطأً أن CORS<br>وسيلة لتسجيل الدخول.</p></div></details>
 
 <h2>74. Prompt قبل Production</h2>
 
@@ -1073,6 +1079,7 @@ Include:
 - error handling
 
 Do not add infrastructure I do not use.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>أنشئ قائمة تحقق أمنية قبل النشر<br>لهذا التطبيق تحديدًا.</p><p>التقنيات:<br>- React<br>- FastAPI<br>- SQLite<br>- تسجيل دخول بـJWT</p><p>ضمّن:<br>- HTTPS<br>- الأسرار<br>- وضع التصحيح (Debug Mode)<br>- CORS<br>- السجلات<br>- كشف قاعدة البيانات<br>- الـDependencies<br>- النسخ الاحتياطية<br>- تسجيل الدخول<br>- الصلاحيات<br>- التعامل مع الأخطاء</p><p>لا تضف بنية تحتية لا أستخدمها.</p></div></details>
 
 <h2>75. تمرين سهل</h2>
 

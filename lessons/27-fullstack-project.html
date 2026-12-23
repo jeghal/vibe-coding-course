@@ -497,6 +497,7 @@ test_user_cannot_delete_other_users_task</code></pre>
 </p>
 
 <pre><code>Build the whole full-stack app</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>ابنِ التطبيق الكامل كله.</p><p>(مثال على طلب واسع جدًا يجب تجنّبه، والأفضل تقسيمه إلى خطوات.)</p></div></details>
 
 <p>
 قسّم:
@@ -531,6 +532,7 @@ Constraints:
 
 Before coding:
 show the schema and constraints.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>السياق:<br>MyTasks تطبيق بـReact وFastAPI وPostgreSQL.</p><p>الهدف:<br>نفّذ هيكل قاعدة البيانات (Schema) فقط.</p><p>الجداول:<br>- users<br>- tasks</p><p>القيود:<br>- psycopg مباشرة<br>- بدون ORM<br>- user_id كـForeign Key<br>- done من نوع Boolean<br>- username فريد<br>- بدون جداول إضافية</p><p>قبل كتابة الكود:<br>اعرض الـSchema والقيود.</p></div></details>
 
 <h2>37. Prompt للBackend Contract</h2>
 
@@ -551,6 +553,7 @@ For each:
 - authentication requirement
 
 Do not write implementation yet.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>صمّم عقد الـAPI فقط.</p><p>الـEndpoints:<br>- التسجيل (register)<br>- الـToken<br>- users/me<br>- عمليات CRUD للمهام</p><p>لكل منها:<br>- الـMethod<br>- المسار<br>- محتوى الطلب<br>- محتوى الرد<br>- الـStatus Codes<br>- هل يتطلب تسجيل الدخول</p><p>لا تكتب التنفيذ بعد.</p></div></details>
 
 <h2>38. Prompt لتنفيذ Feature واحدة</h2>
 
@@ -570,6 +573,7 @@ Tests:
 - valid task → 201
 - empty title → 400
 - missing token → 401</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>الهدف:<br>نفّذ POST /tasks فقط.</p><p>القيود:<br>- للمستخدمين المسجلين فقط<br>- التحقق من العنوان<br>- المالك يأتي من current_user<br>- استخدم database.py الموجود<br>- SQL بـParameters<br>- احتفظ بالبنية الحالية<br>- بدون إعادة تنظيم لا علاقة لها</p><p>الاختبارات:<br>- مهمة صحيحة ← 201<br>- عنوان فارغ ← 400<br>- غياب الـToken ← 401</p></div></details>
 
 <h2>39. Prompt لـFrontend Feature</h2>
 
@@ -586,6 +590,7 @@ Constraints:
 
 After coding:
 show the state flow.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>الهدف:<br>اربط TaskForm بـPOST /tasks.</p><p>القيود:<br>- استخدم api/tasks.js الموجود<br>- بدون مكتبات جديدة<br>- لا تولّد id داخل React<br>- استخدم المهمة التي يعيدها الـBackend<br>- احتفظ بالـComponents الحالية<br>- اعرض رسالة خطأ إذا فشل الطلب</p><p>بعد كتابة الكود:<br>اعرض مسار الـState.</p></div></details>
 
 <h2>40. Prompt لـRegression Review</h2>
 
@@ -595,6 +600,7 @@ show the state flow.</code></pre>
 3. write the missing test first
 4. then make the smallest code change
 5. run the full relevant suite conceptually</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>قبل تغيير أي شيء:<br>1. اذكر الاختبارات الموجودة التي تحمي هذه الميزة<br>2. حدّد اختبار الانحدار الناقص<br>3. اكتب الاختبار الناقص أولًا<br>4. ثم نفّذ أصغر تغيير في الكود<br>5. مرّ على مجموعة الاختبارات المعنية كلها ذهنيًا</p></div></details>
 
 <h2>41. Git Workflow للمشروع الكامل</h2>
 

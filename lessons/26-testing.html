@@ -786,6 +786,7 @@ Constraints:
 - do not mock PostgreSQL for integration tests
 
 Explain what each test proves.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>السياق:<br>لهذا الـEndpoint في FastAPI عقد API محدد.</p><p>الهدف:<br>اكتب الاختبارات قبل تغيير الكود.</p><p>ضمّن:<br>- حالة النجاح<br>- غياب تسجيل الدخول<br>- مدخلات غير صالحة<br>- عنصر غير موجود<br>- وصول مستخدم إلى بيانات آخر إن كان ذلك واردًا</p><p>القيود:<br>- pytest<br>- TestClient<br>- قاعدة بيانات للاختبار فقط<br>- لا تغيير في كود الإنتاج بعد<br>- لا تستبدل PostgreSQL ببديل مزيف (Mock) في اختبارات التكامل</p><p>اشرح ماذا يثبت كل اختبار.</p></div></details>
 
 <h2>58. Prompt لإصلاح Bug</h2>
 <pre><code>Bug:
@@ -799,6 +800,7 @@ User B can delete User A's task.
 5. Run the full test matrix conceptually.
 
 Do not refactor unrelated code.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>الخطأ:<br>المستخدم B يستطيع حذف مهمة المستخدم A.</p><p>1. اكتب اختبار انحدار واحدًا<br>يعيد إنتاج الخطأ.<br>2. لا تصلح كود الإنتاج بعد.<br>3. اشرح لماذا يجب أن يفشل الاختبار.<br>4. ثم اقترح أصغر إصلاح.<br>5. مرّ على مجموعة الاختبارات كلها ذهنيًا.</p><p>لا تُعد تنظيم كود لا علاقة له.</p></div></details>
 
 <h2>59. Prompt لمراجعة Tests</h2>
 <pre><code>Review these pytest tests.
@@ -814,6 +816,7 @@ Check:
 - no unnecessary mocking
 
 Do not rewrite production code.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع اختبارات pytest هذه.</p><p>افحص:<br>- استقلال كل اختبار عن غيره<br>- وضوح الأسماء<br>- أن التحققات (Assertions) ذات معنى<br>- عزل قاعدة بيانات الاختبار<br>- الحالات السلبية والأمنية<br>- عدم الاعتماد على ترتيب التنفيذ<br>- عدم وجود أسرار حقيقية<br>- عدم وجود بدائل مزيفة (Mocks) غير ضرورية</p><p>لا تُعد كتابة كود الإنتاج.</p></div></details>
 
 <h2>60. Debugging Test فاشلة</h2>
 <p>اسأل بالترتيب:</p>

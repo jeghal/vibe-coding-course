@@ -67,6 +67,7 @@ Context → Goal → Scope → Constraints → Tests → Explanation
 <p>ضعيف:</p>
 
 <pre><code>Add login.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>أضف تسجيل الدخول.</p><p>(مثال على برومبت ضعيف: لا سياق ولا نطاق.)</p></div></details>
 
 <p>أفضل:</p>
 
@@ -75,6 +76,7 @@ The app already has:
 - task CRUD
 - SQLite
 - no authentication yet</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>لدي تطبيق مهام صغير بـFastAPI.<br>التطبيق فيه حاليًا:<br>- عمليات CRUD للمهام<br>- SQLite<br>- لا يوجد تسجيل دخول بعد</p></div></details>
 
 <p>
 Context تقلل التخمين.
@@ -88,6 +90,7 @@ Context تقلل التخمين.
 
 <pre><code>Goal:
 Add a simple login flow for one user.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>الهدف:<br>أضف طريقة بسيطة لتسجيل الدخول لمستخدم واحد.</p></div></details>
 
 <p>
 لا تقل:
@@ -211,6 +214,7 @@ After coding:
 
 <pre><code>Add login, roles, profile, password reset,
 admin panel, email verification and dark mode.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>أضف تسجيل الدخول والأدوار والملف الشخصي واستعادة كلمة المرور<br>ولوحة المدير والتحقق من البريد الإلكتروني والوضع الليلي.</p><p>(مثال على طلب كبير جدًا دفعة واحدة يجب تجنّبه.)</p></div></details>
 
 <p>أفضل:</p>
 
@@ -219,6 +223,7 @@ Add login only.
 
 Do not add roles, password reset,
 email verification or admin features.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>الخطوة 1:<br>أضف تسجيل الدخول فقط.</p><p>لا تضف الأدوار ولا استعادة كلمة المرور<br>ولا التحقق من البريد ولا ميزات المدير.</p></div></details>
 
 <div class="checkpoint">
 كلما صغرت Feature، أصبح Diff أسهل للفهم والاختبار.
@@ -235,6 +240,7 @@ email verification or admin features.</code></pre>
 2. explain the data flow
 3. list the smallest implementation steps
 4. wait until the plan is clear before coding</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>قبل كتابة الكود:<br>1. حدّد الملفات التي تحتاج تغييرًا<br>2. اشرح مسار البيانات<br>3. اذكر أصغر خطوات التنفيذ<br>4. انتظر حتى تتضح الخطة قبل كتابة الكود</p></div></details>
 
 <p>
 هذا يمنع AI من القفز مباشرة إلى عشرات الأسطر.
@@ -385,6 +391,7 @@ Please:
 </p>
 
 <pre><code>Before coding, give me the test cases first.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>قبل كتابة الكود، أعطني حالات الاختبار أولًا.</p></div></details>
 
 <p>
 مثال لميزة Delete Task:
@@ -438,6 +445,7 @@ Please:
 Do not rename functions.
 Do not move files.
 Do not reformat the entire project.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>لا تُعد تنظيم كود لا علاقة له.<br>لا تغيّر أسماء الـFunctions.<br>لا تنقل الملفات.<br>لا تُعد تنسيق المشروع كله.</p></div></details>
 
 <p>
 هذا مهم جدًا عندما تريد Diff نظيفة.
@@ -447,6 +455,7 @@ Do not reformat the entire project.</code></pre>
 
 <pre><code>Do not add external packages.
 Use the Python standard library only.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>لا تضف Packages خارجية.<br>استخدم مكتبة Python القياسية فقط.</p></div></details>
 
 <p>
 ممتاز لبرامج Automation الصغيرة.
@@ -655,6 +664,7 @@ Then explain the shorter version.</code></pre>
 Prefer explicit code over clever one-liners.
 Do not use advanced patterns unless necessary.
 If you use an unfamiliar concept, explain it.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>أنا مبتدئ.<br>فضّل الكود الصريح على الأسطر المختصرة الذكية.<br>لا تستخدم أنماطًا متقدمة إلا عند الضرورة.<br>إذا استخدمت مفهومًا غير مألوف، اشرحه.</p></div></details>
 
 <h2>41. AI قد تكون صحيحة لكن الحل غير مناسب</h2>
 
@@ -864,6 +874,7 @@ the app worked.
 
 Last change:
 I moved add_task() from main.py to tasks.py.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>قبل ظهور الخطأ:<br>كان التطبيق يعمل.</p><p>آخر تغيير:<br>نقلت add_task() من main.py إلى tasks.py.</p></div></details>
 
 <p>
 هذه معلومة قوية جدًا لتضييق السبب.
@@ -937,6 +948,7 @@ stop and explain it first.</code></pre>
 <pre><code>Read the secret from an environment variable.
 Do not hard-code it.
 Do not commit it.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>اقرأ السر من Environment Variable.<br>لا تكتبه داخل الكود.<br>لا تضفه إلى Commit.</p></div></details>
 
 <h2>62. Prompt لCode Review بعد Feature</h2>
 
@@ -1022,6 +1034,7 @@ Then propose the smallest change
 to add a completed state.
 
 Do not rewrite unrelated functions.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>اشرح أولًا مسار البيانات الحالي.<br>لا تغيّر الكود بعد.</p><p>ثم اقترح أصغر تغيير<br>لإضافة حالة "منجزة".</p><p>لا تُعد كتابة Functions لا علاقة لها.</p></div></details>
 <div class="checkpoint">الدرس 13 = التواصل الجيد مع AI. الدرس 29 = إدارة Coding Agent فعليًا داخل Repository.</div>
 
 <h2>67. تمرين سهل</h2>

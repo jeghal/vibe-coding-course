@@ -1207,6 +1207,7 @@ Constraints:
 Before editing:
 show the dependency direction
 and a file-move plan.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>السياق:<br>لدي تطبيق FastAPI مع PostgreSQL يعمل.<br>كل شيء يعمل، لكن main.py كبير جدًا.</p><p>الهدف:<br>أعد تنظيم البنية فقط.</p><p>الهدف النهائي:<br>- app/main.py<br>- app/config.py<br>- app/database.py<br>- app/auth.py<br>- app/schemas/<br>- app/routers/</p><p>القيود:<br>- احتفظ بكل الـEndpoints<br>- احتفظ بحقول الطلبات والردود<br>- بدون ميزات جديدة<br>- بدون ORM<br>- بدون طبقة Services إلا إذا كانت ضرورية بوضوح<br>- بدون Docker<br>- بدون Microservices<br>- لا تغيّر سلوك الأمان</p><p>قبل التعديل:<br>اعرض اتجاه الاعتماد بين الملفات<br>وخطة نقل الملفات.</p></div></details>
 
 <h2>63. Prompt لمراجعة Overengineering</h2>
 
@@ -1222,6 +1223,7 @@ Mark each as:
 - necessary now
 - useful soon
 - premature</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع هذه البنية المقترحة.</p><p>لكل مجلد أو طبقة:<br>- ما المسؤولية التي يملكها؟<br>- أي مشكلة حالية يحلها؟<br>- أي كود سيوضع فيه؟<br>- هل يمكن حذفه دون أن يقل الوضوح؟</p><p>صنّف كلًّا منها:<br>- ضروري الآن<br>- مفيد قريبًا<br>- سابق لأوانه</p></div></details>
 
 <h2>64. Prompt لمراجعة Circular Imports</h2>
 
@@ -1237,6 +1239,7 @@ Check for:
 - config depending on higher layers
 
 Suggest the smallest restructuring.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع هذه الـimports في Python.</p><p>اعرض مخطط الاعتماد بين الملفات.</p><p>ابحث عن:<br>- استيراد دائري (Circular Imports)<br>- routers تستورد main.py<br>- database تستورد routers<br>- schemas تستورد كود تشغيل التطبيق<br>- config يعتمد على طبقات أعلى</p><p>اقترح أصغر إعادة تنظيم.</p></div></details>
 
 <h2>65. Prompt Refactor آمنة</h2>
 
@@ -1254,6 +1257,7 @@ Do not change:
 After moving:
 list exact files changed
 and regression tests to run.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>انقل Routes المهام من main.py<br>إلى app/routers/tasks.py.</p><p>لا تغيّر:<br>- روابط الـEndpoints<br>- الـHTTP Methods<br>- الـStatus Codes<br>- اعتماديات تسجيل الدخول<br>- SQL<br>- أشكال الردود</p><p>بعد النقل:<br>اذكر الملفات التي تغيّرت بالضبط<br>واختبارات الانحدار (Regression Tests) التي يجب تشغيلها.</p></div></details>
 
 <h2>66. Debugging بعد Refactor</h2>
 

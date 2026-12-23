@@ -1343,6 +1343,7 @@ Constraints:
 Before coding:
 list every SQLite-specific line
 that must change.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>السياق:<br>لدي تطبيق FastAPI يعمل<br>ويستخدم sqlite3 مباشرة في database.py.</p><p>الهدف:<br>انقل طبقة البيانات إلى PostgreSQL<br>باستخدام Psycopg 3.</p><p>القيود:<br>- لا تغيّر الـRoutes في FastAPI<br>- بدون ORM<br>- استخدم DATABASE_URL من بيئة التشغيل<br>- استخدم psycopg[binary]<br>- استخدم dict_row<br>- استخدم %s للـParameters<br>- لا تبنِ SQL بـf-strings أبدًا<br>- احتفظ بالتحقق من الملكية<br>- احتفظ بحقول ردود الـAPI<br>- استخدم الـTransactions بأمان</p><p>قبل كتابة الكود:<br>اذكر كل سطر خاص بـSQLite<br>يجب أن يتغير.</p></div></details>
 
 <h2>79. Prompt لمراجعة PostgreSQL Security</h2>
 
@@ -1358,6 +1359,7 @@ Check:
 7. ownership filters remain in queries
 
 Do not add an ORM.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع كود الاتصال بـPostgreSQL عندي.</p><p>افحص:<br>1. أن بيانات الدخول ليست مكتوبة داخل الكود<br>2. أن التطبيق لا يستخدم مستخدمًا بصلاحيات كاملة (Superuser)<br>3. أن الـParameters تستخدم %s بشكل صحيح<br>4. عدم دمج النصوص داخل SQL<br>5. أن الاتصالات تُغلق بشكل صحيح<br>6. أن الـTransactions تنفذ commit أو rollback بأمان<br>7. أن شروط الملكية ما زالت في الـQueries</p><p>لا تضف ORM.</p></div></details>
 
 <h2>80. Prompt لمراجعة Schema</h2>
 
@@ -1375,6 +1377,7 @@ Check:
 
 Do not add indexes unless you can
 justify them from an actual query.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع هيكل قاعدة البيانات (Schema) في PostgreSQL.</p><p>افحص:<br>- الـPrimary Keys<br>- NOT NULL<br>- أن username فريد (UNIQUE)<br>- أن done من نوع BOOLEAN<br>- الـForeign Key في tasks.user_id<br>- ما يحدث عند الحذف<br>- أطوال الحقول<br>- هل ينقص أي قيد</p><p>لا تضف Indexes إلا إذا استطعت<br>تبريرها بـQuery فعلي.</p></div></details>
 
 <h2>81. Prompt Debugging</h2>
 
@@ -1400,6 +1403,7 @@ Please separate the diagnosis into:
 5. SQL/schema
 
 Give one check at a time.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>تطبيق FastAPI عندي لا يستطيع استخدام PostgreSQL.</p><p>DATABASE_URL:<br>[مخفي، لا تضع كلمة المرور]</p><p>الخطأ:<br>[الصق الـTraceback]</p><p>اختبار psql:<br>[يعمل أو يفشل]</p><p>كود الاتصال المعني:<br>[الصقه]</p><p>من فضلك قسّم التشخيص إلى:<br>1. خادم PostgreSQL<br>2. بيانات الدخول<br>3. اسم قاعدة البيانات<br>4. مكتبة Python (Driver)<br>5. SQL أو الـSchema</p><p>أعطني فحصًا واحدًا في كل مرة.</p></div></details>
 
 <h2>82. تمرين سهل</h2>
 

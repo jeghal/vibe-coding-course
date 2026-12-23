@@ -24,6 +24,7 @@ Find:
 
 Task:
 Add task priority.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>افحص هذا الـRepository.<br>لا تعدّل الملفات.<br>لا تثبّت Packages.<br>لا تنفّذ أوامر تحذف أو تُتلف.</p><p>اعثر على:<br>- نقاط البداية (Entry Points)<br>- الحدود بين الـFrontend والـBackend<br>- طبقة قاعدة البيانات<br>- مسار تسجيل الدخول<br>- الاختبارات<br>- الملفات المعنية بهذه المهمة</p><p>المهمة:<br>أضف أولوية للمهام.</p></div></details>
 <p>إذا فهمت Agent Architecture خطأ، صحح السياق قبل Apply.</p>
 <h2>4. Plan مرتبطة بالFiles</h2>
 <pre><code>Propose the smallest plan.
@@ -36,6 +37,7 @@ For each step:
 - dependency needed? yes/no
 
 Do not edit yet.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>اقترح أصغر خطة.</p><p>لكل خطوة:<br>- الملف بالضبط<br>- المسؤولية التي تتغير<br>- الاختبار الذي يثبتها<br>- هل نحتاج Migration؟ نعم/لا<br>- هل نحتاج Dependency؟ نعم/لا</p><p>لا تعدّل بعد.</p></div></details>
 <h2>5. Stop Conditions</h2>
 <pre><code>Stop and report if:
 - a migration is required
@@ -71,6 +73,7 @@ Do not fix it first.
 Write a regression test.
 Run it and confirm it fails.
 Then propose the smallest fix.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>الخطأ:<br>المستخدم B يستطيع حذف مهمة المستخدم A.</p><p>لا تصلحه أولًا.<br>اكتب اختبار انحدار (Regression Test).<br>شغّله وتأكد أنه يفشل.<br>ثم اقترح أصغر إصلاح.</p></div></details>
 <h2>10. Refactor ليست Feature</h2>
 <pre><code>Goal:
 Move task routes to a router.
@@ -83,6 +86,7 @@ Preserve:
 - auth behavior
 
 No feature changes.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>الهدف:<br>انقل Routes المهام إلى Router.</p><p>احتفظ بـ:<br>- الروابط<br>- الـMethods<br>- الـStatus Codes<br>- الردود<br>- سلوك تسجيل الدخول</p><p>بدون تغيير في الميزات.</p></div></details>
 <p>Feature وRefactor في Commits منفصلة.</p>
 <h2>11. Dependencies تحتاج Permission</h2>
 <pre><code>Do not install a package
@@ -91,6 +95,7 @@ without explaining:
 - exact package
 - where it will be imported
 - what it adds</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>لا تثبّت أي Package<br>دون أن تشرح:<br>- لماذا لا تكفي التقنيات الحالية<br>- الـPackage بالضبط<br>- أين ستُستورد<br>- ماذا تضيف</p></div></details>
 <h2>12. Commands تحتاج تصنيف خطر</h2>
 <table><tr><th>منخفضة</th><th>تحتاج انتباهًا</th><th>خطرة</th></tr><tr><td>git status</td><td>pip install</td><td>rm -rf</td></tr><tr><td>git diff</td><td>Migration</td><td>DROP TABLE</td></tr><tr><td>قراءة File</td><td>Deploy</td><td>git reset --hard</td></tr></table>
 <pre><code>Explain this command first.
@@ -101,6 +106,7 @@ Tell me:
 - rollback
 - safer alternative
 - dry-run if available</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>اشرح هذا الأمر أولًا.<br>لا تنفّذه.<br>أخبرني:<br>- ماذا يغيّر<br>- ما الذي قد يضيع<br>- كيف نتراجع عنه<br>- بديل أكثر أمانًا<br>- تجربة دون تنفيذ (Dry Run) إن وُجدت</p></div></details>
 <h2>13. Context عملي</h2>
 <pre><code>repository tree
 relevant files
@@ -124,6 +130,7 @@ project constraints</code></pre>
 <pre><code>Read the current file first.
 Explain the existing functions.
 Then update your plan.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>اقرأ الملف الحالي أولًا.<br>اشرح الـFunctions الموجودة.<br>ثم حدّث خطتك.</p></div></details>
 <h2>16. Architecture Drift Review</h2>
 <pre><code>Inspect for architectural drift.
 Report only:
@@ -136,6 +143,7 @@ Report only:
 - tests bypassing integration
 
 Do not refactor yet.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>افحص المشروع بحثًا عن انحراف عن البنية المتفق عليها.<br>أبلغ فقط عن:<br>- SQL خارج طبقة البيانات<br>- منطق HTTP داخل طبقة قاعدة البيانات<br>- استدعاءات API مكررة<br>- State مكررة<br>- أسرار داخل الكود<br>- غياب التحقق من الملكية<br>- اختبارات تتجاوز التكامل الحقيقي</p><p>لا تُعد التنظيم بعد.</p></div></details>
 <h2>17. Security Gate</h2>
 <pre><code>Review only the security impact
 of this diff.
@@ -145,6 +153,7 @@ Separate:
 - optional hardening
 
 Do not redesign unrelated code.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع فقط الأثر الأمني<br>لهذا الـDiff.</p><p>افصل بين:<br>- ما يجب إصلاحه<br>- تقوية اختيارية</p><p>لا تُعد تصميم كود لا علاقة له.</p></div></details>
 <h2>18. Performance Gate</h2>
 <p>أعط Evidence، لا تقل Optimize everything:</p>
 <pre><code>Endpoint: GET /tasks
@@ -173,6 +182,7 @@ Include:
 - commands to continue
 
 Do not include secrets.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>لخّص حالة الـRepository.<br>ضمّن:<br>- الهدف المنجز<br>- الملفات التي تغيّرت<br>- الاختبارات التي شُغّلت فعلًا<br>- المشاكل المعروفة<br>- القرارات<br>- الخطوة التالية<br>- الأوامر اللازمة للمتابعة</p><p>لا تضمّن أسرارًا.</p></div></details>
 <h2>21. Decision Log</h2>
 <pre><code>Decision:
 Use raw psycopg, no ORM.

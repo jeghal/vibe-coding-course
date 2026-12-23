@@ -2013,6 +2013,7 @@ Constraints:
 
 Before coding:
 show the authentication flow and database changes.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>السياق:<br>لدي تطبيق بسيط بـFastAPI وSQLite.</p><p>الهدف:<br>أضف تسجيل الدخول باسم مستخدم وكلمة مرور.</p><p>البنية:<br>- main.py: الـRoutes الخاصة بـHTTP<br>- database.py: SQLite<br>- auth.py: Hashing كلمات المرور والـJWT</p><p>المتطلبات:<br>- اعمل Hashing لكلمات المرور بـpwdlib<br>- لا تحفظ كلمات المرور كنص صريح أبدًا<br>- استخدم PyJWT<br>- السر (Secret) يُقرأ من Environment Variable<br>- للـAccess Token مدة انتهاء<br>- استخدم OAuth2PasswordBearer<br>- أضف /register و/token و/users/me<br>- لا تُعِد password_hash في أي رد أبدًا</p><p>القيود:<br>- بدون أدوار (Roles) الآن<br>- بدون صلاحيات (Permissions) الآن<br>- بدون تسجيل دخول عبر الشبكات الاجتماعية<br>- بدون Refresh Tokens الآن<br>- بدون ORM</p><p>قبل كتابة الكود:<br>اعرض مسار تسجيل الدخول والتغييرات في قاعدة البيانات.</p></div></details>
 
 <h2>87. Prompt لمراجعة Password Handling</h2>
 
@@ -2027,6 +2028,7 @@ Check:
 6. duplicate username handling
 
 Do not redesign the whole app.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع طريقة تعاملي مع كلمات المرور فقط.</p><p>افحص:<br>1. حفظ كلمات المرور كنص صريح<br>2. تسجيل كلمات المرور في السجلات (Logs)<br>3. مكتبة الـHashing<br>4. منطق التحقق من كلمة المرور<br>5. ظهور كلمة المرور أو الـHash بالخطأ في ردود الـAPI<br>6. التعامل مع اسم مستخدم مكرر</p><p>لا تُعد تصميم التطبيق كله.</p></div></details>
 
 <h2>88. Prompt لمراجعة JWT</h2>
 
@@ -2042,6 +2044,7 @@ Check:
 - Bearer header is used correctly
 
 Do not add roles or permissions yet.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع تسجيل الدخول بـJWT عندي.</p><p>افحص:<br>- أن السر ليس مكتوبًا داخل الكود<br>- أن خوارزمية التوقيع محددة صراحة<br>- أن exp موجود<br>- أن الـToken يُتحقق منه قبل الوثوق بـsub<br>- أن الـToken غير الصالح أو المنتهي يعيد 401<br>- أن البيانات الحساسة لا تُحفظ داخل الـClaims<br>- أن ترويسة Bearer مستخدمة بشكل صحيح</p><p>لا تضف أدوارًا أو صلاحيات بعد.</p></div></details>
 
 <h2>89. Prompt Debugging 401</h2>
 
@@ -2068,6 +2071,7 @@ Trace:
 login → token creation → Authorization header → decode → user lookup
 
 Identify the first failing stage.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>الـEndpoint المحمي عندي في FastAPI يعيد 401.</p><p>الـEndpoint:<br>...</p><p>شكل ترويسة Authorization:<br>Bearer [مخفي]</p><p>كود إنشاء الـToken:<br>[الصقه]</p><p>كود فك الـToken:<br>[الصقه]</p><p>خطأ الـServer:<br>[الصقه]</p><p>لا تطلب مني لصق الـToken الحقيقي أو السر.</p><p>تتبّع:<br>تسجيل الدخول ← إنشاء الـToken ← ترويسة Authorization ← فك الـToken ← البحث عن المستخدم</p><p>حدّد أول مرحلة تفشل.</p></div></details>
 
 <h2>90. تمرين سهل</h2>
 

@@ -51,3 +51,12 @@ python3 build.py        # ينتج _site/index.html
 ```
 
 لا يحتاج إلا Python 3، دون أي مكتبات إضافية.
+
+## ترجمة البرومبتات
+
+تحت كل برومبت إنجليزي يوضع مربع ترجمة عربية مباشرة بعد `</pre>`:
+
+```html
+<pre><code>Review this code...</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع هذا الكود...</p></div></details>
+```

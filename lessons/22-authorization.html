@@ -1189,6 +1189,7 @@ Constraints:
 
 Before coding:
 show every query that must change.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>السياق:<br>لدي تسجيل دخول في FastAPI مع SQLite.<br>get_current_user تعيد:<br>{id, username}</p><p>الهدف:<br>اجعل كل مهمة تابعة لمستخدم واحد.</p><p>المتطلبات:<br>- أضف ملكية user_id إلى المهام<br>- استخرج المالك من current_user فقط<br>- لا تثق أبدًا بـuser_id القادم من مدخلات الـClient<br>- رشّح كل SELECT بـuser_id<br>- رشّح UPDATE وDELETE بـtask_id مع user_id<br>- يجب أن يفشل وصول مستخدم إلى بيانات مستخدم آخر<br>- أبقِ شكل رد المهام كما هو إن أمكن</p><p>القيود:<br>- بدون أدوار الآن<br>- بدون Endpoints خاصة بالمدير (Admin)<br>- بدون ORM<br>- لا تنقل التحقق من الصلاحيات إلى الـFrontend</p><p>قبل كتابة الكود:<br>اعرض كل Query يجب أن يتغير.</p></div></details>
 
 <h2>63. Prompt لمراجعة IDOR</h2>
 
@@ -1209,6 +1210,7 @@ Check:
 5. client cannot assign ownership
 
 Report any endpoint that leaks cross-user data.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع Endpoints المهام هذه بحثًا عن ثغرة IDOR.</p><p>لكل منها:<br>GET /tasks<br>GET /tasks/{id}<br>POST /tasks<br>PUT /tasks/{id}<br>DELETE /tasks/{id}</p><p>افحص:<br>1. أن المستخدم الحالي مطلوب<br>2. أن id المالك يأتي من هوية تم التحقق منها<br>3. أن SQL مرشّح بـuser_id<br>4. أنه لا يمكن استخدام id مستخدم آخر<br>5. أن الـClient لا يستطيع تحديد المالك</p><p>أبلغ عن أي Endpoint يكشف بيانات مستخدم لمستخدم آخر.</p></div></details>
 
 <h2>64. Prompt Debugging Cross-user Bug</h2>
 
@@ -1231,6 +1233,7 @@ token → current_user → route → SQL parameters
 
 Find where ownership validation is missing.
 Suggest the smallest safe fix.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>المستخدم B يستطيع الوصول إلى مهمة المستخدم A.</p><p>id المستخدم الحالي B:<br>[الصق id غير حساس]</p><p>id مالك المهمة:<br>[الصقه]</p><p>الـRoute:<br>[الصقه]</p><p>الـQuery في قاعدة البيانات:<br>[الصقه]</p><p>تتبّع:<br>الـToken ← current_user ← الـRoute ← Parameters الـSQL</p><p>اعثر على المكان الذي ينقصه التحقق من الملكية.<br>اقترح أصغر إصلاح آمن.</p></div></details>
 
 <h2>65. تمرين سهل</h2>
 

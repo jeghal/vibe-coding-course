@@ -1078,6 +1078,7 @@ Include:
 
 Do not add Docker or Kubernetes
 unless required by the chosen platform.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>السياق:<br>لدي:<br>- Frontend بـReact وVite<br>- Backend بـFastAPI<br>- PostgreSQL<br>- تسجيل دخول بـJWT<br>- مجموعة اختبارات pytest</p><p>الهدف:<br>أنشئ خطة نشر لا ترتبط بمزوّد معيّن.</p><p>ضمّن:<br>1. الـEnvironment Variables للإنتاج<br>2. أمر بناء الـFrontend<br>3. أمر تشغيل الـBackend في الإنتاج<br>4. إعداد PostgreSQL<br>5. الـOrigin المسموح في CORS للإنتاج<br>6. HTTPS<br>7. فحص الصحة (Health Check)<br>8. السجلات<br>9. النسخ الاحتياطية<br>10. الرجوع إلى نسخة سابقة (Rollback)</p><p>لا تضف Docker أو Kubernetes<br>إلا إذا تطلّبتهما المنصة المختارة.</p></div></details>
 
 <h2>79. Prompt لمراجعة Environment Variables</h2>
 
@@ -1096,6 +1097,7 @@ For each:
 - what breaks if missing?
 
 Do not ask me to paste real secret values.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع إعدادات الإنتاج عندي.</p><p>المتغيرات:<br>- DATABASE_URL<br>- JWT_SECRET_KEY<br>- ALLOWED_ORIGINS<br>- VITE_API_URL</p><p>لكل متغير:<br>- هل هو للـBackend أم للـFrontend؟<br>- هل هو سر أم إعداد عام؟<br>- متى يُقرأ؟<br>- ماذا يتعطل إذا غاب؟</p><p>لا تطلب مني لصق قيم الأسرار الحقيقية.</p></div></details>
 
 <h2>80. Prompt لمراجعة Deploy Command</h2>
 
@@ -1115,6 +1117,7 @@ Check:
 - whether the commands fit this project
 
 Do not add process managers unless needed.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع هذه الأوامر للإنتاج.</p><p>الـFrontend:<br>npm run build</p><p>الـBackend:<br>fastapi run app/main.py</p><p>افحص:<br>- هل أي أمر خاص بالتطوير فقط<br>- هل إعادة التحميل التلقائي (Reload) مفعّلة<br>- هل الـEnvironment Variables المطلوبة موجودة<br>- هل يوجد فحص للصحة (Health Check)<br>- هل الأوامر تناسب هذا المشروع</p><p>لا تضف مديري عمليات (Process Managers) إلا عند الحاجة.</p></div></details>
 
 <h2>81. Prompt لمراجعة Migration</h2>
 
@@ -1129,6 +1132,7 @@ Check:
 6. whether frontend/backend deploy order matters
 
 Do not execute anything.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع هذا الـMigration لقاعدة البيانات قبل الإنتاج.</p><p>افحص:<br>1. خطر فقدان البيانات<br>2. خطر قفل الجداول (Locking)<br>3. التوافق مع النسخة السابقة<br>4. هل نحتاج نسخة احتياطية<br>5. إمكانية التراجع<br>6. هل ترتيب نشر الـFrontend والـBackend مهم</p><p>لا تنفّذ أي شيء.</p></div></details>
 
 <h2>82. Prompt Incident Debugging</h2>
 
@@ -1146,6 +1150,7 @@ Please identify the first failing layer.
 
 Do not propose destructive commands.
 Give the safest diagnostic step first.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>فشل النشر في الإنتاج.</p><p>الأدلة:<br>- الـCommit المنشور:<br>- سجلات الـBackend:<br>- حالة فحص الصحة:<br>- حالة بناء الـFrontend:<br>- حالة قاعدة البيانات:<br>- آخر Migration:</p><p>من فضلك حدّد أول طبقة تفشل.</p><p>لا تقترح أوامر تحذف أو تُتلف.<br>أعطني أكثر خطوة تشخيص أمانًا أولًا.</p></div></details>
 
 
 <h2>مختبر عملي كامل: نشر MyTasks على Render</h2>
