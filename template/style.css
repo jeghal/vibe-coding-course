@@ -117,8 +117,8 @@ a.done .ck{background:#16a34a;border-color:#16a34a;color:#fff}a.done .ck::after{
 .ltoc summary{cursor:pointer;font-weight:700;color:var(--primary);min-height:46px;display:flex;align-items:center}
 .ltoc ol{margin:0 0 12px;padding-inline-start:20px;max-height:50vh;overflow:auto}
 .ltoc a{color:var(--text);text-decoration:none;display:block;padding:6px 0;font-size:.92rem}
-pre{position:relative;padding-top:48px!important}
-.copy{position:absolute;top:4px;right:4px;border:0;border-radius:8px;background:#374151;color:#f9fafb;font:600 .82rem system-ui;padding:10px 14px;min-height:38px;cursor:pointer}
+pre{position:relative;padding-top:56px!important}
+.copy{position:absolute;top:4px;right:4px;border:0;border-radius:8px;background:#374151;color:#f9fafb;font:600 .82rem system-ui;padding:0 16px;min-height:44px;min-width:56px;cursor:pointer}
 .copy::after{content:attr(data-t)}
 .copy.ok{background:#16a34a}
 .done-box{margin-top:26px;text-align:center}
@@ -231,7 +231,7 @@ body.single .lesson.has-parts .part:not(.on){display:none}
 .pb-top b{color:var(--primary);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-width:0;line-height:1.5}
 .pb-top span{color:var(--muted);flex-shrink:0}
 .pb-seg{display:flex;gap:4px;margin-top:6px}
-.pb-seg button{flex:1;border:0;background:none;padding:12px 0;margin:-4px 0;cursor:pointer;min-width:0}
+.pb-seg button{flex:1;border:0;background:none;padding:19px 0;margin:-12px 0 -8px;cursor:pointer;min-width:0}
 .pb-seg i{display:block;height:6px;border-radius:6px;background:#e2e8f0}
 .pb-seg button.read i{background:#16a34a}
 .pb-seg button.on i{background:var(--primary2)}
@@ -339,3 +339,5 @@ pre.ex-bad .copy{display:none}
 .upd-go{border:0;border-radius:10px;background:#facc15;color:#0f172a;font:inherit;font-weight:700;min-height:44px;padding:0 14px;cursor:pointer}
 .upd-x{border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:10px;width:44px;height:44px;cursor:pointer}
 @media print{.upd-bar{display:none}}
+@media(max-width:600px){.topbar-inner{gap:8px}.brand{flex-shrink:0;overflow:visible!important}.tb-actions{gap:6px;min-width:0}.progress-mini{padding:4px 8px!important;font-size:.78rem!important;white-space:nowrap}}
+@media(max-width:370px){.progress-mini{display:none!important}}
