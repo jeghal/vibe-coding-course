@@ -1,0 +1,1176 @@
+<article class="lesson" id="lesson-13">
+<h1>الدرس الثالث عشر: Prompts قوية للبرمجة بالذكاء الاصطناعي — كيف تقود AI بدل أن تقودك</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> لديك الآن أساس برمجي فعلي في HTML وCSS وJavaScript وPython وGit وTerminal وAutomation.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>التمييز بين Prompt ضعيفة وPrompt هندسية جيدة.</li>
+<li>كتابة Prompt تحتوي Context وGoal وScope وConstraints وTests وExplanation.</li>
+<li>تقسيم Feature كبيرة إلى خطوات صغيرة قابلة للمراجعة.</li>
+<li>منع AI من إعادة كتابة المشروع كله.</li>
+<li>طلب تعديل صغير مع تحديد الملفات المسموح بتغييرها.</li>
+<li>طلب شرح قبل كتابة الكود.</li>
+<li>طلب Debugging اعتمادًا على Error حقيقية بدل التخمين.</li>
+<li>طلب Tests ومعايير قبول قبل قبول التعديل.</li>
+<li>مراجعة Diff وفهم ما يجب فحصه بعد أي تعديل AI.</li>
+<li>معرفة متى يجب أن تكتب أنت الكود ومتى تفوض AI.</li>
+</ul>
+</div>
+
+<div class="note"><strong>للمبتدئ:</strong> بعض أمثلة Prompts تذكر FastAPI أو Database قبل دراستها تفصيليًا. هنا ركز على طريقة صياغة الطلب؛ التقنية نفسها ستأتي لاحقًا.</div>
+<h2>1. Vibe Coding ليست «اكتب لي تطبيقًا»</h2>
+
+<p>
+أضعف شكل من Vibe Coding هو:
+</p>
+
+<pre><code>Build me an app.</code></pre>
+
+<p>
+هذا يترك كل القرارات لـAI:
+</p>
+
+<ul>
+<li>Architecture.</li>
+<li>Frameworks.</li>
+<li>Database.</li>
+<li>Security.</li>
+<li>Folder structure.</li>
+<li>Features.</li>
+</ul>
+
+<p>
+وغالبًا تحصل على شيء أكبر مما تحتاج.
+</p>
+
+<div class="checkpoint">
+Vibe Coding الجيدة = أنت تحدد الاتجاه والحدود، وAI تساعد في التنفيذ والتحليل.
+</div>
+
+<h2>2. Prompt قوية لها بنية</h2>
+
+<p>
+سنستخدم هذا النموذج:
+</p>
+
+<div class="flow">
+Context → Goal → Scope → Constraints → Tests → Explanation
+</div>
+
+<h2>3. Context</h2>
+
+<p>
+أخبر AI ما الذي تعمل عليه الآن.
+</p>
+
+<p>ضعيف:</p>
+
+<pre><code>Add login.</code></pre>
+
+<p>أفضل:</p>
+
+<pre><code>I have a small FastAPI task app.
+The app already has:
+- task CRUD
+- SQLite
+- no authentication yet</code></pre>
+
+<p>
+Context تقلل التخمين.
+</p>
+
+<h2>4. Goal</h2>
+
+<p>
+حدد النتيجة المطلوبة بدقة.
+</p>
+
+<pre><code>Goal:
+Add a simple login flow for one user.</code></pre>
+
+<p>
+لا تقل:
+</p>
+
+<pre><code>Improve authentication.</code></pre>
+
+<p>
+إذا لم تكن هناك Authentication أصلًا أو إذا لم تحدد المطلوب.
+</p>
+
+<h2>5. Scope</h2>
+
+<p>
+Scope تحدد حدود التعديل.
+</p>
+
+<pre><code>Scope:
+- modify only auth.py and main.py
+- do not change database schema
+- do not touch frontend files</code></pre>
+
+<p>
+هذا مهم جدًا في المشاريع التي فيها عدة ملفات.
+</p>
+
+<h2>6. Constraints</h2>
+
+<p>
+Constraints تمنع حلولًا لا تريدها.
+</p>
+
+<pre><code>Constraints:
+- no new framework
+- no Docker
+- no Redis
+- no ORM
+- keep the code beginner-friendly
+- do not refactor unrelated code</code></pre>
+
+<h2>7. Tests</h2>
+
+<p>
+قبل قبول Feature، اطلب معايير نجاح.
+</p>
+
+<pre><code>Tests:
+1. correct password → login succeeds
+2. wrong password → login fails
+3. missing password → clear validation error</code></pre>
+
+<p>
+الـTests تجعل المطلوب قابلًا للتحقق.
+</p>
+
+<h2>8. Explanation</h2>
+
+<p>
+اطلب من AI شرح التغيير بعد التنفيذ:
+</p>
+
+<pre><code>After coding:
+- summarize each changed file
+- explain the data flow
+- tell me what to inspect in git diff</code></pre>
+
+<h2>9. قالب Prompt كامل</h2>
+
+<pre><code>Context:
+I have a beginner Python task app.
+
+Goal:
+Add a function that marks a task as completed.
+
+Scope:
+- change tasks.py only
+- do not change main.py
+
+Constraints:
+- no classes
+- no external packages
+- do not refactor unrelated functions
+- keep the current data structure
+
+Tests:
+1. existing task id → done becomes True
+2. missing task id → return False
+3. other tasks remain unchanged
+
+After coding:
+- show only the changed function
+- explain the change
+- tell me what to test manually</code></pre>
+
+<div class="success">
+هذه Prompt أفضل بكثير من: <code>Add completed tasks</code>.
+</div>
+
+<h2>10. لماذا Scope مهمة جدًا؟</h2>
+
+<p>
+إذا لم تحدد Scope، AI قد:
+</p>
+
+<ul>
+<li>تعيد تسمية Variables.</li>
+<li>تقسم Files.</li>
+<li>تغير Architecture.</li>
+<li>تضيف Dependencies.</li>
+<li>تغير Style.</li>
+</ul>
+
+<p>
+وكل ذلك بينما أنت طلبت Feature واحدة فقط.
+</p>
+
+<h2>11. قاعدة: Feature واحدة في كل مرة</h2>
+
+<p>ضعيف:</p>
+
+<pre><code>Add login, roles, profile, password reset,
+admin panel, email verification and dark mode.</code></pre>
+
+<p>أفضل:</p>
+
+<pre><code>Step 1:
+Add login only.
+
+Do not add roles, password reset,
+email verification or admin features.</code></pre>
+
+<div class="checkpoint">
+كلما صغرت Feature، أصبح Diff أسهل للفهم والاختبار.
+</div>
+
+<h2>12. اطلب Plan قبل Code</h2>
+
+<p>
+قبل تعديل مهم:
+</p>
+
+<pre><code>Before writing code:
+1. identify the files that need changes
+2. explain the data flow
+3. list the smallest implementation steps
+4. wait until the plan is clear before coding</code></pre>
+
+<p>
+هذا يمنع AI من القفز مباشرة إلى عشرات الأسطر.
+</p>
+
+<h2>13. Prompt لفهم مشروع موجود</h2>
+
+<pre><code>I am a beginner.
+
+Do not change any code yet.
+
+Read this project structure and explain:
+1. entry point
+2. frontend files
+3. backend files
+4. data storage
+5. important functions
+6. how data flows through the app
+7. which files are safe to edit for the feature I describe</code></pre>
+
+<h2>14. Prompt لتعديل صغير</h2>
+
+<pre><code>Change only the button text
+from "Add" to "Add Task".
+
+Do not change CSS.
+Do not rename classes.
+Do not reformat unrelated code.
+Show the exact diff only.</code></pre>
+
+<p>
+هذا مثال ممتاز لتدريب نفسك على Scope صارمة.
+</p>
+
+<h2>15. Prompt للشرح قبل الحل</h2>
+
+<pre><code>Do not solve this yet.
+
+Explain:
+- what the error means
+- which line causes it
+- why it happens
+- what value the program expected
+- what value it actually received</code></pre>
+
+<p>
+هذه طريقة أفضل للتعلم من طلب الحل مباشرة.
+</p>
+
+<h2>16. Prompt Debugging ضعيفة</h2>
+
+<pre><code>My code doesn't work. Fix it.</code></pre>
+
+<p>
+المشكلة:
+</p>
+
+<ul>
+<li>لا Error.</li>
+<li>لا Expected Behavior.</li>
+<li>لا Actual Behavior.</li>
+<li>لا Context.</li>
+</ul>
+
+<h2>17. Prompt Debugging جيدة</h2>
+
+<pre><code>Expected:
+Clicking Add Task should add one task.
+
+Actual:
+Nothing appears.
+
+Browser Console:
+TypeError: Cannot read properties of null
+
+Relevant HTML:
+[paste]
+
+Relevant JavaScript:
+[paste]
+
+Please:
+1. identify the exact cause
+2. explain it simply
+3. give the smallest fix
+4. do not rewrite unrelated code</code></pre>
+
+<h2>18. Full Error أفضل من وصفك للخطأ</h2>
+
+<p>
+بدل:
+</p>
+
+<pre><code>I get some import error.</code></pre>
+
+<p>أرسل:</p>
+
+<pre><code>ModuleNotFoundError:
+No module named 'requests'</code></pre>
+
+<p>
+مع:
+</p>
+
+<pre><code>python --version
+python -m pip --version
+python -m pip list</code></pre>
+
+<h2>19. لا تقطع Traceback المهم</h2>
+
+<p>
+في Python، أرسل Traceback كاملة إذا كانت قصيرة ومعقولة.
+السطر الأخير مهم، لكن الأسطر السابقة قد توضح مسار الاستدعاءات.
+</p>
+
+<h2>20. Prompt لمشكلة منطقية بدون Error</h2>
+
+<pre><code>The code runs without exceptions.
+
+Expected:
+Only completed tasks should print.
+
+Actual:
+All tasks print.
+
+Input data:
+[paste]
+
+Relevant loop:
+[paste]
+
+Please:
+1. trace the condition step by step
+2. identify the logical bug
+3. provide the smallest correction
+4. give 3 test cases</code></pre>
+
+<h2>21. اطلب Test Cases قبل الكود</h2>
+
+<p>
+إذا كانت Feature حساسة للمنطق:
+</p>
+
+<pre><code>Before coding, give me the test cases first.</code></pre>
+
+<p>
+مثال لميزة Delete Task:
+</p>
+
+<ul>
+<li>id موجود.</li>
+<li>id غير موجود.</li>
+<li>List فارغة.</li>
+<li>حذف أول عنصر.</li>
+<li>حذف آخر عنصر.</li>
+</ul>
+
+<h2>22. Acceptance Criteria</h2>
+
+<p>
+يمكنك تحديد شروط قبول:
+</p>
+
+<pre><code>Acceptance criteria:
+- task is added only if title is not empty
+- no duplicate DOM element is created
+- existing delete feature still works
+- no new dependency is added</code></pre>
+
+<p>
+هذه أقوى من قول:
+</p>
+
+<pre><code>Make it work.</code></pre>
+
+<h2>23. اطلب أقل تغيير ممكن</h2>
+
+<pre><code>Make the smallest possible change.</code></pre>
+
+<p>
+لكن لا تعتمد على هذه الجملة وحدها.
+حدد أيضًا:
+</p>
+
+<ul>
+<li>File.</li>
+<li>Function.</li>
+<li>Feature.</li>
+<li>ما لا يجب تغييره.</li>
+</ul>
+
+<h2>24. منع Refactoring غير المطلوب</h2>
+
+<pre><code>Do not refactor unrelated code.
+Do not rename functions.
+Do not move files.
+Do not reformat the entire project.</code></pre>
+
+<p>
+هذا مهم جدًا عندما تريد Diff نظيفة.
+</p>
+
+<h2>25. منع Dependencies جديدة</h2>
+
+<pre><code>Do not add external packages.
+Use the Python standard library only.</code></pre>
+
+<p>
+ممتاز لبرامج Automation الصغيرة.
+</p>
+
+<h2>26. عندما تحتاج Dependency فعلًا</h2>
+
+<p>
+اطلب تفسيرًا قبل التثبيت:
+</p>
+
+<pre><code>If you think a new package is required:
+- stop before installing it
+- explain why it is needed
+- explain why standard library is insufficient
+- tell me which file will import it</code></pre>
+
+<h2>27. Prompt لمراجعة Security</h2>
+
+<pre><code>Review this change for beginner-level security issues.
+
+Check:
+- hard-coded secrets
+- unsafe innerHTML
+- SQL string concatenation
+- missing validation
+- exposed credentials
+- dangerous file operations
+
+Do not redesign the project.
+Report risks first.</code></pre>
+
+<h2>28. Prompt لمراجعة Diff</h2>
+
+<pre><code>Review this git diff.
+
+My intended change:
+[describe one feature]
+
+Check:
+1. whether every changed line relates to the feature
+2. accidental deletions
+3. unrelated formatting
+4. new dependencies
+5. security risks
+6. behavior that may break existing features
+
+Then classify each change:
+- expected
+- suspicious
+- unrelated</code></pre>
+
+<h2>29. لماذا Diff أهم من «الكود النهائي»؟</h2>
+
+<p>
+إذا أعاد AI لك ملفًا كاملًا من 300 سطر، من الصعب رؤية ما تغير.
+أما Diff فتظهر:
+</p>
+
+<pre><code>- old line
++ new line</code></pre>
+
+<p>
+وهذا يجعل المراجعة أسرع وأكثر دقة.
+</p>
+
+<h2>30. Workflow احترافي بسيط مع AI</h2>
+
+<div class="flow">
+Understand
+→ Commit
+→ Prompt
+→ Review Diff
+→ Test
+→ Commit
+</div>
+
+<p>
+ولا تنتقل مباشرة من Prompt إلى Commit.
+</p>
+
+<h2>31. قبل AI: Commit</h2>
+
+<pre><code>git status
+git add .
+git commit -m "Checkpoint before feature"</code></pre>
+
+<h2>32. بعد AI: راجع</h2>
+
+<pre><code>git status
+git diff</code></pre>
+
+<p>
+ثم شغّل الاختبارات اليدوية.
+</p>
+
+<h2>33. إذا عدلت AI 8 Files بدل File واحدة</h2>
+
+<p>
+لا تفترض أن ذلك طبيعي.
+اسأل:
+</p>
+
+<pre><code>Why did this feature require changes
+in these 8 files?
+
+For each file:
+- explain the necessity
+- mark whether the change is required
+- identify any optional refactor</code></pre>
+
+<h2>34. إذا لم تستطع AI تبرير File</h2>
+
+<p>
+اعتبر التعديل مشبوهًا أو غير ضروري وراجعه قبل قبوله.
+</p>
+
+<h2>35. لا تقل «حسّن الكود» بدون معيار</h2>
+
+<p>
+هذه عبارة واسعة جدًا:
+</p>
+
+<pre><code>Improve this code.</code></pre>
+
+<p>بدلها:</p>
+
+<pre><code>Improve readability only.
+
+Constraints:
+- no behavior changes
+- no new dependencies
+- keep function names
+- keep public API unchanged
+- explain each readability change</code></pre>
+
+<h2>36. لا تقل «اجعله احترافيًا» بدون تعريف</h2>
+
+<p>
+AI قد تضيف تعقيدًا لا تحتاجه.
+</p>
+
+<p>حدد المقصود:</p>
+
+<pre><code>By professional I mean:
+- clear naming
+- basic validation
+- useful error messages
+- small functions
+- no unnecessary architecture</code></pre>
+
+<h2>37. Prompt لبناء Feature على مراحل</h2>
+
+<pre><code>We will build this feature in 4 steps.
+
+Step 1 only:
+Add the data structure.
+
+Do not implement UI.
+Do not add API calls.
+Do not add persistence.
+
+After step 1:
+explain and stop.</code></pre>
+
+<p>
+ثم تنتقل إلى Step 2 بعد فهم الأولى.
+</p>
+
+<h2>38. هذا أفضل من Mega Prompt</h2>
+
+<div class="flow">
+Small step → Review → Test → Next step
+</div>
+
+<p>
+بدل:
+</p>
+
+<div class="flow">
+Huge prompt → Huge code dump → Confusion
+</div>
+
+<h2>39. Ask AI to explain unknown syntax</h2>
+
+<p>
+إذا ظهر:
+</p>
+
+<pre><code>tasks = [task for task in tasks if not task["done"]]</code></pre>
+
+<p>
+ولا تفهم List Comprehension، لا تقبلها صامتًا.
+اسأل:
+</p>
+
+<pre><code>Rewrite this using a normal for loop first.
+Then explain the shorter version.</code></pre>
+
+<h2>40. اطلب مستوى مناسبًا لك</h2>
+
+<pre><code>I am a beginner.
+Prefer explicit code over clever one-liners.
+Do not use advanced patterns unless necessary.
+If you use an unfamiliar concept, explain it.</code></pre>
+
+<h2>41. AI قد تكون صحيحة لكن الحل غير مناسب</h2>
+
+<p>
+هناك فرق بين:
+</p>
+
+<ul>
+<li>Code صحيحة تقنيًا.</li>
+<li>Code مناسبة لمشروعك ومستواك.</li>
+</ul>
+
+<p>
+قد تكون Microservices صحيحة تقنيًا، لكنها سيئة لتطبيق تعلم صغير.
+</p>
+
+<h2>42. متى تكتب أنت الكود؟</h2>
+
+<p>
+اكتب أنت بنفسك عندما:
+</p>
+
+<ul>
+<li>تتعلم مفهومًا جديدًا صغيرًا.</li>
+<li>تريد تثبيت Syntax أساسية.</li>
+<li>التغيير قصير جدًا.</li>
+<li>تحتاج التأكد أنك تفهم المنطق.</li>
+</ul>
+
+<h2>43. متى تطلب من AI الكتابة؟</h2>
+
+<p>
+دع AI تساعد أكثر عندما:
+</p>
+
+<ul>
+<li>المطلوب Boilerplate معروف.</li>
+<li>لديك خطة واضحة.</li>
+<li>يمكنك مراجعة Diff.</li>
+<li>تعرف كيف تختبر النتيجة.</li>
+<li>التعديل متكرر لكنه مفهوم.</li>
+</ul>
+
+<h2>44. متى تطلب من AI الشرح بدل الكتابة؟</h2>
+
+<ul>
+<li>عند أول لقاء مع مفهوم جديد.</li>
+<li>عندما لا تفهم Error.</li>
+<li>عندما لا تفهم Dependency.</li>
+<li>عندما يبدو الحل معقدًا أكثر من اللازم.</li>
+<li>قبل تنفيذ أمر Terminal خطير.</li>
+</ul>
+
+<h2>45. Prompt لشرح Command قبل تشغيلها</h2>
+
+<pre><code>Do not ask me to run this command yet.
+
+Explain:
+1. what it reads
+2. what it writes
+3. what it deletes
+4. whether it is reversible
+5. which folder I must be in
+6. how I can verify the result safely</code></pre>
+
+<h2>46. Prompt لرفض التعقيد</h2>
+
+<pre><code>This solution is too complex for my current project.
+
+Simplify it using:
+- fewer files
+- fewer abstractions
+- no new dependencies
+- explicit beginner-friendly code
+
+Preserve the same behavior.</code></pre>
+
+<h2>47. Prompt لإيقاف Feature Creep</h2>
+
+<pre><code>Do not add features I did not request.
+
+Specifically do not add:
+- authentication
+- database
+- analytics
+- dark mode
+- settings page
+- extra dependencies
+
+Implement only:
+[feature]</code></pre>
+
+<h2>48. Prompt للمقارنة بين خيارين</h2>
+
+<pre><code>Compare option A and option B for this small project.
+
+For each option, evaluate:
+- complexity
+- dependencies
+- learning value
+- maintenance
+- performance impact
+- security impact
+
+Then recommend the simpler adequate option.</code></pre>
+
+<h2>49. Prompt لطلب Patch صغيرة</h2>
+
+<pre><code>Show me only:
+- the function that changes
+- the exact lines to add/remove
+
+Do not print unchanged files.</code></pre>
+
+<p>
+مفيد جدًا عندما يكون المشروع كبيرًا.
+</p>
+
+<h2>50. Prompt لطلب Full File</h2>
+
+<p>
+أحيانًا تحتاج Full File إذا أصبح Patch مربكًا.
+</p>
+
+<pre><code>Now show the complete final content of tasks.py only.
+Do not include other files.</code></pre>
+
+<p>
+اختر الشكل حسب الحاجة.
+</p>
+
+<h2>51. لا تطلب Code بلا Tests</h2>
+
+<p>
+في Features المهمة:
+</p>
+
+<pre><code>After the change, give me:
+- 3 normal tests
+- 2 edge cases
+- expected result for each</code></pre>
+
+<h2>52. مثال كامل: إضافة Complete إلى MyTasks</h2>
+
+<pre><code>Context:
+I have a beginner JavaScript task app.
+Tasks are stored in an array of objects:
+{id, title, done}
+
+Goal:
+Add the ability to mark one task as completed.
+
+Scope:
+- modify script.js only
+- keep HTML and CSS unchanged for now
+
+Constraints:
+- no libraries
+- do not rewrite existing add/delete logic
+- keep tasks as the source of truth
+- update done by task id
+
+Acceptance criteria:
+- clicking Complete changes only that task
+- done becomes true
+- deleting tasks still works
+- adding tasks still works
+
+After coding:
+- show only changed functions
+- explain the data flow
+- give 5 manual tests
+- tell me what to inspect in git diff</code></pre>
+
+<h2>53. مثال سيئ لنفس المهمة</h2>
+
+<pre><code>Make my task app better and add complete.</code></pre>
+
+<p>
+هذه Prompt تسمح بتغييرات لا حصر لها.
+</p>
+
+<h2>54. Debugging: لا ترسل Screenshot فقط إذا لديك Error نصية</h2>
+
+<p>
+إذا Error موجودة في Terminal، انسخ النص الكامل.
+النص يسمح بتحليل:
+</p>
+
+<ul>
+<li>File.</li>
+<li>Line.</li>
+<li>Exception Type.</li>
+<li>Message.</li>
+</ul>
+
+<h2>55. Debugging: اذكر ما تغير قبل ظهور المشكلة</h2>
+
+<pre><code>Before the bug:
+the app worked.
+
+Last change:
+I moved add_task() from main.py to tasks.py.</code></pre>
+
+<p>
+هذه معلومة قوية جدًا لتضييق السبب.
+</p>
+
+<h2>56. Prompt لاستبعاد التخمين</h2>
+
+<pre><code>If the evidence is insufficient,
+do not invent a cause.
+
+Tell me:
+- what is known
+- what is uncertain
+- the next smallest check to run</code></pre>
+
+<p>
+مهم جدًا في Debugging.
+</p>
+
+<h2>57. Prompt لطلب Check واحد في كل مرة</h2>
+
+<pre><code>Give me one diagnostic step at a time.
+
+After each step:
+- tell me what result A means
+- what result B means
+- what to check next</code></pre>
+
+<p>
+هذا مفيد للمبتدئ حتى لا يحصل على 20 أمرًا دفعة واحدة.
+</p>
+
+<h2>58. اطلب من AI احترام الكود الموجود</h2>
+
+<pre><code>Preserve:
+- current function names
+- existing folder structure
+- current data model
+- existing behavior
+
+Change only what is required for the feature.</code></pre>
+
+<h2>59. اطلب توضيح الافتراضات</h2>
+
+<pre><code>List your assumptions before coding.
+
+If an assumption changes the architecture,
+stop and explain it first.</code></pre>
+
+<h2>60. Prompt لSecurity-sensitive Code</h2>
+
+<pre><code>Before coding authentication:
+1. explain the threat model at a beginner level
+2. identify secrets
+3. explain what must stay server-side
+4. do not invent custom password encryption
+5. use established secure patterns
+6. identify what I must test</code></pre>
+
+<h2>61. لا تجعل AI تخزن Secrets في الكود</h2>
+
+<p>ارفض:</p>
+
+<pre><code>API_KEY = "real-secret-key"</code></pre>
+
+<p>واطلب:</p>
+
+<pre><code>Read the secret from an environment variable.
+Do not hard-code it.
+Do not commit it.</code></pre>
+
+<h2>62. Prompt لCode Review بعد Feature</h2>
+
+<pre><code>The feature works.
+
+Now review only the changed code for:
+- clarity
+- duplication
+- error handling
+- security
+- unnecessary complexity
+
+Do not add new features.</code></pre>
+
+<h2>63. لا تجمع Refactor مع Feature جديدة غالبًا</h2>
+
+<p>
+إذا كنت تضيف Login، لا تجعل AI في نفس Commit:
+</p>
+
+<ul>
+<li>تعيد أسماء 20 Function.</li>
+<li>تنقل Folders.</li>
+<li>تغير Formatter.</li>
+<li>تبدل Database Layer.</li>
+</ul>
+
+<p>
+Feature وRefactor المنفصلان أسهل للمراجعة.
+</p>
+
+<h2>64. Prompt لRefactor منفصلة</h2>
+
+<pre><code>Behavior must remain identical.
+
+Refactor only:
+[exact area]
+
+Do not add features.
+Do not change public function names.
+Give me before/after behavior tests.</code></pre>
+
+<h2>65. Checklist قبل إرسال Prompt</h2>
+
+<div class="exercise">
+اسأل نفسك:
+<ul>
+<li>هل شرحت Context؟</li>
+<li>هل Goal واحدة وواضحة؟</li>
+<li>هل Scope محددة؟</li>
+<li>هل ذكرت ما لا أريده؟</li>
+<li>هل لدي Acceptance Criteria؟</li>
+<li>هل طلبت Tests؟</li>
+<li>هل أستطيع مراجعة Diff الناتجة؟</li>
+</ul>
+</div>
+
+<h2>66. Checklist بعد استلام جواب AI</h2>
+
+<div class="exercise">
+قبل القبول:
+<ul>
+<li>اقرأ Summary.</li>
+<li>افحص الملفات التي تغيرت.</li>
+<li>شغّل <code>git diff</code>.</li>
+<li>ابحث عن Dependencies جديدة.</li>
+<li>ابحث عن Secrets.</li>
+<li>اختبر Normal Cases.</li>
+<li>اختبر Edge Cases.</li>
+<li>اعمل Commit فقط بعد نجاح الاختبار.</li>
+</ul>
+</div>
+
+
+<h2>مختبر عملي: Chat AI على MyTasks الحالية</h2>
+<ol><li>افتح المشروع.</li><li>أعط AI ملفًا مرتبطًا بالمهمة أو Repository إذا كانت الأداة تدعم ذلك.</li><li>اطلب الشرح أولًا دون تعديل.</li><li>اطلب Feature صغيرة فقط.</li><li>إذا كانت Agent تطبق التعديل، راجع <code>git diff</code>.</li></ol>
+<pre><code>First explain the current data flow.
+Do not change code yet.
+
+Then propose the smallest change
+to add a completed state.
+
+Do not rewrite unrelated functions.</code></pre>
+<div class="checkpoint">الدرس 13 = التواصل الجيد مع AI. الدرس 29 = إدارة Coding Agent فعليًا داخل Repository.</div>
+
+<h2>67. تمرين سهل</h2>
+
+<div class="exercise">
+حوّل Prompt التالية:
+<pre><code>Fix my calculator.</code></pre>
+إلى Prompt تحتوي:
+<pre><code>Context
+Expected behavior
+Actual behavior
+Error
+Scope
+Smallest fix
+Tests</code></pre>
+</div>
+
+<h2>68. تمرين Scope</h2>
+
+<div class="exercise">
+اكتب Prompt تطلب تغيير لون زر في <code>style.css</code> فقط، وتمنع AI من تعديل HTML أوJavaScript.
+</div>
+
+<h2>69. تمرين Debugging</h2>
+
+<div class="exercise">
+افترض أنك ترى:
+<pre><code>FileNotFoundError: tasks.txt</code></pre>
+اكتب Prompt جيدة تحتوي:
+<ul>
+<li>Command.</li>
+<li>Current folder.</li>
+<li>ls output.</li>
+<li>Full error.</li>
+<li>Relevant code.</li>
+</ul>
+</div>
+
+<h2>70. تمرين Feature</h2>
+
+<div class="exercise">
+اكتب Prompt لإضافة Priority إلى MyTasks بشرط:
+<ul>
+<li>تعديل data model فقط أولًا.</li>
+<li>عدم تغيير UI.</li>
+<li>عدم إضافة Database.</li>
+<li>3 Test Cases.</li>
+<li>توقف بعد هذه الخطوة.</li>
+</ul>
+</div>
+
+<h2>71. تحدٍّ</h2>
+
+<div class="exercise">
+اختر Feature حقيقية صغيرة من أحد مشاريعك.
+قبل طلب الكود:
+<ol>
+<li>اكتب Context.</li>
+<li>حدد Goal واحدة.</li>
+<li>حدد Files المسموح تعديلها.</li>
+<li>حدد Constraints.</li>
+<li>اكتب Acceptance Criteria.</li>
+<li>اطلب خطة أولًا.</li>
+<li>بعد التنفيذ راجع Diff.</li>
+</ol>
+</div>
+
+<h2>72. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>ما العناصر الستة في نموذج Prompt الذي اعتمدناه؟</li>
+<li>لماذا Scope مهمة؟</li>
+<li>لماذا Feature صغيرة أفضل من Mega Prompt؟</li>
+<li>ما فائدة Acceptance Criteria؟</li>
+<li>لماذا نطلب Tests؟</li>
+<li>متى نطلب Plan قبل Code؟</li>
+<li>ما فائدة git diff بعد تعديل AI؟</li>
+<li>متى نطلب شرحًا بدل كود؟</li>
+<li>لماذا يجب رفض Dependencies غير الضرورية؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>Context وGoal وScope وConstraints وTests وExplanation.</li>
+<li>لتحديد حدود التغيير ومنع التعديلات غير المتعلقة بالمطلوب.</li>
+<li>لأنها أسهل للفهم والمراجعة والاختبار والرجوع.</li>
+<li>تحول المطلوب إلى شروط نجاح قابلة للتحقق.</li>
+<li>لإثبات أن Feature تعمل وعدم كسر السلوك السابق.</li>
+<li>عندما يكون التعديل مهمًا أو يمس عدة أجزاء أو Architecture.</li>
+<li>لفهم كل سطر تغير واكتشاف التعديلات غير المقصودة.</li>
+<li>عند مفهوم جديد أو Error غير مفهومة أو Command خطيرة.</li>
+<li>لأن كل Dependency تزيد التعقيد والصيانة واحتمالات التعارض والمخاطر.</li>
+</ol>
+</details>
+
+<h2>73. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>اختر مشروع <strong>File Organizer</strong> من الدرس السابق.</p>
+
+<p>اطلب من AI إضافة Category واحدة فقط:</p>
+
+<pre><code>.xlsx → Spreadsheets</code></pre>
+
+<p>لكن استخدم Prompt كاملة تحتوي:</p>
+
+<ul>
+<li>Context.</li>
+<li>Goal.</li>
+<li>Scope: تعديل Dictionary فقط إذا كان ذلك كافيًا.</li>
+<li>Constraints: لا تغيير لمنطق النقل.</li>
+<li>Tests: ملف xlsx + ملف معروف + ملف غير معروف.</li>
+<li>Explanation: ماذا تغير ولماذا.</li>
+</ul>
+
+<p>قبل التعديل:</p>
+
+<pre><code>git status
+git add .
+git commit -m "Checkpoint before spreadsheet category"</code></pre>
+
+<p>بعده:</p>
+
+<pre><code>git diff</code></pre>
+
+<p>
+إذا عدلت AI أكثر من اللازم، لا تقبل التغيير مباشرة.
+</p>
+</div>
+
+<h2>74. جسر إلى الدرس القادم</h2>
+
+<p>
+الآن أصبحت تعرف كيف تطلب التعديل بشكل جيد.
+لكن حتى Prompt ممتازة لن تمنع كل Bugs.
+</p>
+
+<p>
+في الدرس القادم سنبني مهارة أساسية جدًا:
+</p>
+
+<pre><code>Debugging
+Reading errors
+Traceback
+Browser Console
+Logical bugs
+Smallest reproducible check
+</code></pre>
+
+<p>
+أي كيف تتحول من «البرنامج لا يعمل» إلى تشخيص منظم للمشكلة.
+</p>
+
+<h2>75. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>Context</strong> → ما المشروع وحالته الحالية؟<br>
+<strong>Goal</strong> → ما النتيجة الواحدة المطلوبة؟<br>
+<strong>Scope</strong> → ما حدود التعديل؟<br>
+<strong>Constraints</strong> → ما الذي يجب تجنبه؟<br>
+<strong>Tests</strong> → كيف نثبت أن التعديل صحيح؟<br>
+<strong>Explanation</strong> → ماذا تغير ولماذا؟<br>
+<strong>Acceptance Criteria</strong> → شروط نجاح واضحة.<br>
+<strong>Diff Review</strong> → مراجعة ما غيرته AI فعليًا.<br>
+<strong>قاعدة Vibe Coding:</strong> لا تطلب «اكتب لي كل شيء»؛ قسّم، وجّه، راجع، اختبر.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-12">الدرس السابق: Automation وFile Organizer</a>
+<a class="nav-btn nav-next" href="#lesson-14">الدرس التالي: Debugging وقراءة الأخطاء</a>
+</div>
+</article>

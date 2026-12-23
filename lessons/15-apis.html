@@ -1,0 +1,1205 @@
+<article class="lesson" id="lesson-15">
+<h1>الدرس الخامس عشر: APIs من الصفر — كيف تتواصل التطبيقات عبر HTTP وJSON</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> Frontend وBackend وDebugging وPython وJSON-like data structures.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم معنى API بشكل عملي.</li>
+<li>فهم Client وServer وRequest وResponse.</li>
+<li>فهم أساسيات HTTP.</li>
+<li>التمييز بين GET وPOST وPUT وDELETE.</li>
+<li>فهم معنى Endpoint وRoute.</li>
+<li>قراءة JSON وفهم علاقتها بـPython Dictionary وList.</li>
+<li>فهم Status Codes الأساسية مثل 200 و201 و400 و401 و403 و404 و500.</li>
+<li>التمييز بين Authentication وAuthorization على المستوى المفاهيمي.</li>
+<li>استعمال Python مع <code>requests</code> لإرسال Request بسيطة.</li>
+<li>فهم Headers وQuery Parameters وRequest Body.</li>
+<li>معرفة أين توضع API Keys ولماذا لا يجب Hard-code لها.</li>
+<li>Debugging لمشاكل API بطريقة منظمة.</li>
+</ul>
+</div>
+
+<h2>1. ما هي API؟</h2>
+
+<p>
+API اختصار لـ:
+</p>
+
+<pre><code>Application Programming Interface</code></pre>
+
+<p>
+ببساطة: هي طريقة منظمة تجعل برنامجًا يطلب بيانات أو تنفيذ عملية من برنامج آخر.
+</p>
+
+<div class="flow">
+Client → Request → API → Server Logic → Response → Client
+</div>
+
+<h2>2. مثال من الحياة اليومية</h2>
+
+<p>
+تخيل تطبيق طقس:
+</p>
+
+<ul>
+<li>Frontend تعرض المدينة والحرارة.</li>
+<li>لكنها لا تملك بيانات الطقس بنفسها.</li>
+<li>ترسل Request إلى API.</li>
+<li>API تعيد JSON فيها الحرارة والحالة الجوية.</li>
+</ul>
+
+<h2>3. API ليست Database</h2>
+
+<div class="flow">
+Frontend ↔ API ↔ Backend ↔ Database
+</div>
+
+<p>
+Database تخزن البيانات.
+API هي الواجهة التي تسمح للتطبيق بالتعامل مع منطق Backend والبيانات.
+</p>
+
+<h2>4. Client وServer</h2>
+
+<p>
+<strong>Client</strong> هو الطرف الذي يرسل الطلب.
+</p>
+
+<p>قد يكون:</p>
+
+<ul>
+<li>Browser.</li>
+<li>Mobile App.</li>
+<li>React Frontend.</li>
+<li>Python Script.</li>
+<li>برنامج آخر.</li>
+</ul>
+
+<p>
+<strong>Server</strong> يستقبل الطلب ويعالجه ويرسل Response.
+</p>
+
+<h2>5. ما هو HTTP؟</h2>
+
+<p>
+HTTP هو Protocol شائع تستخدمه التطبيقات للتواصل عبر Web.
+</p>
+
+<p>
+كل Request تحتوي عادة على:
+</p>
+
+<ul>
+<li>Method.</li>
+<li>URL.</li>
+<li>Headers.</li>
+<li>أحيانًا Query Parameters.</li>
+<li>أحيانًا Body.</li>
+</ul>
+
+<h2>6. مثال Request مفاهيمي</h2>
+
+<pre><code>GET /tasks HTTP/1.1</code></pre>
+
+<p>
+المعنى:
+</p>
+
+<ul>
+<li><code>GET</code> → نريد قراءة بيانات.</li>
+<li><code>/tasks</code> → Endpoint المطلوبة.</li>
+</ul>
+
+<h2>7. ما هو Endpoint؟</h2>
+
+<p>
+Endpoint هي عنوان محدد داخل API يمثل Resource أو Operation.
+</p>
+
+<p>مثل:</p>
+
+<pre><code>/tasks
+/tasks/5
+/users
+/login</code></pre>
+
+<h2>8. CRUD وHTTP Methods</h2>
+
+<table>
+<tr><th>العملية</th><th>HTTP Method</th><th>مثال</th></tr>
+<tr><td>Create</td><td>POST</td><td>إنشاء Task</td></tr>
+<tr><td>Read</td><td>GET</td><td>قراءة Tasks</td></tr>
+<tr><td>Update</td><td>PUT / PATCH</td><td>تعديل Task</td></tr>
+<tr><td>Delete</td><td>DELETE</td><td>حذف Task</td></tr>
+</table>
+
+<h2>9. GET</h2>
+
+<p>
+GET تستخدم غالبًا لجلب بيانات.
+</p>
+
+<pre><code>GET /tasks</code></pre>
+
+<p>
+قد تعيد:
+</p>
+
+<pre><code>[
+  {
+    "id": 1,
+    "title": "Learn APIs",
+    "done": false
+  }
+]</code></pre>
+
+<h2>10. POST</h2>
+
+<p>
+POST تستخدم غالبًا لإنشاء Resource جديدة.
+</p>
+
+<pre><code>POST /tasks</code></pre>
+
+<p>Body:</p>
+
+<pre><code>{
+  "title": "Learn FastAPI"
+}</code></pre>
+
+<h2>11. PUT</h2>
+
+<p>
+PUT تستخدم غالبًا لتحديث Resource.
+</p>
+
+<pre><code>PUT /tasks/1</code></pre>
+
+<p>Body:</p>
+
+<pre><code>{
+  "title": "Learn FastAPI",
+  "done": true
+}</code></pre>
+
+<h2>12. DELETE</h2>
+
+<pre><code>DELETE /tasks/1</code></pre>
+
+<p>
+المعنى: احذف Task ذات id = 1.
+</p>
+
+<h2>13. ما هو JSON؟</h2>
+
+<p>
+JSON صيغة شائعة لتبادل البيانات بين التطبيقات.
+</p>
+
+<pre><code>{
+  "id": 1,
+  "title": "Learn APIs",
+  "done": false
+}</code></pre>
+
+<h2>14. JSON مقابل Python</h2>
+
+<div class="flow">
+JSON Object ↔ Python Dictionary
+<br>
+JSON Array ↔ Python List
+</div>
+
+<p>
+لكن لاحظ أن JSON تكتب:
+</p>
+
+<pre><code>true
+false
+null</code></pre>
+
+<p>
+بينما Python تكتب:
+</p>
+
+<pre><code>True
+False
+None</code></pre>
+
+<h2>15. Response</h2>
+
+<p>
+Server تعيد عادة:
+</p>
+
+<ul>
+<li>Status Code.</li>
+<li>Headers.</li>
+<li>Body.</li>
+</ul>
+
+<p>مثال:</p>
+
+<pre><code>Status: 200
+
+Body:
+{
+  "id": 1,
+  "title": "Learn APIs"
+}</code></pre>
+
+<h2>16. Status Code 200</h2>
+
+<pre><code>200 OK</code></pre>
+
+<p>
+تعني أن Request نجحت غالبًا.
+</p>
+
+<h2>17. Status Code 201</h2>
+
+<pre><code>201 Created</code></pre>
+
+<p>
+شائعة بعد إنشاء Resource جديدة بنجاح.
+</p>
+
+<h2>18. Status Code 400</h2>
+
+<pre><code>400 Bad Request</code></pre>
+
+<p>
+الطلب غير صالح بشكل عام.
+</p>
+
+<h2>19. 401 مقابل 403</h2>
+
+<table>
+<tr><th>Code</th><th>المعنى المبسط</th></tr>
+<tr><td>401</td><td>أنت غير مُصادق عليك أو تحتاج Login/Token صالح.</td></tr>
+<tr><td>403</td><td>هويتك معروفة، لكن ليست لديك Permission المطلوبة.</td></tr>
+</table>
+
+<div class="checkpoint">
+401 ≈ من أنت؟<br>
+403 ≈ أعرف من أنت، لكن لا يسمح لك.
+</div>
+
+<h2>20. 404</h2>
+
+<pre><code>404 Not Found</code></pre>
+
+<p>
+قد تعني:
+</p>
+
+<ul>
+<li>Route غير موجودة.</li>
+<li>Resource مثل Task id=99 غير موجودة.</li>
+</ul>
+
+<h2>21. 500</h2>
+
+<pre><code>500 Internal Server Error</code></pre>
+
+<p>
+هذا يشير غالبًا إلى مشكلة داخل Server/Backend.
+</p>
+
+<div class="warning">
+لا تعالج 500 من Frontend وكأنها مجرد مشكلة UI؛ افحص Backend Logs.
+</div>
+
+<h2>22. Query Parameters</h2>
+
+<p>
+يمكن تمرير معلومات في URL:
+</p>
+
+<pre><code>/tasks?done=true</code></pre>
+
+<p>
+هنا:
+</p>
+
+<pre><code>done=true</code></pre>
+
+<p>
+Query Parameter.
+</p>
+
+<h2>23. مثال أكثر</h2>
+
+<pre><code>/products?page=2&amp;limit=20</code></pre>
+
+<p>
+لدينا:
+</p>
+
+<ul>
+<li><code>page=2</code></li>
+<li><code>limit=20</code></li>
+</ul>
+
+<h2>24. Path Parameter</h2>
+
+<pre><code>/tasks/5</code></pre>
+
+<p>
+الرقم 5 هنا جزء من Path ويحدد Resource بعينها.
+</p>
+
+<div class="flow">
+/tasks/5 → task_id = 5
+</div>
+
+<h2>25. Headers</h2>
+
+<p>
+Headers تحمل Metadata عن Request أو Response.
+</p>
+
+<p>مثل:</p>
+
+<pre><code>Content-Type: application/json</code></pre>
+
+<p>
+أو:
+</p>
+
+<pre><code>Authorization: Bearer TOKEN</code></pre>
+
+<h2>26. Content-Type</h2>
+
+<p>
+إذا كان Body JSON:
+</p>
+
+<pre><code>Content-Type: application/json</code></pre>
+
+<p>
+تخبر Server بنوع المحتوى.
+</p>
+
+<h2>27. Authentication Token</h2>
+
+<p>
+بعض APIs تحتاج Token:
+</p>
+
+<pre><code>Authorization: Bearer YOUR_TOKEN</code></pre>
+
+<div class="danger">
+لا تضع Token حقيقية في كود منشور أو Screenshot عامة أو Git Repository عامة.
+</div>
+
+<h2>28. API Key</h2>
+
+<p>
+قد تستخدم خدمة:
+</p>
+
+<pre><code>API_KEY</code></pre>
+
+<p>
+كوسيلة تعريف أو وصول.
+</p>
+
+<p>
+لا تكتب:
+</p>
+
+<pre><code>API_KEY = "real-secret-value"</code></pre>
+
+<p>
+داخل ملف سترفعه إلى Git.
+</p>
+
+<h2>29. أين نضع Secrets؟</h2>
+
+<p>
+عادة في Environment Variables أو إعدادات غير متتبعة.
+</p>
+
+<p>
+مثال مفاهيمي:
+</p>
+
+<pre><code>API_KEY = os.getenv("API_KEY")</code></pre>
+
+<p>
+وسنتعمق في Security لاحقًا.
+</p>
+
+<h2>30. Python requests</h2>
+
+<p>
+Package شائعة لإرسال HTTP Requests من Python:
+</p>
+
+<pre><code>python -m pip install requests</code></pre>
+
+<p>
+داخل Virtual Environment.
+</p>
+
+<h2>31. GET Request بسيطة</h2>
+
+<pre><code>import requests
+
+response = requests.get(
+    "https://example.com/api/tasks"
+)
+
+print(response.status_code)</code></pre>
+
+<div class="note">
+العنوان هنا مثال فقط. يجب استخدام API حقيقية موثوقة عند التطبيق الفعلي.
+</div>
+
+<h2>32. قراءة JSON Response</h2>
+
+<pre><code>data = response.json()
+
+print(data)</code></pre>
+
+<p>
+إذا Response تحتوي JSON صالحة، ستحصل غالبًا على Dictionary أو List في Python.
+</p>
+
+<h2>33. لا تفترض أن كل Response هي JSON</h2>
+
+<p>
+قد تكون:
+</p>
+
+<ul>
+<li>HTML.</li>
+<li>Text.</li>
+<li>File.</li>
+<li>JSON.</li>
+</ul>
+
+<p>
+افحص Content-Type أو وثائق API.
+</p>
+
+<h2>34. response.text</h2>
+
+<pre><code>print(response.text)</code></pre>
+
+<p>
+تعرض Body كنص.
+</p>
+
+<h2>35. POST JSON</h2>
+
+<pre><code>import requests
+
+payload = {
+    "title": "Learn APIs"
+}
+
+response = requests.post(
+    "https://example.com/api/tasks",
+    json=payload
+)
+
+print(response.status_code)</code></pre>
+
+<p>
+الوسيط:
+</p>
+
+<pre><code>json=payload</code></pre>
+
+<p>
+يجعل requests ترسل JSON بطريقة مريحة.
+</p>
+
+<h2>36. Query Parameters باستخدام requests</h2>
+
+<pre><code>params = {
+    "done": "true"
+}
+
+response = requests.get(
+    "https://example.com/api/tasks",
+    params=params
+)</code></pre>
+
+<h2>37. Headers باستخدام requests</h2>
+
+<pre><code>headers = {
+    "Authorization":
+        "Bearer YOUR_TOKEN"
+}
+
+response = requests.get(
+    "https://example.com/api/tasks",
+    headers=headers
+)</code></pre>
+
+<h2>38. لا تطبع Secrets في Debugging</h2>
+
+<p>سيئ:</p>
+
+<pre><code>print(headers)</code></pre>
+
+<p>
+إذا تحتوي Token حقيقية.
+</p>
+
+<p>أفضل:</p>
+
+<pre><code>print(
+    "Authorization header present:",
+    "Authorization" in headers
+)</code></pre>
+
+<h2>39. Timeout</h2>
+
+<p>
+Network Request قد تبقى معلقة.
+</p>
+
+<p>
+من الأفضل غالبًا تحديد Timeout:
+</p>
+
+<pre><code>response = requests.get(
+    "https://example.com/api/tasks",
+    timeout=10
+)</code></pre>
+
+<div class="checkpoint">
+Network ليست مضمونة؛ Request قد تفشل أو تتأخر.
+</div>
+
+<h2>40. التعامل مع Network Error</h2>
+
+<pre><code>import requests
+
+try:
+    response = requests.get(
+        "https://example.com/api/tasks",
+        timeout=10
+    )
+
+except requests.RequestException as error:
+    print(
+        "Request failed:",
+        error
+    )</code></pre>
+
+<p>
+لا تستخدم:
+</p>
+
+<pre><code>except:
+    pass</code></pre>
+
+<h2>41. raise_for_status()</h2>
+
+<p>
+requests توفر:
+</p>
+
+<pre><code>response.raise_for_status()</code></pre>
+
+<p>
+لتوليد Exception عند Status Codes غير الناجحة المناسبة.
+</p>
+
+<p>مثال:</p>
+
+<pre><code>try:
+    response = requests.get(
+        url,
+        timeout=10
+    )
+
+    response.raise_for_status()
+
+except requests.RequestException as error:
+    print(error)</code></pre>
+
+<h2>42. لكن لا تهمل Status Code</h2>
+
+<p>
+حتى مع Exceptions، افهم معنى Code.
+</p>
+
+<p>
+مثلاً 404 قد تكون حالة Business متوقعة، بينما 500 تشير إلى Server Error.
+</p>
+
+<h2>43. API Flow في MyTasks</h2>
+
+<div class="flow">
+React / Browser
+→ GET /tasks
+→ FastAPI
+→ Database
+→ JSON Response
+→ UI
+</div>
+
+<h2>44. إنشاء Task</h2>
+
+<div class="flow">
+User enters title
+→ POST /tasks
+→ Backend validates
+→ Database saves
+→ 201 Created
+→ Frontend updates
+</div>
+
+<h2>45. حذف Task</h2>
+
+<div class="flow">
+DELETE /tasks/5
+→ Backend searches id=5
+→ if missing: 404
+→ if found: delete
+→ Response
+</div>
+
+<h2>46. Contract</h2>
+
+<p>
+API Contract تعني الاتفاق بين Client وServer على:
+</p>
+
+<ul>
+<li>Endpoints.</li>
+<li>Methods.</li>
+<li>Request shape.</li>
+<li>Response shape.</li>
+<li>Status Codes.</li>
+</ul>
+
+<p>
+إذا تغير Contract، قد ينكسر Frontend حتى لو Backend ما زالت تعمل.
+</p>
+
+<h2>47. مثال Contract بسيط</h2>
+
+<pre><code>POST /tasks
+
+Request:
+{
+  "title": "Learn FastAPI"
+}
+
+Response 201:
+{
+  "id": 5,
+  "title": "Learn FastAPI",
+  "done": false
+}</code></pre>
+
+<h2>48. لماذا Contract مهمة مع AI؟</h2>
+
+<p>
+إذا طلبت من AI تعديل Backend، قد تغير Response من:
+</p>
+
+<pre><code>{
+  "title": "..."
+}</code></pre>
+
+<p>إلى:</p>
+
+<pre><code>{
+  "task_title": "..."
+}</code></pre>
+
+<p>
+فتنكسر Frontend.
+</p>
+
+<div class="warning">
+لا تسمح بتغيير أسماء Fields في API دون مراجعة كل Clients التي تعتمد عليها.
+</div>
+
+<h2>49. Debugging API: ابدأ بالRequest</h2>
+
+<p>افحص:</p>
+
+<ul>
+<li>Method.</li>
+<li>URL.</li>
+<li>Headers.</li>
+<li>Query Parameters.</li>
+<li>Body.</li>
+</ul>
+
+<h2>50. ثم افحص Response</h2>
+
+<ul>
+<li>Status Code.</li>
+<li>Body.</li>
+<li>Content-Type.</li>
+<li>Error message.</li>
+</ul>
+
+<h2>51. مثال 404</h2>
+
+<p>إذا:</p>
+
+<pre><code>GET /task</code></pre>
+
+<p>
+لكن API تعرف:
+</p>
+
+<pre><code>GET /tasks</code></pre>
+
+<p>
+ستحصل غالبًا على 404.
+</p>
+
+<p>
+المشكلة هنا Route، لا Database.
+</p>
+
+<h2>52. مثال 422/Validation</h2>
+
+<p>
+في بعض Frameworks مثل FastAPI، قد تحصل على 422 إذا Body لا تطابق الشكل المطلوب.
+</p>
+
+<p>مثال Backend تتوقع:</p>
+
+<pre><code>{
+  "title": "..."
+}</code></pre>
+
+<p>وأنت ترسل:</p>
+
+<pre><code>{
+  "name": "..."
+}</code></pre>
+
+<p>
+هذه مشكلة Contract/Validation.
+</p>
+
+<h2>53. مثال 500</h2>
+
+<p>
+إذا Request صحيحة لكن Backend ترمي Exception، قد ترى:
+</p>
+
+<pre><code>500 Internal Server Error</code></pre>
+
+<p>
+افحص Server Terminal وTraceback.
+</p>
+
+<h2>54. API Key في Query Parameter</h2>
+
+<p>
+بعض الخدمات القديمة أو المحددة تستخدم:
+</p>
+
+<pre><code>?api_key=...</code></pre>
+
+<p>
+لكن Query قد تظهر في Logs وHistory.
+</p>
+
+<div class="warning">
+طريقة تمرير Secret تعتمد على API نفسها. اتبع Documentation الرسمية ولا تخترع آلية Authentication بنفسك.
+</div>
+
+<h2>55. API Documentation</h2>
+
+<p>
+قبل استخدام API، ابحث عن:
+</p>
+
+<ul>
+<li>Base URL.</li>
+<li>Authentication.</li>
+<li>Endpoints.</li>
+<li>Methods.</li>
+<li>Parameters.</li>
+<li>Request examples.</li>
+<li>Response examples.</li>
+<li>Rate Limits.</li>
+<li>Error Codes.</li>
+</ul>
+
+<h2>56. Rate Limit</h2>
+
+<p>
+بعض APIs تحدد عدد Requests خلال مدة معينة.
+</p>
+
+<p>
+إذا تجاوزت الحد قد تحصل على:
+</p>
+
+<pre><code>429 Too Many Requests</code></pre>
+
+<h2>57. لا تكتب Loop ترسل آلاف Requests عشوائيًا</h2>
+
+<div class="danger">
+Automation + API يمكن أن ترسل عددًا ضخمًا من Requests بسرعة. افهم Rate Limits والتكلفة قبل أي Loop كبيرة.
+</div>
+
+<h2>58. REST — فكرة مبسطة</h2>
+
+<p>
+REST أسلوب شائع لتصميم APIs حول Resources.
+</p>
+
+<p>
+مثل:
+</p>
+
+<pre><code>/tasks
+/tasks/5
+/users
+/users/3</code></pre>
+
+<p>
+مع Methods مختلفة.
+</p>
+
+<p>
+لا تحتاج حفظ قواعد REST المتقدمة الآن.
+</p>
+
+<h2>59. API ليست دائمًا REST</h2>
+
+<p>
+هناك أساليب أخرى مثل GraphQL وRPC وغيرها.
+لكننا سنبدأ بـHTTP APIs بسيطة بأسلوب REST لأنها مناسبة لفهم الأساسيات.
+</p>
+
+<h2>60. ما علاقة APIs بـFrontend؟</h2>
+
+<p>
+Frontend لا يجب أن تصل مباشرة إلى Database.
+</p>
+
+<div class="flow">
+Frontend → API → Backend → Database
+</div>
+
+<p>
+API توفر Boundary واضحة.
+</p>
+
+<h2>61. ما علاقة APIs بـSecurity؟</h2>
+
+<p>
+Backend يجب أن تتحقق من:
+</p>
+
+<ul>
+<li>Validation.</li>
+<li>Authentication.</li>
+<li>Permissions.</li>
+<li>Data access.</li>
+</ul>
+
+<p>
+ولا تثق في Client فقط.
+</p>
+
+<h2>62. لا تثق في Frontend Validation وحدها</h2>
+
+<p>
+حتى لو Frontend تمنع Title فارغة، يمكن Client آخر إرسال Request مباشرة.
+</p>
+
+<p>
+لذلك Backend يجب أن تتحقق أيضًا.
+</p>
+
+<div class="checkpoint">
+Client-side validation لتحسين تجربة المستخدم، Server-side validation للحماية وصحة النظام.
+</div>
+
+<h2>63. Prompt جيد لفهم API</h2>
+
+<pre><code>I am a beginner learning APIs.
+
+Explain this endpoint:
+
+POST /tasks
+
+Request body:
+{
+  "title": "Learn APIs"
+}
+
+Response:
+{
+  "id": 1,
+  "title": "Learn APIs",
+  "done": false
+}
+
+Explain:
+1. client
+2. server
+3. method
+4. endpoint
+5. request body
+6. response body
+7. likely status code
+8. what validation should happen</code></pre>
+
+<h2>64. Prompt جيد لمراجعة API Contract</h2>
+
+<pre><code>Review this API contract.
+
+Check:
+- endpoint naming
+- HTTP method
+- request fields
+- response fields
+- status codes
+- validation cases
+
+Do not redesign the whole API.
+Point out only inconsistencies or missing cases.</code></pre>
+
+<h2>65. Prompt Debugging API</h2>
+
+<pre><code>My API request is failing.
+
+Method:
+[GET/POST/...]
+
+URL:
+[paste]
+
+Request body:
+[paste without secrets]
+
+Status code:
+[paste]
+
+Response body:
+[paste]
+
+Backend error:
+[paste traceback if available]
+
+Expected:
+...
+
+Actual:
+...
+
+Help me identify whether the problem is:
+- request
+- route
+- validation
+- backend logic
+- authentication
+- server error
+
+Suggest one diagnostic step first.</code></pre>
+
+<h2>66. Prompt لمراجعة requests Code</h2>
+
+<pre><code>Review this Python requests code.
+
+Check:
+1. correct HTTP method
+2. timeout
+3. status handling
+4. JSON parsing
+5. secret handling
+6. broad exception handling
+7. whether the request can repeat too aggressively
+
+Keep the code beginner-friendly.</code></pre>
+
+<h2>67. تمرين سهل</h2>
+
+<div class="exercise">
+حدد Method المناسبة:
+<ul>
+<li>جلب كل Tasks.</li>
+<li>إنشاء Task.</li>
+<li>تعديل Task.</li>
+<li>حذف Task.</li>
+</ul>
+ثم اكتب Endpoint مقترحة لكل واحدة.
+</div>
+
+<h2>68. تمرين Status Codes</h2>
+
+<div class="exercise">
+اختر Code مناسبة لكل حالة:
+<ul>
+<li>Task تم إنشاؤها بنجاح.</li>
+<li>Task غير موجودة.</li>
+<li>المستخدم غير مسجل الدخول.</li>
+<li>المستخدم مسجل لكن ممنوع.</li>
+<li>Backend انهارت بسبب Bug.</li>
+</ul>
+</div>
+
+<h2>69. تمرين JSON</h2>
+
+<div class="exercise">
+حوّل هذه Python Dictionary مفاهيميًا إلى JSON:
+<pre><code>{
+    "id": 1,
+    "title": "Learn APIs",
+    "done": False
+}</code></pre>
+وانتبه إلى Boolean.
+</div>
+
+<h2>70. تمرين Contract</h2>
+
+<div class="exercise">
+صمم Contract لـ:
+<pre><code>POST /tasks</code></pre>
+تحتوي:
+<ul>
+<li>Request body.</li>
+<li>Response body.</li>
+<li>Status Code نجاح.</li>
+<li>حالة Title فارغة.</li>
+</ul>
+</div>
+
+<h2>71. تحدٍّ MyTasks</h2>
+
+<div class="exercise">
+بدون كتابة Backend بعد، صمم API كاملة لـMyTasks:
+<pre><code>GET /tasks
+POST /tasks
+GET /tasks/{id}
+PUT /tasks/{id}
+DELETE /tasks/{id}</code></pre>
+
+لكل Endpoint اكتب:
+<ul>
+<li>Method.</li>
+<li>Purpose.</li>
+<li>Request Body إن وجدت.</li>
+<li>Success Response.</li>
+<li>أهم Error Status.</li>
+</ul>
+</div>
+
+<h2>72. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>ما هي API؟</li>
+<li>ما الفرق بين Client وServer؟</li>
+<li>ما الفرق بين GET وPOST؟</li>
+<li>ما معنى Endpoint؟</li>
+<li>ما الفرق بين Path Parameter وQuery Parameter؟</li>
+<li>ما علاقة JSON بـPython Dictionary؟</li>
+<li>ما الفرق بين 401 و403؟</li>
+<li>ماذا يعني 404؟</li>
+<li>ماذا يعني 500؟</li>
+<li>لماذا لا نضع API Key داخل Git؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>واجهة منظمة تسمح لبرنامج بالتواصل مع برنامج آخر.</li>
+<li>Client يرسل Request وServer تعالج وتعيد Response.</li>
+<li>GET للجلب غالبًا، POST للإنشاء غالبًا.</li>
+<li>عنوان محدد داخل API يمثل Resource أو Operation.</li>
+<li>Path جزء من المسار مثل /tasks/5، Query تأتي بعد ? مثل ?done=true.</li>
+<li>JSON Object تتحول غالبًا إلى Dictionary عند قراءتها في Python.</li>
+<li>401 للمصادقة المفقودة/غير الصالحة، 403 للصلاحية المرفوضة.</li>
+<li>Route أو Resource غير موجودة.</li>
+<li>خطأ داخلي في Server.</li>
+<li>لأن Repository قد تكشف Secret وتسمح بإساءة استخدامها.</li>
+</ol>
+</details>
+
+<h2>73. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>أنشئ ملفًا:</p>
+
+<pre><code>api_design.md</code></pre>
+
+<p>
+وصمم API الخاصة بـMyTasks قبل كتابة Backend.
+</p>
+
+<p>يجب أن تحتوي على:</p>
+
+<ul>
+<li>5 Endpoints CRUD.</li>
+<li>Request/Response JSON.</li>
+<li>Status Codes الأساسية.</li>
+<li>Validation لعنوان Task.</li>
+<li>404 عند id غير موجودة.</li>
+</ul>
+
+<p>
+بعد مراجعة التصميم:
+</p>
+
+<pre><code>git add .
+git commit -m "Design MyTasks API contract"</code></pre>
+</div>
+
+<h2>74. جسر إلى الدرس القادم</h2>
+
+<p>
+الآن تعرف كيف يفكر Client وServer وكيف تبدو API Contract.
+في الدرس القادم سنبني أول API حقيقية بأنفسنا باستخدام:
+</p>
+
+<pre><code>FastAPI
+uvicorn
+GET
+POST
+Path Parameters
+Pydantic
+/docs
+</code></pre>
+
+<p>
+وسنحوّل تصميم MyTasks إلى Backend تعمل فعليًا.
+</p>
+
+<h2>75. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>API</strong> → واجهة تواصل بين البرامج.<br>
+<strong>HTTP</strong> → Protocol شائع للتواصل عبر Web.<br>
+<strong>Request</strong> → طلب من Client.<br>
+<strong>Response</strong> → جواب من Server.<br>
+<strong>Endpoint</strong> → عنوان محدد داخل API.<br>
+<strong>GET</strong> → جلب بيانات.<br>
+<strong>POST</strong> → إنشاء بيانات.<br>
+<strong>PUT</strong> → تحديث.<br>
+<strong>DELETE</strong> → حذف.<br>
+<strong>JSON</strong> → صيغة شائعة لتبادل البيانات.<br>
+<strong>Status Code</strong> → نتيجة HTTP مختصرة.<br>
+<strong>401</strong> → Authentication مطلوبة/غير صالحة.<br>
+<strong>403</strong> → Permission مرفوضة.<br>
+<strong>404</strong> → غير موجود.<br>
+<strong>500</strong> → خطأ Server.<br>
+<strong>قاعدة Vibe Coding:</strong> قبل كتابة API، افهم Contract: ماذا يرسل Client وماذا يجب أن تعيد Server.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-14">الدرس السابق: Debugging وقراءة الأخطاء</a>
+<a class="nav-btn nav-next" href="#lesson-16">الدرس التالي: FastAPI من الصفر</a>
+</div>
+</article>

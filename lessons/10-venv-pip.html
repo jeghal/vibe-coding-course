@@ -1,0 +1,958 @@
+<article class="lesson" id="lesson-10">
+<h1>الدرس العاشر: Virtual Environments وpip — إدارة Dependencies بطريقة صحيحة</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> Terminal وGit وPython Files وModules وExceptions.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم معنى Package وLibrary وDependency.</li>
+<li>فهم لماذا لا نثبت كل شيء عالميًا على الجهاز.</li>
+<li>إنشاء Virtual Environment باستخدام <code>venv</code>.</li>
+<li>تفعيل البيئة على Windows وLinux/macOS.</li>
+<li>معرفة هل البيئة مفعلة فعلاً.</li>
+<li>تثبيت Packages باستخدام <code>pip</code>.</li>
+<li>استعمال <code>python -m pip</code> بطريقة أوضح.</li>
+<li>عرض Packages المثبتة وفحص إصدارها.</li>
+<li>إنشاء <code>requirements.txt</code>.</li>
+<li>إعادة تثبيت Dependencies على جهاز جديد.</li>
+<li>إضافة <code>.venv/</code> إلى <code>.gitignore</code>.</li>
+<li>تشخيص أخطاء مثل <code>ModuleNotFoundError</code> الناتجة عن البيئة الخاطئة.</li>
+</ul>
+</div>
+
+<h2>1. ما هي Package؟</h2>
+
+<p>
+Python تأتي بقدرات كثيرة، لكن بعض الوظائف نحتاج تثبيتها من خارج Standard Library.
+</p>
+
+<p>مثل:</p>
+
+<pre><code>requests
+fastapi
+uvicorn
+pandas</code></pre>
+
+<p>
+هذه تسمى Packages أو Libraries خارجية.
+</p>
+
+<h2>2. ما هي Dependency؟</h2>
+
+<p>
+إذا كان مشروعك يحتاج Package كي يعمل، فهذه Package تعتبر Dependency.
+</p>
+
+<p>مثال:</p>
+
+<pre><code>My FastAPI project depends on:
+- fastapi
+- uvicorn</code></pre>
+
+<div class="checkpoint">
+Dependency = شيء خارجي يعتمد عليه مشروعك لكي يعمل.
+</div>
+
+<h2>3. ما هي المشكلة في التثبيت العالمي؟</h2>
+
+<p>
+افترض أن لديك مشروعين:
+</p>
+
+<pre><code>project-a
+project-b</code></pre>
+
+<p>
+المشروع الأول يحتاج:
+</p>
+
+<pre><code>package version 1</code></pre>
+
+<p>
+والثاني يحتاج:
+</p>
+
+<pre><code>package version 2</code></pre>
+
+<p>
+إذا كانت كل Packages مثبتة عالميًا في نفس المكان، قد تحدث تعارضات.
+</p>
+
+<div class="flow">
+Global Python Environment
+→ كل المشاريع تشارك نفس Packages
+→ احتمال تعارض
+</div>
+
+<h2>4. الحل: Virtual Environment</h2>
+
+<p>
+Virtual Environment هي بيئة Python معزولة خاصة بمشروع واحد.
+</p>
+
+<div class="flow">
+Project A → .venv A → Dependencies A
+<br>
+Project B → .venv B → Dependencies B
+</div>
+
+<p>
+كل مشروع يحتفظ ببيئته المنفصلة.
+</p>
+
+<h2>5. إنشاء مجلد مشروع جديد</h2>
+
+<pre><code>mkdir python-lab
+cd python-lab</code></pre>
+
+<p>
+تحقق:
+</p>
+
+<pre><code>pwd
+ls</code></pre>
+
+<h2>6. إنشاء Virtual Environment</h2>
+
+<pre><code>python -m venv .venv</code></pre>
+
+<p>
+أو على بعض Windows:
+</p>
+
+<pre><code>py -m venv .venv</code></pre>
+
+<p>
+سيظهر مجلد:
+</p>
+
+<pre><code>.venv/</code></pre>
+
+<h2>7. لماذا اسم .venv؟</h2>
+
+<p>
+يمكن اختيار اسم آخر، لكن:
+</p>
+
+<pre><code>.venv</code></pre>
+
+<p>
+اسم شائع وواضح، والنقطة في البداية تجعل المجلد مخفيًا في بعض الأنظمة.
+</p>
+
+<h2>8. تفعيل البيئة على Windows PowerShell</h2>
+
+<pre><code>.\.venv\Scripts\Activate.ps1</code></pre>
+
+<h2>9. تفعيلها على Windows CMD</h2>
+
+<pre><code>.venv\Scripts\activate.bat</code></pre>
+
+<h2>10. تفعيلها على Linux/macOS</h2>
+
+<pre><code>source .venv/bin/activate</code></pre>
+
+<h2>11. كيف أعرف أنها مفعلة؟</h2>
+
+<p>
+غالبًا سيظهر في بداية سطر Terminal شيء مثل:
+</p>
+
+<pre><code>(.venv)</code></pre>
+
+<p>
+مثال:
+</p>
+
+<pre><code>(.venv) PS D:\Projects\python-lab&gt;</code></pre>
+
+<h2>12. لا تعتمد فقط على شكل Terminal</h2>
+
+<p>
+تحقق من Python المستخدمة:
+</p>
+
+<p>على Windows:</p>
+
+<pre><code>where python</code></pre>
+
+<p>على Linux/macOS:</p>
+
+<pre><code>which python</code></pre>
+
+<p>
+يجب أن يشير المسار إلى Python داخل:
+</p>
+
+<pre><code>.venv</code></pre>
+
+<h2>13. ما هو pip؟</h2>
+
+<p>
+<strong>pip</strong> مدير Packages في Python.
+</p>
+
+<p>مثال:</p>
+
+<pre><code>pip install requests</code></pre>
+
+<p>
+هذا يثبت Package اسمها <code>requests</code>.
+</p>
+
+<h2>14. لماذا أفضل أحيانًا python -m pip؟</h2>
+
+<pre><code>python -m pip install requests</code></pre>
+
+<p>
+هذه الصيغة تجعل الأمر مرتبطًا مباشرة بـPython التي تشغلها الآن.
+</p>
+
+<div class="success">
+إذا كان لديك أكثر من Python على الجهاز، <code>python -m pip</code> تقلل الغموض حول أي pip يتم استخدامها.
+</div>
+
+<h2>15. تثبيت requests</h2>
+
+<pre><code>python -m pip install requests</code></pre>
+
+<p>
+بعد التثبيت:
+</p>
+
+<pre><code>python -m pip list</code></pre>
+
+<h2>16. pip list</h2>
+
+<p>
+تعرض Packages المثبتة:
+</p>
+
+<pre><code>Package    Version
+---------- -------
+pip        ...
+requests   ...</code></pre>
+
+<h2>17. pip show</h2>
+
+<pre><code>python -m pip show requests</code></pre>
+
+<p>
+يعرض معلومات مثل:
+</p>
+
+<ul>
+<li>Version.</li>
+<li>Location.</li>
+<li>Dependencies.</li>
+</ul>
+
+<h2>18. تثبيت Version محددة</h2>
+
+<pre><code>python -m pip install requests==2.32.3</code></pre>
+
+<p>
+الرمز <code>==</code> هنا يعني Version محددة.
+</p>
+
+<div class="note">
+الإصدار في المثال توضيحي؛ عند العمل الفعلي استخدم Version مناسبة للمشروع.
+</div>
+
+<h2>19. تحديث Package</h2>
+
+<pre><code>python -m pip install --upgrade requests</code></pre>
+
+<div class="warning">
+لا تحدث Dependencies عشوائيًا في مشروع يعمل، خصوصًا قبل اختبار Compatibility.
+</div>
+
+<h2>20. حذف Package</h2>
+
+<pre><code>python -m pip uninstall requests</code></pre>
+
+<p>
+pip ستطلب غالبًا تأكيدًا.
+</p>
+
+<h2>21. اختبار Package بعد التثبيت</h2>
+
+<p>أنشئ:</p>
+
+<pre><code>main.py</code></pre>
+
+<p>واكتب:</p>
+
+<pre><code>import requests
+
+print("requests imported successfully")</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>python main.py</code></pre>
+
+<h2>22. ModuleNotFoundError</h2>
+
+<p>
+إذا ظهر:
+</p>
+
+<pre><code>ModuleNotFoundError: No module named 'requests'</code></pre>
+
+<p>
+لا تتسرع وتعيد التثبيت مباشرة.
+افحص أولًا:
+</p>
+
+<ol>
+<li>هل Virtual Environment مفعلة؟</li>
+<li>هل Package مثبتة داخلها؟</li>
+<li>هل تستخدم Python الصحيحة؟</li>
+</ol>
+
+<h2>23. Workflow تشخيص ModuleNotFoundError</h2>
+
+<pre><code>python --version
+python -m pip --version
+python -m pip list</code></pre>
+
+<p>
+انظر إلى Paths التي تظهر.
+هل كلها تشير إلى نفس Environment؟
+</p>
+
+<h2>24. pip --version</h2>
+
+<pre><code>python -m pip --version</code></pre>
+
+<p>
+يعرض Version وموقع pip.
+هذا مفيد جدًا للتأكد من البيئة المستخدمة.
+</p>
+
+<h2>25. requirements.txt</h2>
+
+<p>
+بدل أن تقول لشخص:
+</p>
+
+<pre><code>Install requests
+Install fastapi
+Install uvicorn
+...</code></pre>
+
+<p>
+نحفظ Dependencies في ملف:
+</p>
+
+<pre><code>requirements.txt</code></pre>
+
+<h2>26. إنشاء requirements.txt</h2>
+
+<pre><code>python -m pip freeze &gt; requirements.txt</code></pre>
+
+<p>
+قد يصبح الملف:
+</p>
+
+<pre><code>requests==2.x.x
+urllib3==...
+certifi==...</code></pre>
+
+<h2>27. لماذا تظهر Packages لم أثبتها مباشرة؟</h2>
+
+<p>
+لأن Package مثل requests تعتمد على Packages أخرى.
+هذه تسمى Transitive Dependencies.
+</p>
+
+<div class="flow">
+Your project
+→ requests
+→ urllib3 / certifi / ...
+</div>
+
+<h2>28. تثبيت المشروع من requirements.txt</h2>
+
+<p>
+على جهاز جديد:
+</p>
+
+<pre><code>python -m venv .venv</code></pre>
+
+<p>فعّل البيئة، ثم:</p>
+
+<pre><code>python -m pip install -r requirements.txt</code></pre>
+
+<p>
+وهكذا يتم تثبيت Dependencies المسجلة.
+</p>
+
+<h2>29. لماذا لا نشارك .venv نفسها؟</h2>
+
+<p>
+مجلد <code>.venv</code>:
+</p>
+
+<ul>
+<li>قد يكون كبيرًا.</li>
+<li>يعتمد على نظام التشغيل.</li>
+<li>يمكن إعادة إنشائه.</li>
+<li>لا داعي لرفعه إلى Git.</li>
+</ul>
+
+<h2>30. .gitignore</h2>
+
+<p>أضف:</p>
+
+<pre><code>.venv/
+__pycache__/
+.env</code></pre>
+
+<p>
+إلى:
+</p>
+
+<pre><code>.gitignore</code></pre>
+
+<h2>31. requirements.txt نرفعها أم لا؟</h2>
+
+<p>
+نعم، عادة نرفع:
+</p>
+
+<pre><code>requirements.txt</code></pre>
+
+<p>
+لأنها تصف Dependencies المشروع.
+</p>
+
+<p>
+لكن لا نرفع:
+</p>
+
+<pre><code>.venv/</code></pre>
+
+<h2>32. Environment Variables ليست Virtual Environment</h2>
+
+<p>
+هذان مصطلحان مختلفان:
+</p>
+
+<table>
+<tr><th>المصطلح</th><th>المعنى</th></tr>
+<tr><td>Virtual Environment</td><td>عزل Python Packages للمشروع.</td></tr>
+<tr><td>Environment Variable</td><td>قيمة إعداد خارج الكود مثل API Key.</td></tr>
+</table>
+
+<div class="checkpoint">
+لا تخلط بين <code>.venv</code> كبيئة Python و<code>.env</code> كملف إعدادات محتمل.
+</div>
+
+<h2>33. إيقاف Virtual Environment</h2>
+
+<pre><code>deactivate</code></pre>
+
+<p>
+بعدها يختفي غالبًا:
+</p>
+
+<pre><code>(.venv)</code></pre>
+
+<h2>34. ماذا يحدث إذا أغلقت Terminal؟</h2>
+
+<p>
+عند فتح Terminal جديدة، البيئة لا تكون مفعلة تلقائيًا دائمًا.
+قد تحتاج:
+</p>
+
+<pre><code>.\.venv\Scripts\Activate.ps1</code></pre>
+
+<p>
+مرة أخرى.
+</p>
+
+<h2>35. VS Code وInterpreter</h2>
+
+<p>
+VS Code قد يطلب اختيار Python Interpreter.
+اختر Interpreter داخل:
+</p>
+
+<pre><code>.venv</code></pre>
+
+<p>
+حتى تعمل الأدوات والAutocomplete على نفس Environment.
+</p>
+
+<h2>36. مشكلة شائعة: ثبتت Package لكن VS Code لا يراها</h2>
+
+<p>
+قد تكون Terminal تستخدم Environment، بينما VS Code Editor يستخدم Interpreter أخرى.
+</p>
+
+<p>الحل:</p>
+
+<ul>
+<li>افحص Interpreter المختارة.</li>
+<li>تأكد أنها داخل <code>.venv</code>.</li>
+<li>أعد فتح Terminal إذا لزم.</li>
+</ul>
+
+<h2>37. مشكلة PowerShell Execution Policy</h2>
+
+<p>
+قد يمنع Windows تشغيل:
+</p>
+
+<pre><code>Activate.ps1</code></pre>
+
+<p>
+لا تغيّر Security Policy عشوائيًا.
+يمكنك بدلًا من ذلك استخدام CMD:
+</p>
+
+<pre><code>.venv\Scripts\activate.bat</code></pre>
+
+<div class="warning">
+إذا احتجت تغيير Execution Policy، افهم النطاق والتأثير قبل التنفيذ. لا تنفذ أوامر أمنية من AI دون شرح.
+</div>
+
+<h2>38. مشكلة شائعة: pip تثبت في مكان مختلف</h2>
+
+<p>
+افحص:
+</p>
+
+<pre><code>python -m pip --version</code></pre>
+
+<p>
+إذا Location خارج <code>.venv</code> بينما تتوقع العكس، فبيئتك غير مفعلة أو Python ليست الصحيحة.
+</p>
+
+<h2>39. مشكلة شائعة: Package تعمل في Terminal ولا تعمل في المشروع</h2>
+
+<p>
+افحص:
+</p>
+
+<ul>
+<li>هل تشغل الملف بـPython نفسها؟</li>
+<li>هل IDE تستخدم Interpreter نفسها؟</li>
+<li>هل هناك أكثر من Python مثبتة؟</li>
+</ul>
+
+<h2>40. لا تثبت Package لمجرد أن AI ذكر اسمها</h2>
+
+<div class="warning">
+قبل أي <code>pip install</code>، اسأل: هل هذه Package ضرورية فعلًا؟ هل يمكن تنفيذ المهمة بالـStandard Library؟ ما سبب إضافتها؟
+</div>
+
+<h2>41. مثال: pathlib لا تحتاج pip</h2>
+
+<p>
+هذا خطأ:
+</p>
+
+<pre><code>pip install pathlib</code></pre>
+
+<p>
+في Python الحديثة، <code>pathlib</code> من Standard Library:
+</p>
+
+<pre><code>from pathlib import Path</code></pre>
+
+<p>
+بدون تثبيت.
+</p>
+
+<h2>42. مثال: random لا تحتاج pip</h2>
+
+<pre><code>import random</code></pre>
+
+<p>
+هي أيضًا مدمجة في Python.
+</p>
+
+<h2>43. لماذا هذا مهم مع AI؟</h2>
+
+<p>
+AI قد تقترح Dependencies كثيرة لأنها تعرف حلولًا متعددة.
+لكن كل Dependency جديدة تعني:
+</p>
+
+<ul>
+<li>تثبيت إضافي.</li>
+<li>إصدارات يجب إدارتها.</li>
+<li>مشاكل Compatibility محتملة.</li>
+<li>سطح أمني أكبر.</li>
+</ul>
+
+<h2>44. أقل Dependency ممكنة</h2>
+
+<div class="flow">
+Need → Check Standard Library → If insufficient → Add a package
+</div>
+
+<p>
+هذه قاعدة جيدة للمشاريع الصغيرة.
+</p>
+
+<h2>45. مشروع تجريبي من الصفر</h2>
+
+<p>أنشئ:</p>
+
+<pre><code>requests-demo/
+├── .venv/
+├── main.py
+├── requirements.txt
+└── .gitignore</code></pre>
+
+<h2>46. الخطوات</h2>
+
+<pre><code>mkdir requests-demo
+cd requests-demo
+
+python -m venv .venv</code></pre>
+
+<p>فعّل Environment ثم:</p>
+
+<pre><code>python -m pip install requests</code></pre>
+
+<p>أنشئ:</p>
+
+<pre><code>python -m pip freeze &gt; requirements.txt</code></pre>
+
+<h2>47. main.py</h2>
+
+<pre><code>import requests
+
+print("requests version:", requests.__version__)</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>python main.py</code></pre>
+
+<h2>48. .gitignore</h2>
+
+<pre><code>.venv/
+__pycache__/
+.env</code></pre>
+
+<h2>49. احفظ المشروع في Git</h2>
+
+<pre><code>git add .
+git status
+git commit -m "Set up Python virtual environment dependencies"</code></pre>
+
+<div class="note">
+لن يدخل مجلد <code>.venv</code> إلى Commit إذا كان <code>.gitignore</code> صحيحًا.
+</div>
+
+<h2>50. كيف تتأكد من ذلك؟</h2>
+
+<pre><code>git status</code></pre>
+
+<p>
+يجب ألا ترى آلاف الملفات داخل:
+</p>
+
+<pre><code>.venv/</code></pre>
+
+<h2>51. Debugging: requirements.txt كبيرة جدًا</h2>
+
+<p>
+إذا أنشأتها داخل Environment مليئة بـPackages لا تخص المشروع، ستسجلها كلها.
+</p>
+
+<p>
+الحل الأفضل:
+</p>
+
+<ul>
+<li>أنشئ Environment جديدة للمشروع.</li>
+<li>ثبّت فقط ما يحتاجه.</li>
+<li>ثم نفذ freeze.</li>
+</ul>
+
+<h2>52. لماذا العزل مهم؟</h2>
+
+<p>
+لأنه يجعل:
+</p>
+
+<pre><code>requirements.txt</code></pre>
+
+<p>
+تعبر عن المشروع نفسه، بدل كل ما ثبتته في حياتك على الجهاز.
+</p>
+
+<h2>53. لا تحذف .venv قبل فهم الوضع</h2>
+
+<p>
+يمكن عادة إعادة إنشاء البيئة، لكن قبل حذفها تأكد أن:
+</p>
+
+<ul>
+<li>Dependencies موثقة.</li>
+<li>لديك <code>requirements.txt</code> أو ملف بديل.</li>
+<li>لا توجد ملفاتك الشخصية داخلها بالخطأ.</li>
+</ul>
+
+<h2>54. Workflow يومي جيد</h2>
+
+<pre><code>cd project-folder
+
+# activate environment
+.\.venv\Scripts\Activate.ps1
+
+python --version
+python -m pip --version
+
+python main.py</code></pre>
+
+<p>
+وعند الانتهاء:
+</p>
+
+<pre><code>deactivate</code></pre>
+
+<h2>55. Workflow عند Clone مشروع</h2>
+
+<p>
+بعد الحصول على مشروع Git:
+</p>
+
+<pre><code>cd project-folder
+python -m venv .venv</code></pre>
+
+<p>فعّل البيئة ثم:</p>
+
+<pre><code>python -m pip install -r requirements.txt</code></pre>
+
+<p>
+ثم شغّل المشروع حسب تعليماته.
+</p>
+
+<h2>56. ما علاقة هذا بـFastAPI؟</h2>
+
+<p>
+عندما نصل إلى FastAPI سنفعل تقريبًا:
+</p>
+
+<pre><code>python -m venv .venv
+
+# activate
+
+python -m pip install fastapi uvicorn</code></pre>
+
+<p>
+ثم نحفظ Dependencies.
+</p>
+
+<h2>57. ما علاقة هذا بـVibe Coding؟</h2>
+
+<div class="ai">
+عندما يطلب AI تثبيت Package، راجع:
+<ul>
+<li>هل نحن داخل البيئة الصحيحة؟</li>
+<li>هل هذه Package ضرورية؟</li>
+<li>هل هي Standard Library أصلًا؟</li>
+<li>ما Version المطلوبة؟</li>
+<li>هل ستضاف إلى requirements؟</li>
+<li>هل AI اقترحت حذف البيئة أو إعادة تثبيت كل شيء دون سبب؟</li>
+</ul>
+</div>
+
+<h2>58. Prompt جيد قبل تثبيت Dependency</h2>
+
+<pre><code>I am a beginner working in a Python virtual environment.
+
+You suggested installing this package:
+[package name]
+
+Before I install it, explain:
+1. Why the project needs it.
+2. Whether Python standard library can do the same job.
+3. Which file will import it.
+4. Whether I should pin a version.
+5. How to verify it installed in the current .venv.
+6. How to add it to project dependencies.</code></pre>
+
+<h2>59. Prompt جيد لمشكلة ModuleNotFoundError</h2>
+
+<pre><code>I get:
+
+ModuleNotFoundError: No module named '...'
+
+Do not tell me to reinstall immediately.
+
+Help me verify:
+1. Current Python path.
+2. Current pip path.
+3. Whether .venv is active.
+4. Whether the package is installed in this environment.
+5. Whether VS Code is using the same interpreter.
+
+Then suggest the smallest fix.</code></pre>
+
+<h2>60. Prompt جيد لمراجعة Dependencies</h2>
+
+<pre><code>Review my Python project dependencies.
+
+I will provide:
+- requirements.txt
+- imports from the project
+
+Check:
+1. Which packages are actually used.
+2. Which imports are standard library.
+3. Which dependencies may be unnecessary.
+4. Whether any dependency is missing.
+5. Do not upgrade versions automatically.</code></pre>
+
+<h2>61. متى ترفض اقتراح AI؟</h2>
+
+<div class="warning">
+إذا حدث Import Error واقترحت AI حذف البيئة، حذف lock files، إعادة تثبيت Python، وتثبيت عشر Packages دفعة واحدة قبل فحص Interpreter الحالية، فهذا تشخيص سيئ. ابدأ بالمسار والبيئة وpip.
+</div>
+
+<h2>62. تمرين سهل</h2>
+
+<div class="exercise">
+أنشئ مجلدًا:
+<pre><code>venv-practice</code></pre>
+ثم:
+<ul>
+<li>أنشئ <code>.venv</code>.</li>
+<li>فعّلها.</li>
+<li>تحقق من Python.</li>
+<li>نفذ <code>python -m pip list</code>.</li>
+<li>أوقف البيئة بـ<code>deactivate</code>.</li>
+</ul>
+</div>
+
+<h2>63. تمرين Package</h2>
+
+<div class="exercise">
+داخل Environment جديدة:
+<ul>
+<li>ثبّت <code>requests</code>.</li>
+<li>افحصها بـ<code>pip show</code>.</li>
+<li>أنشئ Script يستوردها.</li>
+<li>شغّل Script.</li>
+<li>ألغِ تفعيل البيئة وجرب فهم ما يحدث عند استخدام Python مختلفة.</li>
+</ul>
+</div>
+
+<h2>64. تمرين requirements</h2>
+
+<div class="exercise">
+أنشئ:
+<pre><code>requirements.txt</code></pre>
+باستخدام:
+<pre><code>python -m pip freeze &gt; requirements.txt</code></pre>
+ثم افتح الملف وافهم كل سطر بدل اعتباره سحرًا.
+</div>
+
+<h2>65. تحدٍّ</h2>
+
+<div class="exercise">
+أنشئ مشروعًا جديدًا من الصفر بهذه البنية:
+<pre><code>python-project/
+├── .venv/
+├── main.py
+├── requirements.txt
+└── .gitignore</code></pre>
+
+<p>الشروط:</p>
+<ul>
+<li>Package واحدة خارجية فقط.</li>
+<li><code>.venv/</code> غير متتبعة في Git.</li>
+<li><code>requirements.txt</code> متتبعة.</li>
+<li>المشروع يعمل بعد إنشاء Environment جديدة وتثبيت requirements.</li>
+</ul>
+</div>
+
+<h2>66. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>ما الهدف من Virtual Environment؟</li>
+<li>ماذا يفعل <code>python -m venv .venv</code>؟</li>
+<li>كيف تعرف أن البيئة مفعلة؟</li>
+<li>ما وظيفة pip؟</li>
+<li>لماذا نفضل أحيانًا <code>python -m pip</code>؟</li>
+<li>ما وظيفة <code>requirements.txt</code>؟</li>
+<li>هل نرفع <code>.venv/</code> إلى Git؟</li>
+<li>هل <code>.env</code> و<code>.venv</code> الشيء نفسه؟</li>
+<li>ما أول شيء تفحصه عند <code>ModuleNotFoundError</code>؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>عزل Dependencies لكل مشروع.</li>
+<li>ينشئ Virtual Environment في مجلد .venv.</li>
+<li>من Prompt أو عبر فحص مسار Python.</li>
+<li>تثبيت وإدارة Python Packages.</li>
+<li>لربط pip بPython الحالية بوضوح.</li>
+<li>توثيق Dependencies التي يحتاجها المشروع.</li>
+<li>لا، عادة نضيفها إلى .gitignore.</li>
+<li>لا. الأولى ملف إعدادات محتمل، والثانية بيئة Python.</li>
+<li>Python path وpip path والبيئة الحالية قبل إعادة التثبيت.</li>
+</ol>
+</details>
+
+<h2>67. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>جهّز مشروع Python الحالي ليصبح مشروعًا قابلًا للنقل:</p>
+
+<ul>
+<li>أنشئ <code>.venv</code>.</li>
+<li>فعّلها.</li>
+<li>أضف Package خارجية واحدة للتجربة.</li>
+<li>أنشئ <code>requirements.txt</code>.</li>
+<li>أضف <code>.venv/</code> و<code>__pycache__/</code> و<code>.env</code> إلى <code>.gitignore</code>.</li>
+<li>تحقق بـ<code>git status</code> أن البيئة لا تدخل Git.</li>
+</ul>
+
+<p>ثم:</p>
+
+<pre><code>git add .
+git commit -m "Add isolated Python environment and dependency file"</code></pre>
+</div>
+
+<h2>68. جسر إلى الدرس القادم</h2>
+
+<p>
+الآن أصبحت بيئة Python منظمة وقابلة لإعادة الإنشاء.
+في الدرس القادم سنستخدم كل ما تعلمناه لبناء أول <strong>مشروع Python عملي متكامل</strong>:
+</p>
+
+<pre><code>Calculator + Terminal Tool</code></pre>
+
+<p>
+وسنركز على Input وFunctions وConditions وLoops وExceptions داخل برنامج واحد حقيقي.
+</p>
+
+<h2>69. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>Package</strong> → كود خارجي قابل للتثبيت والاستخدام.<br>
+<strong>Dependency</strong> → Package يعتمد عليها المشروع.<br>
+<strong>Virtual Environment</strong> → عزل Dependencies الخاصة بالمشروع.<br>
+<strong>venv</strong> → أداة Python المدمجة لإنشاء البيئة.<br>
+<strong>pip</strong> → مدير Packages.<br>
+<strong>python -m pip</strong> → استخدام pip المرتبطة بPython الحالية.<br>
+<strong>requirements.txt</strong> → توثيق Dependencies.<br>
+<strong>.gitignore</strong> → منع .venv والملفات غير المناسبة من Git.<br>
+<strong>deactivate</strong> → إيقاف البيئة الحالية.<br>
+<strong>قاعدة Vibe Coding:</strong> لا تثبّت Dependencies قبل فهم سببها ومكان تثبيتها.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-9">الدرس السابق: Files وExceptions</a>
+<a class="nav-btn nav-next" href="#lesson-11">الدرس التالي: مشروع Python عملي</a>
+</div>
+</article>

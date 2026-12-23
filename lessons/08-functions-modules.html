@@ -1,0 +1,1127 @@
+<article class="lesson" id="lesson-8">
+<h1>الدرس الثامن: Functions وModules في Python — تنظيم الكود وإعادة استخدامه</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> Variables وLists وDictionaries وConditions وLoops.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم لماذا نستخدم Functions بدل تكرار الكود.</li>
+<li>إنشاء Function باستخدام <code>def</code>.</li>
+<li>فهم Parameters وArguments.</li>
+<li>استخدام <code>return</code> بشكل صحيح.</li>
+<li>التمييز بين <code>print()</code> و<code>return</code>.</li>
+<li>كتابة Functions صغيرة وواضحة ذات مسؤولية واحدة.</li>
+<li>تمرير Lists وDictionaries إلى Functions.</li>
+<li>تقسيم منطق MyTasks إلى Functions مستقلة.</li>
+<li>إنشاء Module منفصل واستيراده باستخدام <code>import</code>.</li>
+<li>استعمال Modules جاهزة من Python.</li>
+<li>مراجعة كود AI واكتشاف Functions الضخمة أو غير الواضحة.</li>
+</ul>
+</div>
+
+<h2>1. لماذا نحتاج Functions؟</h2>
+
+<p>
+إذا كان لديك نفس المنطق مكررًا في أكثر من مكان، يصبح المشروع أصعب في الصيانة.
+</p>
+
+<p>مثال سيئ:</p>
+
+<pre><code>title = "HTML"
+print("Task:", title)
+
+title = "CSS"
+print("Task:", title)
+
+title = "Python"
+print("Task:", title)</code></pre>
+
+<p>
+يمكننا بدل ذلك إنشاء Function:
+</p>
+
+<pre><code>def show_task(title):
+    print("Task:", title)</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>show_task("HTML")
+show_task("CSS")
+show_task("Python")</code></pre>
+
+<div class="checkpoint">
+Function تسمح لنا بإعطاء اسم واضح لمجموعة خطوات، ثم إعادة استخدامها عند الحاجة.
+</div>
+
+<h2>2. أول Function</h2>
+
+<pre><code>def say_hello():
+    print("Hello")</code></pre>
+
+<p>
+لكن تعريف Function لا يشغّلها.
+نحتاج أن نستدعيها:
+</p>
+
+<pre><code>say_hello()</code></pre>
+
+<h2>3. معنى def</h2>
+
+<p>
+<code>def</code> تعني أننا نعرّف Function جديدة.
+</p>
+
+<p>الهيكل العام:</p>
+
+<pre><code>def function_name():
+    pass  # code</code></pre>
+
+<h2>4. اسم Function الجيد</h2>
+
+<p>أسماء جيدة:</p>
+
+<pre><code>add_task()
+delete_task()
+get_task()
+calculate_total()</code></pre>
+
+<p>أسماء ضعيفة:</p>
+
+<pre><code>do_it()
+run()
+x()
+thing()</code></pre>
+
+<div class="success">
+اسم Function يجب أن يوضح ما الذي تفعله، لا كيف تفعله.
+</div>
+
+<h2>5. Parameter</h2>
+
+<p>
+Function يمكن أن تستقبل قيمة:
+</p>
+
+<pre><code>def greet(name):
+    print("Hello", name)</code></pre>
+
+<p>
+<code>name</code> هنا تسمى Parameter.
+</p>
+
+<h2>6. Argument</h2>
+
+<p>عندما نستدعي Function:</p>
+
+<pre><code>greet("Sara")</code></pre>
+
+<p>
+القيمة <code>"Sara"</code> تسمى Argument.
+</p>
+
+<div class="flow">
+Parameter = الاسم داخل تعريف Function
+<br>
+Argument = القيمة الحقيقية عند الاستدعاء
+</div>
+
+<h2>7. أكثر من Parameter</h2>
+
+<pre><code>def add(a, b):
+    print(a + b)
+
+add(3, 5)</code></pre>
+
+<p>النتيجة:</p>
+
+<pre><code>8</code></pre>
+
+<h2>8. return</h2>
+
+<p>
+غالبًا نريد أن تعيد Function نتيجة بدل أن تطبعها فقط.
+</p>
+
+<pre><code>def add(a, b):
+    return a + b</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>result = add(3, 5)
+
+print(result)</code></pre>
+
+<h2>9. الفرق بين print وreturn</h2>
+
+<table>
+<tr><th>print()</th><th>return</th></tr>
+<tr><td>تعرض قيمة للمستخدم أو المطور.</td><td>تعيد قيمة من Function إلى المكان الذي استدعاها.</td></tr>
+<tr><td>مفيدة للعرض والـDebugging.</td><td>مفيدة لبناء منطق قابل لإعادة الاستخدام.</td></tr>
+<tr><td>لا تجعل النتيجة متاحة تلقائيًا لبقية البرنامج.</td><td>يمكن تخزين النتيجة أو تمريرها إلى Function أخرى.</td></tr>
+</table>
+
+<h2>10. مثال يوضح الفرق</h2>
+
+<p>هذه Function تطبع:</p>
+
+<pre><code>def add(a, b):
+    print(a + b)
+
+result = add(3, 5)
+
+print(result)</code></pre>
+
+<p>
+قد ترى:
+</p>
+
+<pre><code>8
+None</code></pre>
+
+<p>
+لأن Function لم تُرجع قيمة.
+</p>
+
+<p>الصحيح إذا أردنا نتيجة:</p>
+
+<pre><code>def add(a, b):
+    return a + b</code></pre>
+
+<h2>11. ما هي None؟</h2>
+
+<p>
+<code>None</code> تعني عدم وجود قيمة.
+إذا لم تستخدم Function <code>return</code>، فهي تعيد <code>None</code> ضمنيًا.
+</p>
+
+<h2>12. return توقف Function</h2>
+
+<pre><code>def check_age(age):
+    if age < 18:
+        return "Too young"
+
+    return "Allowed"</code></pre>
+
+<p>
+عندما يصل Python إلى <code>return</code>، تنتهي Function.
+</p>
+
+<h2>13. Early Return</h2>
+
+<p>
+أسلوب مفيد لتقليل التداخل:
+</p>
+
+<pre><code>def validate_title(title):
+    if title.strip() == "":
+        return False
+
+    return True</code></pre>
+
+<p>
+هذا أوضح من تداخل if/else طويل.
+</p>
+
+<h2>14. Function لمسؤولية واحدة</h2>
+
+<p>
+Function جيدة تقوم بمهمة واحدة واضحة.
+</p>
+
+<p>أفضل:</p>
+
+<pre><code>def validate_title(title):
+    ...
+
+def create_task(title):
+    ...
+
+def save_task(task):
+    ...</code></pre>
+
+<p>من Function ضخمة:</p>
+
+<pre><code>def handle_everything():
+    # validate
+    # create
+    # save
+    # print
+    # delete
+    # update
+    # send email
+    ...</code></pre>
+
+<div class="warning">
+إذا اقترح AI Function ضخمة جدًا، اطلب تقسيمها إلى مسؤوليات أصغر.
+</div>
+
+<h2>15. Default Parameter</h2>
+
+<pre><code>def create_task(title, done=False):
+    return {
+        "title": title,
+        "done": done
+    }</code></pre>
+
+<p>يمكن استدعاؤها هكذا:</p>
+
+<pre><code>task1 = create_task("Learn Python")
+task2 = create_task("Learn CSS", True)</code></pre>
+
+<h2>16. Keyword Arguments</h2>
+
+<pre><code>task = create_task(
+    title="Learn FastAPI",
+    done=False
+)</code></pre>
+
+<p>
+هذه الطريقة تجعل الاستدعاء أكثر وضوحًا خصوصًا عندما توجد Parameters متعددة.
+</p>
+
+<h2>17. Function تعيد Dictionary</h2>
+
+<pre><code>def create_task(task_id, title):
+    task = {
+        "id": task_id,
+        "title": title,
+        "done": False
+    }
+
+    return task</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>new_task = create_task(1, "Learn Python")
+
+print(new_task)</code></pre>
+
+<h2>18. Function تستقبل List</h2>
+
+<pre><code>def show_tasks(tasks):
+    for task in tasks:
+        print(task["title"])</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>show_tasks(tasks)</code></pre>
+
+<h2>19. Function للبحث عن Task</h2>
+
+<pre><code>def find_task(tasks, task_id):
+    for task in tasks:
+        if task["id"] == task_id:
+            return task
+
+    return None</code></pre>
+
+<p>
+إذا وجدنا Task نعيدها.
+إذا لم نجدها، نعيد <code>None</code>.
+</p>
+
+<h2>20. استعمال نتيجة find_task()</h2>
+
+<pre><code>task = find_task(tasks, 2)
+
+if task is None:
+    print("Task not found")
+else:
+    print(task["title"])</code></pre>
+
+<h2>21. لماذا is None؟</h2>
+
+<p>
+في Python من المعتاد كتابة:
+</p>
+
+<pre><code>if task is None:</code></pre>
+
+<p>
+بدل:
+</p>
+
+<pre><code>if task == None:</code></pre>
+
+<h2>22. Function لإضافة Task</h2>
+
+<pre><code>def add_task(tasks, task):
+    tasks.append(task)</code></pre>
+
+<p>
+هذا يعدل List الأصلية.
+</p>
+
+<h2>23. Mutable Data</h2>
+
+<p>
+Lists وDictionaries قابلة للتعديل.
+عندما تمرر List إلى Function، يمكن للFunction تعديلها.
+</p>
+
+<pre><code>def add_item(items):
+    items.append("New")
+
+names = ["A", "B"]
+
+add_item(names)
+
+print(names)</code></pre>
+
+<p>النتيجة:</p>
+
+<pre><code>["A", "B", "New"]</code></pre>
+
+<div class="checkpoint">
+هذه نقطة مهمة: بعض Functions لا تعيد List جديدة، بل تعدل الموجودة نفسها.
+</div>
+
+<h2>24. Function للحذف</h2>
+
+<p>نسخة واضحة:</p>
+
+<pre><code>def delete_task(tasks, task_id):
+    for task in tasks:
+        if task["id"] == task_id:
+            tasks.remove(task)
+            return True
+
+    return False</code></pre>
+
+<p>
+نعيد <code>True</code> إذا تم الحذف و<code>False</code> إذا لم نجد Task.
+</p>
+
+<h2>25. Function لتغيير الحالة</h2>
+
+<pre><code>def complete_task(tasks, task_id):
+    task = find_task(tasks, task_id)
+
+    if task is None:
+        return False
+
+    task["done"] = True
+
+    return True</code></pre>
+
+<p>
+لاحظ أننا أعدنا استخدام <code>find_task()</code> بدل كتابة Loop ثانية.
+</p>
+
+<h2>26. إعادة استخدام Functions</h2>
+
+<div class="flow">
+find_task()
+<br>↓
+complete_task()
+<br>↓
+منطق أقل تكرارًا
+</div>
+
+<p>
+إعادة الاستخدام تقلل Duplicate Logic.
+</p>
+
+<h2>27. النسخة المنظمة من MyTasks</h2>
+
+<pre><code>tasks = []
+
+
+def create_task(task_id, title):
+    return {
+        "id": task_id,
+        "title": title,
+        "done": False
+    }
+
+
+def add_task(tasks, task):
+    tasks.append(task)
+
+
+def find_task(tasks, task_id):
+    for task in tasks:
+        if task["id"] == task_id:
+            return task
+
+    return None
+
+
+def complete_task(tasks, task_id):
+    task = find_task(tasks, task_id)
+
+    if task is None:
+        return False
+
+    task["done"] = True
+
+    return True
+
+
+def show_tasks(tasks):
+    for task in tasks:
+        status = "Completed" if task["done"] else "Pending"
+
+        print(
+            task["id"],
+            task["title"],
+            status
+        )</code></pre>
+
+<h2>28. ما هذا السطر؟</h2>
+
+<pre><code>status = "Completed" if task["done"] else "Pending"</code></pre>
+
+<p>
+هذه صيغة مختصرة تسمى Conditional Expression.
+تعادل تقريبًا:
+</p>
+
+<pre><code>if task["done"]:
+    status = "Completed"
+else:
+    status = "Pending"</code></pre>
+
+<div class="note">
+استخدم النسخة المختصرة فقط عندما تكون واضحة. الوضوح أهم من تقليل عدد الأسطر.
+</div>
+
+<h2>29. تشغيل Functions</h2>
+
+<pre><code>task1 = create_task(1, "Learn Python")
+task2 = create_task(2, "Learn FastAPI")
+
+add_task(tasks, task1)
+add_task(tasks, task2)
+
+complete_task(tasks, 2)
+
+show_tasks(tasks)</code></pre>
+
+<h2>30. لماذا هذا أفضل؟</h2>
+
+<p>
+بدل كتابة كل شيء في كتلة واحدة، لدينا أسماء واضحة:
+</p>
+
+<pre><code>create_task()
+add_task()
+find_task()
+complete_task()
+show_tasks()</code></pre>
+
+<p>
+يمكنك الآن فهم المشروع من أسماء Functions قبل قراءة التفاصيل.
+</p>
+
+<h2>31. Scope — أين تعيش Variables؟</h2>
+
+<p>Variable داخل Function تكون عادة Local:</p>
+
+<pre><code>def test():
+    message = "Hello"
+    print(message)</code></pre>
+
+<p>
+خارج Function:
+</p>
+
+<pre><code>print(message)</code></pre>
+
+<p>
+سيظهر خطأ لأن <code>message</code> غير موجودة في هذا Scope.
+</p>
+
+<h2>32. Global Variable</h2>
+
+<pre><code>app_name = "MyTasks"
+
+def show_name():
+    print(app_name)</code></pre>
+
+<p>
+يمكن للFunction قراءة Variable خارجية في حالات كثيرة.
+لكن الاعتماد المفرط على Globals يجعل المشروع أصعب للفهم والاختبار.
+</p>
+
+<div class="warning">
+كمبتدئ، حاول تمرير البيانات كParameters بدل جعل كل شيء Global.
+</div>
+
+<h2>33. لماذا Parameters أفضل من Globals؟</h2>
+
+<p>أوضح:</p>
+
+<pre><code>def show_tasks(tasks):
+    ...</code></pre>
+
+<p>من:</p>
+
+<pre><code>tasks = []
+
+def show_tasks():
+    # silently depends on global tasks
+    ...</code></pre>
+
+<p>
+الأولى تكشف اعتماد Function بوضوح.
+</p>
+
+<h2>34. Type Hints — مقدمة بسيطة</h2>
+
+<p>
+Python تسمح بإضافة تلميحات للأنواع:
+</p>
+
+<pre><code>def add(a: int, b: int) -> int:
+    return a + b</code></pre>
+
+<p>
+هذه لا تحول Python إلى لغة Strict، لكنها تساعد على القراءة والأدوات.
+</p>
+
+<p>مثال آخر:</p>
+
+<pre><code>def greet(name: str) -> str:
+    return f"Hello {name}"</code></pre>
+
+<div class="note">
+سنستخدم Type Hints أكثر عندما نصل إلى FastAPI وPydantic.
+</div>
+
+<h2>35. Docstring</h2>
+
+<p>
+يمكن وضع وصف داخل Function:
+</p>
+
+<pre><code>def find_task(tasks, task_id):
+    """Return a task by id, or None if not found."""
+
+    for task in tasks:
+        if task["id"] == task_id:
+            return task
+
+    return None</code></pre>
+
+<p>
+Docstring مفيدة عندما تكون Function غير بديهية أو جزءًا من API داخل المشروع.
+</p>
+
+<h2>36. لا تكتب Docstring عديمة الفائدة</h2>
+
+<p>ضعيف:</p>
+
+<pre><code>def add(a, b):
+    """Add a and b."""
+    return a + b</code></pre>
+
+<p>
+إذا كانت Function واضحة جدًا، لا تحتاج شرحًا طويلًا.
+</p>
+
+<h2>37. ما هو Module؟</h2>
+
+<p>
+Module هو ملف Python يمكن استيراده داخل ملف آخر.
+</p>
+
+<p>مثال:</p>
+
+<pre><code>calculator.py
+main.py</code></pre>
+
+<h2>38. calculator.py</h2>
+
+<pre><code>def add(a, b):
+    return a + b
+
+
+def multiply(a, b):
+    return a * b</code></pre>
+
+<h2>39. استيراد Module</h2>
+
+<p>في <code>main.py</code>:</p>
+
+<pre><code>import calculator
+
+result = calculator.add(3, 5)
+
+print(result)</code></pre>
+
+<h2>40. from ... import</h2>
+
+<p>يمكن أيضًا:</p>
+
+<pre><code>from calculator import add
+
+result = add(3, 5)</code></pre>
+
+<h2>41. أيهما أفضل؟</h2>
+
+<p>
+هذا:
+</p>
+
+<pre><code>import calculator
+
+calculator.add(3, 5)</code></pre>
+
+<p>
+يجعل واضحًا أن <code>add</code> جاءت من Module اسمها calculator.
+</p>
+
+<p>
+أما:
+</p>
+
+<pre><code>from calculator import add</code></pre>
+
+<p>
+فهو أقصر، لكنه قد يصبح أقل وضوحًا إذا كثرت Imports.
+</p>
+
+<h2>42. تقسيم MyTasks إلى Module</h2>
+
+<p>بدل ملف واحد ضخم:</p>
+
+<pre><code>tasks_project/
+├── main.py
+└── tasks.py</code></pre>
+
+<h2>43. tasks.py</h2>
+
+<pre><code>def create_task(task_id, title):
+    return {
+        "id": task_id,
+        "title": title,
+        "done": False
+    }
+
+
+def find_task(tasks, task_id):
+    for task in tasks:
+        if task["id"] == task_id:
+            return task
+
+    return None
+
+
+def complete_task(tasks, task_id):
+    task = find_task(tasks, task_id)
+
+    if task is None:
+        return False
+
+    task["done"] = True
+
+    return True</code></pre>
+
+<h2>44. main.py</h2>
+
+<pre><code>import tasks
+
+task_list = []
+
+task1 = tasks.create_task(
+    1,
+    "Learn Python"
+)
+
+task_list.append(task1)
+
+tasks.complete_task(
+    task_list,
+    1
+)
+
+print(task_list)</code></pre>
+
+<h2>45. لماذا نفصل Modules؟</h2>
+
+<ul>
+<li>تقليل حجم كل ملف.</li>
+<li>تجميع Functions المرتبطة معًا.</li>
+<li>تسهيل القراءة.</li>
+<li>تسهيل الاختبار لاحقًا.</li>
+<li>تقليل تعديلات AI غير الضرورية على ملفات بعيدة عن المهمة.</li>
+</ul>
+
+<h2>46. لا تقسّم المشروع مبكرًا أكثر من اللازم</h2>
+
+<div class="warning">
+إذا كان لديك 50 سطرًا فقط، لا تحتاج 12 Module و6 Layers. الفصل يكون عندما يحسن الوضوح، لا لمجرد تقليد المشاريع الكبيرة.
+</div>
+
+<h2>47. Modules مدمجة في Python</h2>
+
+<p>
+Python تأتي مع Standard Library كبيرة.
+مثال:
+</p>
+
+<pre><code>import random
+
+number = random.randint(1, 10)
+
+print(number)</code></pre>
+
+<h2>48. مثال datetime</h2>
+
+<pre><code>from datetime import datetime
+
+now = datetime.now()
+
+print(now)</code></pre>
+
+<p>
+هذه Modules موجودة مع Python، ولا تحتاج <code>pip install</code>.
+</p>
+
+<h2>49. Standard Library مقابل Package خارجية</h2>
+
+<table>
+<tr><th>النوع</th><th>مثال</th><th>تحتاج pip؟</th></tr>
+<tr><td>Standard Library</td><td>random, datetime, pathlib</td><td>لا</td></tr>
+<tr><td>Third-party Package</td><td>requests, fastapi</td><td>نعم غالبًا</td></tr>
+</table>
+
+<h2>50. Debugging: Function غير معرفة</h2>
+
+<p>مثال:</p>
+
+<pre><code>show_tasks(tasks)</code></pre>
+
+<p>
+لكن لا توجد Function بهذا الاسم، قد ترى:
+</p>
+
+<pre><code>NameError: name 'show_tasks' is not defined</code></pre>
+
+<p>افحص:</p>
+<ul>
+<li>هل الاسم مكتوب بنفس الطريقة؟</li>
+<li>هل Function تم تعريفها؟</li>
+<li>هل نسيت Import؟</li>
+</ul>
+
+<h2>51. Debugging: Missing Argument</h2>
+
+<p>Function:</p>
+
+<pre><code>def add(a, b):
+    return a + b</code></pre>
+
+<p>استدعاء خاطئ:</p>
+
+<pre><code>add(5)</code></pre>
+
+<p>
+قد ترى خطأ يخبرك أن Argument مطلوبة مفقودة.
+</p>
+
+<h2>52. Debugging: Too Many Arguments</h2>
+
+<pre><code>add(1, 2, 3)</code></pre>
+
+<p>
+إذا Function تستقبل Parameterين فقط، فهذا استدعاء غير صحيح.
+</p>
+
+<h2>53. Debugging: return في المكان الخطأ</h2>
+
+<p>
+انظر:
+</p>
+
+<pre><code>def find_task(tasks, task_id):
+    for task in tasks:
+        if task["id"] == task_id:
+            return task
+        else:
+            return None</code></pre>
+
+<p>
+المشكلة أن Function ستتوقف بعد أول Task لا تطابق id، ولن تفحص البقية.
+</p>
+
+<p>الأصح:</p>
+
+<pre><code>def find_task(tasks, task_id):
+    for task in tasks:
+        if task["id"] == task_id:
+            return task
+
+    return None</code></pre>
+
+<div class="checkpoint">
+مكان <code>return</code> داخل Loop قد يغير المنطق بالكامل، حتى لو لم يظهر Syntax Error.
+</div>
+
+<h2>54. Debugging: Circular Import — فكرة فقط</h2>
+
+<p>
+إذا كان:
+</p>
+
+<pre><code>a.py imports b.py
+b.py imports a.py</code></pre>
+
+<p>
+قد تحدث مشاكل Import.
+لن نتعمق فيها الآن، لكن إذا رأيت Import Errors في مشروع مقسم إلى Modules، راجع اعتماد الملفات على بعضها.
+</p>
+
+<h2>55. ما علاقة Functions بـBackend؟</h2>
+
+<p>
+في Backend سنرى Functions مثل:
+</p>
+
+<pre><code>create_user()
+get_user()
+create_task()
+get_task()
+delete_task()
+validate_token()</code></pre>
+
+<p>
+ثم FastAPI Routes ستستدعيها.
+</p>
+
+<div class="flow">
+HTTP Route → Function → Data / Database → return → Response
+</div>
+
+<h2>56. ما علاقة هذا بـVibe Coding؟</h2>
+
+<div class="ai">
+عندما يكتب AI Function، راجع:
+<ul>
+<li>ما اسمها؟ هل يعبر عن مسؤوليتها؟</li>
+<li>ما Parameters التي تعتمد عليها؟</li>
+<li>ما الذي تعيده؟</li>
+<li>هل تعدل بيانات خارجها؟</li>
+<li>هل تفعل أكثر من مهمة؟</li>
+<li>هل تكرر منطقًا موجودًا في Function أخرى؟</li>
+</ul>
+</div>
+
+<h2>57. Prompt جيد لتقسيم كود متكرر</h2>
+
+<pre><code>I am learning Python functions.
+
+Review this code for duplication.
+
+Do not introduce classes or frameworks.
+
+Please:
+1. Identify repeated logic.
+2. Suggest small functions with clear names.
+3. Show each function's parameters.
+4. Tell me what each function returns.
+5. Keep each function focused on one responsibility.
+6. Explain why the refactor is better.</code></pre>
+
+<h2>58. Prompt جيد لمراجعة Function</h2>
+
+<pre><code>Review this Python function.
+
+Explain:
+- its inputs,
+- its output,
+- side effects,
+- early returns,
+- edge cases,
+- and whether the name matches its responsibility.
+
+Do not rewrite it unless there is a real problem.</code></pre>
+
+<h2>59. Prompt جيد لطلب Module بسيط</h2>
+
+<pre><code>I have a beginner Python task app.
+
+Current file:
+main.py
+
+I want to move only task-related helper functions into tasks.py.
+
+Constraints:
+- Keep main.py simple.
+- Do not create packages or extra folders.
+- Do not add classes.
+- Do not add dependencies.
+- Show the final content of both files.
+- Explain each import.</code></pre>
+
+<h2>60. متى ترفض اقتراح AI؟</h2>
+
+<div class="warning">
+إذا كان مشروعك صغيرًا وAI اقترح Service Layer وRepository Layer وFactory وDependency Injection قبل أن تحتاجها، اطلب أبسط تقسيم ممكن: ملف رئيسي + Module واحدة عند الحاجة.
+</div>
+
+<h2>61. تمرين سهل</h2>
+
+<div class="exercise">
+اكتب Function:
+<pre><code>multiply(a, b)</code></pre>
+تعيد حاصل الضرب باستخدام <code>return</code>.
+اختبرها بـ3 × 4 و10 × 5.
+</div>
+
+<h2>62. تمرين Parameters</h2>
+
+<div class="exercise">
+اكتب Function:
+<pre><code>build_message(name, course)</code></pre>
+تعيد:
+<pre><code>Hello Sara, welcome to Python</code></pre>
+مع أي Name وCourse تمررها.
+</div>
+
+<h2>63. تمرين MyTasks</h2>
+
+<div class="exercise">
+أنشئ Functions:
+<pre><code>create_task()
+find_task()
+complete_task()
+show_tasks()</code></pre>
+واستخدمها مع List تحتوي 3 Tasks.
+</div>
+
+<h2>64. تمرين Module</h2>
+
+<div class="exercise">
+أنشئ ملفين:
+<pre><code>calculator.py
+main.py</code></pre>
+في calculator.py ضع:
+<pre><code>add()
+subtract()
+multiply()</code></pre>
+ثم استوردها في main.py واختبرها.
+</div>
+
+<h2>65. تحدٍّ متوسط</h2>
+
+<div class="exercise">
+قسّم برنامج MyTasks إلى:
+<pre><code>main.py
+tasks.py</code></pre>
+بحيث:
+<ul>
+<li>tasks.py تحتوي Functions فقط.</li>
+<li>main.py تحتوي بيانات التجربة واستدعاءات Functions.</li>
+<li>لا تستخدم Globals داخل tasks.py.</li>
+</ul>
+</div>
+
+<h2>66. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>ما الفرق بين تعريف Function واستدعائها؟</li>
+<li>ما الفرق بين Parameter وArgument؟</li>
+<li>ما الفرق بين <code>print()</code> و<code>return</code>؟</li>
+<li>ماذا تعيد Function إذا لم يوجد return صريح؟</li>
+<li>متى يكون Default Parameter مفيدًا؟</li>
+<li>ما هو Module؟</li>
+<li>ما فائدة <code>import</code>؟</li>
+<li>لماذا Functions الصغيرة أسهل مع AI؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>التعريف ينشئ Function، والاستدعاء يشغّلها.</li>
+<li>Parameter اسم داخل التعريف، Argument قيمة تمرر عند الاستدعاء.</li>
+<li>print تعرض قيمة، return تعيد قيمة لبقية البرنامج.</li>
+<li><code>None</code>.</li>
+<li>عندما توجد قيمة شائعة نريد استخدامها ما لم يحدد المستدعي غيرها.</li>
+<li>ملف Python يمكن استيراده.</li>
+<li>لاستخدام كود موجود في Module أخرى.</li>
+<li>لأن مسؤوليتها أوضح، وdiff الخاصة بها أصغر، واختبارها أسهل.</li>
+</ol>
+</details>
+
+<h2>67. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>طوّر مشروع Python الحالي إلى:</p>
+
+<pre><code>python-tasks/
+├── main.py
+└── tasks.py</code></pre>
+
+<p>في <code>tasks.py</code> ضع:</p>
+<ul>
+<li><code>create_task()</code></li>
+<li><code>find_task()</code></li>
+<li><code>complete_task()</code></li>
+<li><code>delete_task()</code></li>
+<li><code>show_tasks()</code></li>
+</ul>
+
+<p>
+وفي <code>main.py</code>:
+</p>
+<ul>
+<li>أنشئ List فارغة.</li>
+<li>أنشئ 3 Tasks.</li>
+<li>أضفها.</li>
+<li>أكمل واحدة.</li>
+<li>احذف واحدة.</li>
+<li>اعرض النتيجة.</li>
+</ul>
+
+<p>بعد نجاحها:</p>
+
+<pre><code>git add .
+git commit -m "Organize Python task logic into functions and modules"</code></pre>
+</div>
+
+<h2>68. جسر إلى الدرس القادم</h2>
+
+<p>
+الآن أصبح الكود منظمًا إلى Functions وModules.
+لكن البيانات لا تزال تختفي عند إغلاق البرنامج، والأخطاء قد توقف التنفيذ فجأة.
+</p>
+
+<p>
+في الدرس القادم سنتعلم:
+</p>
+
+<pre><code>Files
+open()
+read()
+write()
+with
+try
+except
+finally</code></pre>
+
+<p>
+أي <strong>Files وExceptions</strong>.
+</p>
+
+<h2>69. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>def</strong> → تعريف Function.<br>
+<strong>Parameter</strong> → مدخل معلن داخل Function.<br>
+<strong>Argument</strong> → القيمة المرسلة عند الاستدعاء.<br>
+<strong>return</strong> → إعادة نتيجة من Function.<br>
+<strong>None</strong> → عدم وجود قيمة.<br>
+<strong>Scope</strong> → المكان الذي تكون فيه Variable متاحة.<br>
+<strong>Module</strong> → ملف Python يمكن استيراده.<br>
+<strong>import</strong> → استخدام كود من Module أخرى.<br>
+<strong>Standard Library</strong> → Modules مدمجة مع Python.<br>
+<strong>قاعدة Vibe Coding:</strong> Function الجيدة صغيرة، واضحة، لها مسؤولية واحدة، ومدخلاتها ومخرجاتها مفهومة.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-7">الدرس السابق: Conditions وLoops</a>
+<a class="nav-btn nav-next" href="#lesson-9">الدرس التالي: Files وExceptions</a>
+</div>
+</article>

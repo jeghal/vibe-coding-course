@@ -1,0 +1,67 @@
+<section class="lesson" id="setup">
+<h1>قبل الدرس الأول: تجهيز بيئة العمل من الصفر</h1>
+<div class="objectives"><strong>هذه الخطوة إلزامية للمبتدئ.</strong> نتحقق أولًا أن جهازك يستطيع تشغيل الأدوات التي ستظهر في الدورة.</div>
+<h2>1. الأدوات الأساسية</h2>
+<table><tr><th>الأداة</th><th>الاستخدام</th></tr><tr><td>VS Code</td><td>تحرير الملفات وTerminal وGit</td></tr><tr><td>Python 3.11+</td><td>Python وFastAPI</td></tr><tr><td>Git</td><td>Version Control</td></tr><tr><td>Node.js LTS + npm</td><td>React وVite</td></tr><tr><td>PostgreSQL</td><td>Database Server لاحقًا</td></tr><tr><td>Browser حديثة</td><td>Console وNetwork وElements</td></tr></table>
+<h2>2. Python</h2>
+<p>تعتمد أمثلة الدورة على <strong>Python 3.11 أو أحدث</strong>.</p>
+<pre><code>python --version
+py --version</code></pre>
+<p>إذا كان الإصدار أقدم من 3.11 فحدّثه قبل أجزاء Backend.</p>
+<h2>3. Node.js وnpm</h2>
+<p>استخدم إصدار LTS حديثًا. وقت مراجعة الدورة في ديسمبر 2026 كان Node 26 ضمن LTS، بينما Vite الحديثة تحتاج Node حديثة.</p>
+<pre><code>node --version
+npm --version</code></pre>
+<div class="note">إذا رفضت Vite إصدار Node، اتبع Requirement التي تعرضها Vite وحدّث إلى LTS مدعومة بدل حفظ رقم إصدار قديم للأبد.</div>
+<h2>4. Git لأول مرة</h2>
+<pre><code>git --version
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+git config --global init.defaultBranch main
+git config --list</code></pre>
+<h2>5. VS Code وDevTools</h2>
+<p>افتح Folder المشروع كاملة في VS Code، وتعلم استخدام Explorer وTerminal وSource Control. وفي Browser افتح:</p>
+<pre><code>F12 → Console → Network → Elements</code></pre>
+<h2>6. PostgreSQL</h2>
+<p>يمكن تأجيل تثبيتها حتى الدرس 24. بعد التثبيت تحقق:</p>
+<pre><code>psql --version</code></pre>
+<div class="note">إذا كانت PostgreSQL مثبتة و<code>psql</code> غير معروف، فقد تكون المشكلة PATH فقط. يمكن استعمال SQL Shell مؤقتًا.</div>
+<h2>Windows: Checklist تثبيت الأدوات</h2>
+<p>إذا كنت تبدأ من جهاز Windows نظيف، نفذ التثبيت بهذا الترتيب البسيط:</p>
+<ol>
+<li><strong>VS Code:</strong> من الموقع الرسمي لـVisual Studio Code.</li>
+<li><strong>Python:</strong> من python.org، واختر Python 3.11 أو أحدث، وفعّل إضافة Python إلى PATH إذا ظهر الخيار.</li>
+<li><strong>Git:</strong> من git-scm.com، ثم اضبط الاسم وEmail واسم الفرع الافتراضي كما شرحنا.</li>
+<li><strong>Node.js:</strong> من nodejs.org واختر LTS حديثة.</li>
+<li><strong>PostgreSQL:</strong> عند وصولك للدرس 24، استخدم Installer المخصص لـWindows، وثبّت Server وCommand Line Tools واحفظ Password حساب <code>postgres</code> المحلي.</li>
+</ol>
+<p>بعد كل تثبيت افتح Terminal جديدة ثم تحقق:</p>
+<pre><code>python --version
+git --version
+node --version
+npm --version
+psql --version</code></pre>
+<div class="warning">لا تعالج PATH بأوامر عشوائية قبل التأكد أن الأداة مثبتة وفتح Terminal جديدة.</div>
+
+<h2>7. أول مختبر AI عملي</h2>
+<p>يمكنك استخدام Chat AI أو Coding Agent مثل Codex أو Claude Code أو Agent داخل IDE. لا يهم الاسم؛ المهم Workflow.</p>
+<pre><code>Inspect this project.
+Do not modify anything.
+Tell me:
+- what files exist
+- what each file does
+- where the app starts
+- how data flows
+- what you do not understand yet</code></pre>
+<p>بعد ذلك اطلب تعديلًا صغيرًا فقط، ثم راجع:</p>
+<pre><code>git status
+git diff</code></pre>
+<div class="checkpoint">من اليوم الأول: Context محدد → Scope محدد → Diff → Test. لا ثقة عمياء في AI.</div>
+<h2>8. فحص الجاهزية</h2>
+<pre><code>python --version
+git --version
+node --version
+npm --version
+code --version</code></pre>
+<div class="summary">أنت جاهز عندما تستطيع إنشاء Folder، فتحها في VS Code، تشغيل Terminal وفتح DevTools.</div>
+</section>

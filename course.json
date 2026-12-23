@@ -1,0 +1,206 @@
+{
+  "title": "دورة Vibe Coding من الصفر",
+  "search": "دورة عربية لتعلم البرمجة بمساعدة الذكاء الاصطناعي من الصفر في 30 درسًا، من HTML وPython إلى FastAPI وReact والنشر. يتنقل المتعلم درسًا درسًا عبر فهرس جانبي وشريط سفلي، ويضع علامة على الدروس المنتهية، وينسخ الكود بزر.",
+  "groups": [
+    {
+      "title": "البداية",
+      "lessons": [
+        {
+          "id": "setup",
+          "file": "00-setup.html",
+          "nav": "قبل البداية: تجهيز بيئة العمل"
+        }
+      ]
+    },
+    {
+      "title": "أساسيات الويب والأدوات",
+      "lessons": [
+        {
+          "id": "lesson-1",
+          "file": "01-architecture.html",
+          "nav": "1. Architecture: كيف تعمل التطبيقات؟"
+        },
+        {
+          "id": "lesson-2",
+          "file": "02-html-css.html",
+          "nav": "2. HTML وCSS"
+        },
+        {
+          "id": "lesson-3",
+          "file": "03-javascript.html",
+          "nav": "3. JavaScript"
+        },
+        {
+          "id": "lesson-4",
+          "file": "04-terminal.html",
+          "nav": "4. Terminal"
+        },
+        {
+          "id": "lesson-5",
+          "file": "05-git-github.html",
+          "nav": "5. Git وGitHub"
+        }
+      ]
+    },
+    {
+      "title": "Python وAutomation وAI",
+      "lessons": [
+        {
+          "id": "lesson-6",
+          "file": "06-python-basics.html",
+          "nav": "6. أساسيات Python"
+        },
+        {
+          "id": "lesson-7",
+          "file": "07-conditions-loops.html",
+          "nav": "7. Conditions وLoops"
+        },
+        {
+          "id": "lesson-8",
+          "file": "08-functions-modules.html",
+          "nav": "8. Functions وModules"
+        },
+        {
+          "id": "lesson-9",
+          "file": "09-files-exceptions.html",
+          "nav": "9. Files وExceptions"
+        },
+        {
+          "id": "lesson-10",
+          "file": "10-venv-pip.html",
+          "nav": "10. Virtual Environments وpip"
+        },
+        {
+          "id": "lesson-11",
+          "file": "11-python-project.html",
+          "nav": "11. مشروع Python عملي"
+        },
+        {
+          "id": "lesson-12",
+          "file": "12-automation.html",
+          "nav": "12. Automation وFile Organizer"
+        },
+        {
+          "id": "lesson-13",
+          "file": "13-ai-prompts.html",
+          "nav": "13. Prompts قوية للبرمجة بالذكاء الاصطناعي"
+        },
+        {
+          "id": "lesson-14",
+          "file": "14-debugging.html",
+          "nav": "14. Debugging وقراءة الأخطاء"
+        }
+      ]
+    },
+    {
+      "title": "APIs وقواعد البيانات وReact",
+      "lessons": [
+        {
+          "id": "lesson-15",
+          "file": "15-apis.html",
+          "nav": "15. APIs من الصفر"
+        },
+        {
+          "id": "lesson-16",
+          "file": "16-fastapi.html",
+          "nav": "16. FastAPI من الصفر"
+        },
+        {
+          "id": "lesson-17",
+          "file": "17-sqlite.html",
+          "nav": "17. SQLite وقواعد البيانات"
+        },
+        {
+          "id": "lesson-18",
+          "file": "18-fastapi-sqlite.html",
+          "nav": "18. FastAPI + SQLite"
+        },
+        {
+          "id": "lesson-19",
+          "file": "19-react.html",
+          "nav": "19. React من الصفر"
+        },
+        {
+          "id": "lesson-20",
+          "file": "20-react-fastapi.html",
+          "nav": "20. React + FastAPI"
+        }
+      ]
+    },
+    {
+      "title": "الأمان والتنظيم والاختبارات",
+      "lessons": [
+        {
+          "id": "lesson-21",
+          "file": "21-authentication.html",
+          "nav": "21. Authentication"
+        },
+        {
+          "id": "lesson-22",
+          "file": "22-authorization.html",
+          "nav": "22. Permissions وAuthorization"
+        },
+        {
+          "id": "lesson-23",
+          "file": "23-security.html",
+          "nav": "23. Security Fundamentals"
+        },
+        {
+          "id": "lesson-24",
+          "file": "24-postgresql.html",
+          "nav": "24. PostgreSQL"
+        },
+        {
+          "id": "lesson-25",
+          "file": "25-fullstack-structure.html",
+          "nav": "25. تنظيم مشروع Full-Stack"
+        },
+        {
+          "id": "lesson-26",
+          "file": "26-testing.html",
+          "nav": "26. Testing"
+        }
+      ]
+    },
+    {
+      "title": "المشروع والنشر",
+      "lessons": [
+        {
+          "id": "lesson-27",
+          "file": "27-fullstack-project.html",
+          "nav": "27. مشروع Full-Stack كامل"
+        },
+        {
+          "id": "lesson-28",
+          "file": "28-deployment.html",
+          "nav": "28. Deployment"
+        },
+        {
+          "id": "lesson-29",
+          "file": "29-ai-workflow.html",
+          "nav": "29. Workflow احترافية مع AI"
+        },
+        {
+          "id": "lesson-30",
+          "file": "30-capstone.html",
+          "nav": "30. المشروع النهائي من الفكرة إلى النشر"
+        }
+      ]
+    },
+    {
+      "title": "ملاحق",
+      "lessons": [
+        {
+          "id": "reference-snapshot",
+          "file": "appendix-snapshot.html",
+          "nav": "ملحق: Snapshot MyTasks النهائية"
+        },
+        {
+          "id": "glossary",
+          "file": "appendix-glossary.html",
+          "nav": "ملحق: قاموس المصطلحات"
+        }
+      ]
+    }
+  ]
+}

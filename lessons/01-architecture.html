@@ -1,0 +1,335 @@
+<article class="lesson" id="lesson-1">
+<h1>الدرس الأول: كيف تعمل التطبيقات؟ — Architecture من الصفر</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> لا تحتاج إلى أي معرفة برمجية مسبقة.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>تمييز Frontend وBackend وDatabase وAPI وClient وServer.</li>
+<li>شرح رحلة البيانات داخل تطبيق حقيقي.</li>
+<li>قراءة مخطط Architecture بسيط.</li>
+<li>اكتشاف بعض أخطاء AI المعمارية قبل كتابة الكود.</li>
+<li>تقسيم فكرة تطبيق إلى أجزاء واضحة قبل طلب التنفيذ من AI.</li>
+</ul>
+</div>
+
+<h2>1. لماذا Architecture قبل الكود؟</h2>
+<p>
+المبتدئ غالبًا يبدأ بسؤال AI: <strong>«ابنِ لي تطبيقًا كاملًا»</strong>.
+النتيجة قد تكون عشرات الملفات ومكتبات كثيرة لا يعرف لماذا أضيفت.
+</p>
+<p>
+في Vibe Coding لا نريد أن تصبح مجرد شخص ينسخ الكود. نريدك أن تكون قادرًا على قيادة AI:
+تحدد له المطلوب، تفهم البنية، تراجع التعديلات، وتعرف أين تبحث عندما يحدث خطأ.
+</p>
+
+<div class="checkpoint">
+<strong>الفكرة الأساسية:</strong>
+قبل أن تسأل «ما الكود؟» اسأل أولًا «ما الأجزاء؟ وكيف تتواصل؟».
+</div>
+
+<h2>2. تطبيقنا المرجعي: MyTasks</h2>
+<p>سنستخدم مشروعًا واحدًا يتطور معنا طوال الدورة: <strong>MyTasks</strong>.</p>
+<p>في البداية نريده بسيطًا:</p>
+<ul>
+<li>إضافة مهمة.</li>
+<li>عرض المهام.</li>
+<li>تعديل مهمة.</li>
+<li>حذف مهمة.</li>
+<li>وضع علامة Completed.</li>
+</ul>
+<p>لاحقًا سنضيف مستخدمين، Login، صلاحيات، قاعدة بيانات حقيقية، React، FastAPI، ثم النشر.</p>
+
+<h2>3. Frontend — الواجهة</h2>
+<p>
+<strong>Frontend</strong> هو الجزء الذي يراه المستخدم ويتفاعل معه.
+في MyTasks يتضمن مثلًا:
+</p>
+<ul>
+<li>حقل إدخال المهمة.</li>
+<li>زر Add Task.</li>
+<li>قائمة المهام.</li>
+<li>زر Delete.</li>
+<li>رسائل النجاح والخطأ.</li>
+</ul>
+
+<p>في الويب، Frontend قد تستخدم:</p>
+<pre><code>HTML
+CSS
+JavaScript
+React</code></pre>
+
+<div class="success">
+<strong>قاعدة:</strong> Frontend مسؤولة عن العرض والتفاعل، وليست المكان المناسب للأسرار أو القواعد الأمنية الحساسة.
+</div>
+
+<h2>4. Backend — المنطق</h2>
+<p>
+<strong>Backend</strong> تستقبل Requests وتنفذ منطق التطبيق.
+مثلًا عند إنشاء مهمة:
+</p>
+<ol class="steps">
+<li>تستقبل عنوان المهمة.</li>
+<li>تتحقق أن العنوان غير فارغ.</li>
+<li>تتحقق من هوية المستخدم إذا كان Login موجودًا.</li>
+<li>تحفظ المهمة في Database.</li>
+<li>تعيد Response مناسبة.</li>
+</ol>
+
+<p>تقنيات Backend التي سنستخدمها لاحقًا:</p>
+<pre><code>Python
+FastAPI</code></pre>
+
+<h2>5. Database — مكان حفظ البيانات</h2>
+<p>
+Database تحفظ البيانات حتى بعد إغلاق التطبيق أو إعادة تشغيل Server.
+</p>
+
+<table>
+<tr><th>id</th><th>title</th><th>done</th><th>user_id</th></tr>
+<tr><td>1</td><td>Learn Python</td><td>false</td><td>3</td></tr>
+<tr><td>2</td><td>Build API</td><td>true</td><td>3</td></tr>
+</table>
+
+<p>سنبدأ لاحقًا بـSQLite ثم ننتقل إلى PostgreSQL.</p>
+
+<div class="warning">
+<strong>مهم:</strong> Database ليست هي API. قاعدة البيانات تخزن البيانات، أما API فهي وسيلة التواصل المنظم مع Backend.
+</div>
+
+<h2>6. API — العقد بين الواجهة والخلفية</h2>
+<p>
+<strong>API</strong> تحدد كيف يطلب Frontend البيانات من Backend.
+فكر فيها كعقد واضح: ماذا أرسل؟ إلى أي Endpoint؟ وماذا سأستلم؟
+</p>
+
+<p>أمثلة سنستخدمها لاحقًا:</p>
+<pre><code>GET    /tasks
+POST   /tasks
+PUT    /tasks/5
+DELETE /tasks/5</code></pre>
+
+<table>
+<tr><th>Method</th><th>الفكرة</th><th>مثال</th></tr>
+<tr><td>GET</td><td>قراءة</td><td>عرض المهام</td></tr>
+<tr><td>POST</td><td>إنشاء</td><td>إضافة مهمة</td></tr>
+<tr><td>PUT</td><td>تحديث</td><td>تعديل مهمة</td></tr>
+<tr><td>DELETE</td><td>حذف</td><td>حذف مهمة</td></tr>
+</table>
+
+<h2>7. Client وServer</h2>
+<p>
+<strong>Client</strong> يرسل Request. قد يكون Browser أو تطبيق هاتف أو برنامج آخر.
+<strong>Server</strong> يستقبل Request وينفذ المطلوب ثم يعيد Response.
+</p>
+
+<div class="flow">Client → Request → Server → Response → Client</div>
+
+<h2>8. رحلة إضافة مهمة خطوة بخطوة</h2>
+<p>المستخدم يكتب:</p>
+<pre><code>Learn FastAPI</code></pre>
+
+<p>ثم يضغط Add. ما الذي يحدث؟</p>
+<ol class="steps">
+<li>Frontend تقرأ قيمة Input.</li>
+<li>Frontend تنشئ Request.</li>
+<li>Request تصل إلى API Endpoint في Backend.</li>
+<li>Backend تتحقق من البيانات.</li>
+<li>Backend ترسل SQL Operation إلى Database.</li>
+<li>Database تحفظ المهمة وتعيد النتيجة.</li>
+<li>Backend تبني Response بصيغة JSON.</li>
+<li>Frontend تستقبل Response.</li>
+<li>React أو JavaScript تحدث الواجهة.</li>
+</ol>
+
+<div class="flow">User → Frontend → HTTP Request → API → Backend → Database → Backend → JSON Response → Frontend → User</div>
+
+<h2>9. ما هي Request وما هي Response؟</h2>
+<p>مثال Request:</p>
+<pre><code>POST /tasks
+Content-Type: application/json
+
+{
+  "title": "Learn FastAPI",
+  "done": false
+}</code></pre>
+
+<p>مثال Response:</p>
+<pre><code>{
+  "id": 7,
+  "title": "Learn FastAPI",
+  "done": false
+}</code></pre>
+
+<p>
+هذا مهم جدًا لأن Debugging في التطبيقات الحديثة غالبًا يعني فحص:
+<strong>ماذا أرسل Frontend؟ ماذا استلم Backend؟ ماذا أعادت Database؟</strong>
+</p>
+
+<h2>10. أين تحدث الأخطاء عادة؟</h2>
+
+<table>
+<tr><th>المكان</th><th>مثال خطأ</th></tr>
+<tr><td>Frontend</td><td>زر لا يعمل أو قيمة Input لا تقرأ</td></tr>
+<tr><td>Request</td><td>URL خاطئ أو JSON ناقصة</td></tr>
+<tr><td>Backend</td><td>Validation أو Logic خاطئة</td></tr>
+<tr><td>Database</td><td>Column غير موجود أو Query خاطئة</td></tr>
+<tr><td>Response</td><td>Status Code أو JSON غير متوقعة</td></tr>
+</table>
+
+<h2>11. كيف يفيدك هذا في Debugging؟</h2>
+<p>
+بدل أن تقول: <strong>«التطبيق لا يعمل»</strong>، تبدأ بتحديد الطبقة:
+</p>
+<ol>
+<li>هل الواجهة تعمل؟</li>
+<li>هل Request خرجت من Browser؟</li>
+<li>هل وصلت إلى Backend؟</li>
+<li>هل Backend أعادت خطأ؟</li>
+<li>هل Database نفذت العملية؟</li>
+</ol>
+
+<div class="checkpoint">
+هذا التفكير الطبقي أهم من حفظ Syntax؛ لأنه يبقى مفيدًا مهما تغيرت الأدوات.
+</div>
+
+<h2>12. Architecture صغيرة مقابل Architecture معقدة</h2>
+<p>لمشروع تعلم بسيط، هذه البنية كافية:</p>
+<div class="flow">React → FastAPI → SQLite</div>
+
+<p>AI قد يقترح منذ البداية:</p>
+<pre><code>React
+Next.js
+Redux
+FastAPI
+Redis
+Celery
+PostgreSQL
+Docker
+Kubernetes
+Microservices</code></pre>
+
+<div class="warning">
+إذا كان المشروع تعليميًا وصغيرًا، فهذا غالبًا تعقيد زائد. اطلب من AI أبسط Architecture تحقق الهدف.
+</div>
+
+<h2>13. Security: لماذا Frontend ليست مكانًا آمنًا؟</h2>
+<p>
+أي كود يصل إلى Browser يمكن للمستخدم فحصه.
+لذلك لا تضع أسرارًا مثل:
+</p>
+<pre><code>Database password
+Private API key
+Secret token</code></pre>
+
+<p>هذه القيم يجب أن تبقى في Backend أو Environment Variables المناسبة.</p>
+
+<h2>14. مثال تطبيقي ثانٍ: تطبيق حجز طبيب</h2>
+<p>قسم التطبيق هكذا:</p>
+<table>
+<tr><th>الجزء</th><th>مثال</th></tr>
+<tr><td>Frontend</td><td>قائمة الأطباء + زر حجز</td></tr>
+<tr><td>Backend</td><td>التحقق من توفر الموعد</td></tr>
+<tr><td>Database</td><td>الأطباء والمواعيد والحجوزات</td></tr>
+<tr><td>API</td><td>POST /appointments</td></tr>
+<tr><td>Client</td><td>Browser أو تطبيق الهاتف</td></tr>
+<tr><td>Server</td><td>الخادم الذي يشغل Backend</td></tr>
+</table>
+
+<h2>15. ما الذي تطلبه من AI قبل الكود؟</h2>
+
+<div class="ai">
+<strong>Prompt معماري جيد:</strong>
+<pre><code>I am a beginner building a simple task management app.
+
+Before writing code:
+1. Propose the simplest architecture.
+2. Identify the Frontend, Backend, Database, and API.
+3. Explain the data flow for creating a task.
+4. Tell me which parts contain sensitive logic.
+5. Do not add unnecessary libraries.
+6. Do not generate code yet.
+7. Keep the explanation beginner-friendly.</code></pre>
+</div>
+
+<h2>16. كيف تراجع إجابة AI؟</h2>
+<ul class="checklist">
+<li>هل أضاف طبقات لا تحتاجها؟</li>
+<li>هل جعل Frontend تتصل مباشرة بDatabase؟</li>
+<li>هل وضع أسرارًا في Frontend؟</li>
+<li>هل فصل UI عن Business Logic؟</li>
+<li>هل شرح تدفق البيانات بوضوح؟</li>
+</ul>
+
+<h2>17. أخطاء شائعة للمبتدئ</h2>
+<div class="danger"><strong>خطأ:</strong> وضع Database Password داخل JavaScript في Browser.</div>
+<div class="warning"><strong>خطأ:</strong> اعتبار API قاعدة بيانات.</div>
+<div class="warning"><strong>خطأ:</strong> طلب مشروع كامل من AI قبل تحديد Scope.</div>
+<div class="warning"><strong>خطأ:</strong> الاعتقاد أن Server يعني دائمًا جهازًا بعيدًا؛ أثناء التطوير قد يكون Server يعمل محليًا على حاسوبك.</div>
+
+<h2>18. تمرين سهل</h2>
+<div class="exercise">
+<p>أمامك تطبيق متجر إلكتروني. اكتب مثالًا واحدًا لكل من:</p>
+<ul><li>Frontend</li><li>Backend</li><li>Database</li><li>API Endpoint</li><li>Client</li><li>Server</li></ul>
+</div>
+
+<h2>19. تمرين متوسط</h2>
+<div class="exercise">
+<p>اشرح رحلة الضغط على زر <strong>Buy</strong> في متجر إلكتروني من الواجهة حتى حفظ Order في Database ثم رجوع Response.</p>
+</div>
+
+<h2>20. تحدٍّ</h2>
+<div class="exercise">
+<p>اطلب من AI Architecture لتطبيق Notes، ثم راجعها بنفسك. إذا اقترح أكثر من Frontend + Backend + Database + API بدون حاجة، اطلب منه تبسيطها وفسر لماذا.</p>
+</div>
+
+<h2>21. اختبار ذاتي</h2>
+<ol class="quiz">
+<li>هل React تعتبر Frontend أم Backend؟</li>
+<li>هل SQLite API أم Database؟</li>
+<li>من يرسل Request عادة: Client أم Server؟</li>
+<li>أين يجب وضع Database Password: Frontend أم Backend؟</li>
+<li>ما فائدة API بين Frontend وBackend؟</li>
+</ol>
+
+<details class="details"><summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>Frontend.</li>
+<li>Database.</li>
+<li>Client.</li>
+<li>Backend أو Environment آمنة، وليس Frontend.</li>
+<li>تنظيم التواصل وتحديد Requests وResponses بشكل واضح.</li>
+</ol>
+</details>
+
+<h2>22. مهمة تطبيقية مرتبطة بالمشروع</h2>
+<div class="exercise">
+<p>ارسم في ورقة أو ملف نصي Architecture مشروع MyTasks بهذا الشكل:</p>
+<pre><code>User
+  ↓
+Frontend
+  ↓
+API
+  ↓
+Backend
+  ↓
+Database</code></pre>
+<p>ثم اكتب تحت كل طبقة مسؤوليتين فقط. لا تضف أدوات أو Frameworks جديدة.</p>
+</div>
+
+<h2>23. خلاصة الدرس</h2>
+<div class="summary">
+<strong>Frontend</strong> → العرض والتفاعل.<br>
+<strong>Backend</strong> → المنطق والتحقق وتنفيذ العمليات.<br>
+<strong>Database</strong> → التخزين الدائم.<br>
+<strong>API</strong> → العقد الذي ينظم التواصل.<br>
+<strong>Client</strong> → يرسل Request.<br>
+<strong>Server</strong> → يستقبل Request ويعيد Response.<br>
+<strong>Architecture</strong> → طريقة توزيع المسؤوليات وربط الأجزاء.
+</div>
+
+<div class="lesson-nav">
+<span class="nav-btn nav-disabled">الدرس السابق</span>
+<a class="nav-btn nav-next" href="#lesson-2">الدرس التالي: HTML وCSS</a>
+</div>
+</article>

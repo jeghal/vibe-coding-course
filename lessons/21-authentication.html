@@ -1,0 +1,2266 @@
+<article class="lesson" id="lesson-21">
+<h1>الدرس الحادي والعشرون: Authentication — المستخدمون وكلمات المرور وJWT</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> FastAPI وSQLite وHTTP وHeaders وStatus Codes وReact + FastAPI.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>التمييز بوضوح بين Authentication وAuthorization.</li>
+<li>إنشاء Table للمستخدمين في SQLite.</li>
+<li>فهم لماذا لا نخزن Password كنص عادي.</li>
+<li>استخدام Password Hashing حديثة بدل اختراع خوارزمية خاصة.</li>
+<li>إنشاء Register Endpoint.</li>
+<li>منع تكرار username.</li>
+<li>التحقق من كلمة المرور عند Login.</li>
+<li>فهم Bearer Token وJWT.</li>
+<li>إنشاء Access Token بمدة انتهاء.</li>
+<li>حفظ Secret Key خارج الكود.</li>
+<li>استخدام <code>OAuth2PasswordBearer</code>.</li>
+<li>استخراج Current User من Token.</li>
+<li>إنشاء Endpoint محمية مثل <code>/users/me</code>.</li>
+<li>اختبار Authentication من <code>/docs</code>.</li>
+<li>فهم ما الذي لا يجب وضعه داخل JWT.</li>
+<li>Debugging لأخطاء 401 وتسجيل الدخول.</li>
+</ul>
+</div>
+
+<h2>1. Authentication ليست Authorization</h2>
+
+<div class="flow">
+Authentication → من أنت؟
+<br>
+Authorization → ماذا يسمح لك أن تفعل؟
+</div>
+
+<p>
+في هذا الدرس سنركز على Authentication فقط.
+</p>
+
+<p>
+مثال:
+</p>
+
+<pre><code>Username + Password
+→ Verify identity
+→ Access Token
+→ Current User</code></pre>
+
+<p>
+أما سؤال:
+</p>
+
+<pre><code>هل هذا المستخدم يستطيع حذف Task لمستخدم آخر؟</code></pre>
+
+<p>
+فهذا Authorization، وسنخصص له الدرس القادم.
+</p>
+
+<h2>2. لماذا نحتاج Users؟</h2>
+
+<p>
+حتى الآن MyTasks لا تعرف من يستخدم التطبيق.
+كل Requests متساوية.
+</p>
+
+<p>
+سنضيف:
+</p>
+
+<pre><code>users table
+register
+login
+access token
+/users/me</code></pre>
+
+<h2>3. بنية Backend بعد هذا الدرس</h2>
+
+<pre><code>mytasks-api/
+├── main.py
+├── database.py
+├── auth.py
+├── tasks.db
+├── requirements.txt
+└── .gitignore</code></pre>
+
+<p>
+سنضع Security Logic في <code>auth.py</code> حتى لا يصبح <code>main.py</code> ضخمًا.
+</p>
+
+<h2>4. لا نخزن Password كنص عادي</h2>
+
+<div class="danger">
+لا تكتب Password المستخدم مباشرة في Database. إذا تسربت Database ستنكشف كل كلمات المرور فورًا.
+</div>
+
+<p>
+بدل:
+</p>
+
+<pre><code>password = "my-secret-password"</code></pre>
+
+<p>
+نخزن:
+</p>
+
+<pre><code>password_hash = "...long hash..."</code></pre>
+
+<h2>5. ما هو Password Hashing؟</h2>
+
+<p>
+Hashing تحول Password إلى قيمة مشتقة منها بطريقة مصممة بحيث لا نسترجع Password الأصلية ببساطة.
+</p>
+
+<div class="flow">
+Password
+→ Password Hash Function
+→ Hash stored in Database
+</div>
+
+<p>
+وعند Login:
+</p>
+
+<div class="flow">
+Entered password
+→ Verify against stored hash
+→ True / False
+</div>
+
+<h2>6. Hashing ليست Encryption</h2>
+
+<table>
+<tr><th>Hashing</th><th>Encryption</th></tr>
+<tr><td>مصممة للتحقق دون استرجاع الأصل</td><td>مصممة لفك التشفير بمفتاح مناسب</td></tr>
+<tr><td>مناسبة لكلمات المرور</td><td>مناسبة لبيانات يجب استرجاعها</td></tr>
+</table>
+
+<h2>7. لا نخترع Password Hashing بأنفسنا</h2>
+
+<p>
+لا تستخدم:
+</p>
+
+<pre><code>hash(password)</code></pre>
+
+<p>
+ولا SHA-256 مباشرة كحل Password Storage.
+</p>
+
+<p>
+سنستخدم Library مخصصة لهذا الغرض:
+</p>
+
+<pre><code>pwdlib</code></pre>
+
+<h2>8. تثبيت Packages المطلوبة</h2>
+
+<p>داخل Virtual Environment:</p>
+
+<pre><code>python -m pip install "pwdlib[argon2]" pyjwt</code></pre>
+
+<p>
+ثم:
+</p>
+
+<pre><code>python -m pip freeze &gt; requirements.txt</code></pre>
+
+<p>
+سنستخدم:
+</p>
+
+<ul>
+<li><code>pwdlib</code> لـPassword Hashing.</li>
+<li><code>PyJWT</code> لإنشاء والتحقق من JWT.</li>
+</ul>
+
+<h2>9. PasswordHash.recommended()</h2>
+
+<pre><code>from pwdlib import PasswordHash
+
+
+password_hash = PasswordHash.recommended()</code></pre>
+
+<p>
+ثم:
+</p>
+
+<pre><code>hashed = password_hash.hash(
+        "secret-password"
+    )</code></pre>
+
+<h2>10. التحقق من Password</h2>
+
+<pre><code>is_valid = password_hash.verify(
+        "secret-password",
+        hashed
+    )</code></pre>
+
+<p>
+تعيد:
+</p>
+
+<pre><code>True / False</code></pre>
+
+<h2>11. لا تطبع Password أو Hash بلا داعٍ</h2>
+
+<div class="warning">
+لا تستخدم Debugging Logs تعرض كلمات المرور. وحتى الـHash لا تحتاج طباعتها عادة.
+</div>
+
+<h2>12. إنشاء users Table</h2>
+
+<p>في <code>database.py</code>:</p>
+
+<pre><code>def create_users_table():
+    connection = get_connection()
+
+    connection.execute("""
+    CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL
+    )
+    """)
+
+    connection.commit()
+    connection.close()</code></pre>
+
+<h2>13. لماذا UNIQUE؟</h2>
+
+<pre><code>username TEXT NOT NULL UNIQUE</code></pre>
+
+<p>
+تمنع وجود مستخدمين بنفس username داخل Database.
+</p>
+
+<div class="checkpoint">
+Validation في الكود جيدة، وDatabase Constraint تضيف حماية أخرى لصحة البيانات.
+</div>
+
+<h2>14. get_user_by_username()</h2>
+
+<pre><code>def get_user_by_username(
+    username
+):
+    connection = get_connection()
+
+    row = connection.execute(
+        """
+        SELECT
+            id,
+            username,
+            password_hash
+        FROM users
+        WHERE username = ?
+        """,
+        (username,)
+    ).fetchone()
+
+    connection.close()
+
+    if row is None:
+        return None
+
+    return dict(row)</code></pre>
+
+<h2>15. create_user()</h2>
+
+<pre><code>def create_user(
+    username,
+    hashed_password
+):
+    connection = get_connection()
+
+    cursor = connection.execute(
+        """
+        INSERT INTO users (
+            username,
+            password_hash
+        )
+        VALUES (?, ?)
+        """,
+        (
+            username,
+            hashed_password
+        )
+    )
+
+    connection.commit()
+
+    user_id = cursor.lastrowid
+
+    connection.close()
+
+    return {
+        "id": user_id,
+        "username": username
+    }</code></pre>
+
+<h2>16. لماذا لا نعيد password_hash؟</h2>
+
+<p>
+الـHash تحتاجها Backend للتحقق، لكن Client لا تحتاجها.
+</p>
+
+<div class="danger">
+لا تجعل API Response تعرض <code>password_hash</code>.
+</div>
+
+<h2>17. تهيئة Table عند Startup</h2>
+
+<p>
+داخل Lifespan الحالية:
+</p>
+
+<pre><code>@asynccontextmanager
+async def lifespan(app: FastAPI):
+    database.create_table()
+    database.create_users_table()
+
+    yield</code></pre>
+
+<h2>18. Register Model</h2>
+
+<p>في <code>main.py</code>:</p>
+
+<pre><code>from pydantic import (
+    BaseModel,
+    Field,
+    field_validator
+)
+
+
+class UserCreate(BaseModel):
+    username: str = Field(
+        max_length=50
+    )
+
+    password: str = Field(
+        min_length=8,
+        max_length=128
+    )
+
+    @field_validator("username")
+    @classmethod
+    def clean_username(
+        cls,
+        value
+    ):
+        value = value.strip()
+
+        if len(value) &lt; 3:
+            raise ValueError(
+                "Username must have "
+                "at least 3 characters"
+            )
+
+        return value</code></pre>
+<div class="note">نقوم بـ<code>strip()</code> داخل Validation نفسها، لذلك <code>"  a  "</code> لا تمر: بعد <code>strip()</code> يصبح طولها حرفًا واحدًا، أي أقل من 3، حتى لو بدا طولها قبل التنظيف كافيًا. خطأ Pydantic هنا يعود عادة 422.</div>
+
+<p>
+هذه بداية Validation بسيطة، وليست سياسة Password مثالية لكل الأنظمة.
+</p>
+
+<h2>19. لماذا لا نبالغ في Password Rules؟</h2>
+
+<p>
+قواعد مثل:
+</p>
+
+<pre><code>must contain:
+1 uppercase
+1 symbol
+1 number
+...</code></pre>
+
+<p>
+ليست دائمًا أفضل تصميم.
+في مشروعنا نركز أولًا على طول معقول، Hashing آمنة، وعدم تسريب Password.
+</p>
+
+<h2>20. auth.py</h2>
+
+<p>نبدأ بـ:</p>
+
+<pre><code>from pwdlib import (
+    PasswordHash
+)
+
+
+password_hash = PasswordHash.recommended()
+
+
+def hash_password(password):
+    return password_hash.hash(
+        password
+    )
+
+
+def verify_password(
+    plain_password,
+    hashed_password
+):
+    return password_hash.verify(
+        plain_password,
+        hashed_password
+    )</code></pre>
+
+<h2>21. Register Endpoint</h2>
+
+<pre><code>@app.post(
+    "/register",
+    status_code=201
+)
+def register_user(
+    data: UserCreate
+):
+    username = data.username
+
+    existing = database.get_user_by_username(
+            username
+        )
+
+    if existing is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Username already exists"
+            )
+        )
+
+    hashed_password = auth.hash_password(
+            data.password
+        )
+
+    return database.create_user(
+        username,
+        hashed_password
+    )</code></pre>
+
+<h2>22. لماذا 409؟</h2>
+
+<p>
+لأن إنشاء User يتعارض مع Resource موجودة بنفس username.
+</p>
+
+<p>
+في مشروع آخر قد تختار Contract مختلفة، لكن يجب أن تكون ثابتة ومفهومة.
+</p>
+
+<h2>23. ماذا يحدث عند Register؟</h2>
+
+<div class="flow">
+JSON username/password
+→ Validate
+→ Check duplicate
+→ Hash password
+→ Store username + hash
+→ Return public user data
+</div>
+
+<h2>24. لا تحفظ plain password مؤقتًا في Database</h2>
+
+<p>
+الـPassword الأصلية تستخدم فقط خلال Request للتحقق/Hashing ثم لا نحتاج تخزينها.
+</p>
+
+<h2>25. Login مختلفة عن Register</h2>
+
+<p>
+Register:
+</p>
+
+<div class="flow">
+Create account
+</div>
+
+<p>
+Login:
+</p>
+
+<div class="flow">
+Verify existing account
+→ issue token
+</div>
+
+<h2>26. OAuth2PasswordRequestForm</h2>
+
+<p>نستورد:</p>
+
+<pre><code>from fastapi.security import (
+    OAuth2PasswordRequestForm
+)</code></pre>
+
+<p>
+هذه Dependency تستقبل:
+</p>
+
+<pre><code>username
+password</code></pre>
+
+<p>
+كـForm Data وفق Flow المستخدمة هنا.
+</p>
+
+<h2>27. Depends</h2>
+
+<p>نستورد:</p>
+
+<pre><code>from fastapi import Depends</code></pre>
+
+<p>
+FastAPI تستخدم Dependency Injection لتمرير وظائف Security وبيانات Request بطريقة منظمة.
+</p>
+
+<h2>28. Login قبل JWT</h2>
+
+<p>
+أولًا نحتاج Function تتحقق من المستخدم:
+</p>
+
+<pre><code>def authenticate_user(
+    username,
+    password
+):
+    user = database.get_user_by_username(
+            username
+        )
+
+    if user is None:
+        return None
+
+    if not auth.verify_password(
+        password,
+        user["password_hash"]
+    ):
+        return None
+
+    return user</code></pre>
+
+<h2>29. لا تخبر المهاجم أي جزء كان خطأ</h2>
+
+<p>
+من الأفضل غالبًا استخدام رسالة عامة:
+</p>
+
+<pre><code>Incorrect username or password</code></pre>
+
+<p>
+بدل:
+</p>
+
+<pre><code>Username exists but password is wrong</code></pre>
+
+<h2>30. ما هو Token؟</h2>
+
+<p>
+بعد Login ناجحة، لا نريد إرسال username/password مع كل Request.
+</p>
+
+<p>
+نرسل Token:
+</p>
+
+<div class="flow">
+Login once
+→ receive token
+→ send token with protected requests
+</div>
+
+<h2>31. Bearer Token</h2>
+
+<p>
+تُرسل عادة في Header:
+</p>
+
+<pre><code>Authorization:
+Bearer YOUR_TOKEN</code></pre>
+
+<p>
+من يحمل Bearer Token صالحة يمكنه استعمالها حسب صلاحياتها.
+</p>
+
+<div class="danger">
+عامل Access Token كبيانات حساسة. لا تضعها في Git أو Logs عامة أو Screenshot عامة.
+</div>
+
+<h2>32. ما هي JWT؟</h2>
+
+<p>
+JWT اختصار:
+</p>
+
+<pre><code>JSON Web Token</code></pre>
+
+<p>
+هي Token تحمل Claims ويمكن توقيعها حتى تستطيع Server التحقق من أنها لم تُعدل.
+</p>
+
+<h2>33. JWT ليست مشفرة تلقائيًا</h2>
+
+<div class="warning">
+لا تضع Password أو Secret أو معلومات حساسة داخل JWT وتفترض أنها مخفية. JWT المستخدمة هنا Signed وليست صندوقًا سريًا مشفرًا.
+</div>
+
+<h2>34. Claim اسمها sub</h2>
+
+<p>
+سنضع Identity داخل:
+</p>
+
+<pre><code>sub</code></pre>
+
+<p>
+مثلاً username:
+</p>
+
+<pre><code>{
+  "sub": "awbach"
+}</code></pre>
+
+<p>
+<code>sub</code> اختصار Subject.
+</p>
+
+<h2>35. JWT Secret Key</h2>
+
+<p>
+Server تحتاج Secret لتوقيع Tokens.
+</p>
+
+<p>
+لا نكتب:
+</p>
+
+<pre><code>SECRET_KEY = "my-secret"</code></pre>
+
+<p>
+داخل Repository.
+</p>
+
+<h2>36. توليد Secret محلية</h2>
+
+<p>
+يمكنك توليد قيمة عشوائية من Python:
+</p>
+
+<pre><code>python -c "import secrets; print(secrets.token_hex(32))"</code></pre>
+
+<p>
+انسخ النتيجة إلى Environment Variable، وليس إلى Git.
+</p>
+
+<h2>37. PowerShell — Session الحالية</h2>
+
+<pre><code>$env:JWT_SECRET_KEY="YOUR_RANDOM_VALUE"</code></pre>
+
+<h2>38. CMD — Session الحالية</h2>
+
+<pre><code>set JWT_SECRET_KEY=YOUR_RANDOM_VALUE</code></pre>
+
+<p>
+هذه أمثلة محلية مؤقتة. إدارة Secrets في Production موضوع مستقل.
+</p>
+
+<h2>39. قراءة Secret من Environment</h2>
+
+<p>في <code>auth.py</code>:</p>
+
+<pre><code>import os
+
+
+SECRET_KEY = os.getenv(
+        "JWT_SECRET_KEY"
+    )
+
+if not SECRET_KEY:
+    raise RuntimeError(
+        "JWT_SECRET_KEY is not set"
+    )</code></pre>
+
+<h2>40. لا تضع Secret في VITE_</h2>
+
+<div class="danger">
+<code>VITE_*</code> تذهب إلى Frontend ويمكن للمستخدم رؤيتها. JWT signing secret يجب أن تبقى في Backend فقط.
+</div>
+
+<h2>41. Algorithm</h2>
+
+<pre><code>ALGORITHM = "HS256"</code></pre>
+
+<p>
+Server تستخدم نفس Algorithm وSecret للتحقق من التوقيع.
+</p>
+
+<h2>42. انتهاء Token</h2>
+
+<p>
+لا نريد Access Token أبدية.
+</p>
+
+<pre><code>ACCESS_TOKEN_EXPIRE_MINUTES = 30</code></pre>
+
+<p>
+في التطبيق الحقيقي تختار المدة حسب Threat Model وUX.
+</p>
+
+
+<div class="note"><strong>إصدار Python في الدورة:</strong> نستخدم Python 3.11+. الاسم <code>datetime.UTC</code> أضيف في Python 3.11. لدعم إصدار أقدم يمكن استعمال <code>timezone.utc</code>.</div>
+
+
+<h2>43. create_access_token()</h2>
+
+<pre><code>from datetime import (
+    UTC,
+    datetime,
+    timedelta
+)
+
+import jwt
+
+
+def create_access_token(
+    subject
+):
+    expire = (
+        datetime.now(UTC)
+        + timedelta(
+            minutes = ACCESS_TOKEN_EXPIRE_MINUTES
+        )
+    )
+
+    payload = {
+        "sub": subject,
+        "exp": expire
+    }
+
+    return jwt.encode(
+        payload,
+        SECRET_KEY,
+        algorithm=ALGORITHM
+    )</code></pre>
+
+<h2>44. exp</h2>
+
+<p>
+<code>exp</code> Claim تحدد وقت انتهاء Token.
+</p>
+
+<p>
+بعد انتهاء الصلاحية، يجب أن تفشل المصادقة.
+</p>
+
+<h2>45. Token Model</h2>
+
+<pre><code>class Token(BaseModel):
+    access_token: str
+    token_type: str</code></pre>
+
+<h2>46. /token Endpoint</h2>
+
+<pre><code>from typing import Annotated
+
+from fastapi import Depends
+
+
+@app.post(
+    "/token",
+    response_model=Token
+)
+def login_for_access_token(
+    form_data: Annotated[
+        OAuth2PasswordRequestForm,
+        Depends()
+    ]
+):
+    user = authenticate_user(
+        form_data.username,
+        form_data.password
+    )
+
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail=(
+                "Incorrect username "
+                "or password"
+            ),
+            headers={
+                "WWW-Authenticate":
+                    "Bearer"
+            }
+        )
+
+    access_token = auth.create_access_token(
+            user["username"]
+        )
+
+    return {
+        "access_token":
+            access_token,
+        "token_type":
+            "bearer"
+    }</code></pre>
+
+<h2>47. Login Request ليست JSON هنا</h2>
+
+<p>
+<code>OAuth2PasswordRequestForm</code> تتوقع Form Fields:
+</p>
+
+<pre><code>username
+password</code></pre>
+
+<p>
+وهذا مهم عندما نبني React Login لاحقًا.
+</p>
+
+<h2>48. OAuth2PasswordBearer</h2>
+
+<p>في <code>auth.py</code>:</p>
+
+<pre><code>from fastapi.security import (
+    OAuth2PasswordBearer
+)
+
+
+oauth2_scheme = OAuth2PasswordBearer(
+        tokenUrl="token"
+    )</code></pre>
+
+<p>
+<code>tokenUrl</code> تخبر OpenAPI أين يحصل Client على Token.
+</p>
+
+<h2>49. كيف تصل Token إلى Backend؟</h2>
+
+<p>
+FastAPI تقرأ:
+</p>
+
+<pre><code>Authorization:
+Bearer TOKEN</code></pre>
+
+<p>
+عبر Security Dependency.
+</p>
+
+<h2>50. decode_access_token()</h2>
+
+<pre><code>from jwt.exceptions import (
+    InvalidTokenError
+)
+
+
+def decode_access_token(
+    token
+):
+    try:
+        payload = jwt.decode(
+            token,
+            SECRET_KEY,
+            algorithms=[
+                ALGORITHM
+            ]
+        )
+
+        username = payload.get("sub")
+
+        if username is None:
+            return None
+
+        return username
+
+    except InvalidTokenError:
+        return None</code></pre>
+
+<h2>51. لا تثق في Payload قبل التحقق</h2>
+
+<p>
+نستخدم <code>jwt.decode()</code> مع Secret وAlgorithm للتحقق من Token.
+</p>
+
+<p>
+لا تأخذ username من Token String يدويًا وتثق بها دون Verification.
+</p>
+
+<h2>52. get_current_user()</h2>
+
+<p>في <code>main.py</code> أو ملف Security منفصل لاحقًا:</p>
+
+<pre><code>def get_current_user(
+    token: Annotated[
+        str,
+        Depends(
+            auth.oauth2_scheme
+        )
+    ]
+):
+    username = auth.decode_access_token(
+            token
+        )
+
+    if username is None:
+        raise HTTPException(
+            status_code=401,
+            detail=(
+                "Could not validate "
+                "credentials"
+            ),
+            headers={
+                "WWW-Authenticate":
+                    "Bearer"
+            }
+        )
+
+    user = database.get_user_by_username(
+            username
+        )
+
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail=(
+                "Could not validate "
+                "credentials"
+            ),
+            headers={
+                "WWW-Authenticate":
+                    "Bearer"
+            }
+        )
+
+    return {
+        "id": user["id"],
+        "username": user["username"]
+    }</code></pre>
+
+<h2>53. لماذا نرجع User من Database مرة أخرى؟</h2>
+
+<p>
+Token تقول من تدعي أنها تمثل، ثم Server تتحقق أن User ما زالت موجودة في Database.
+</p>
+
+<h2>54. /users/me</h2>
+
+<pre><code>@app.get("/users/me")
+def read_current_user(
+    current_user: Annotated[
+        dict,
+        Depends(
+            get_current_user
+        )
+    ]
+):
+    return current_user</code></pre>
+
+<p>
+هذه أول Protected Endpoint لدينا.
+</p>
+
+<h2>55. ماذا يحدث بدون Token؟</h2>
+
+<p>
+Request إلى:
+</p>
+
+<pre><code>GET /users/me</code></pre>
+
+<p>
+بدون Bearer Token يجب أن تفشل Authentication.
+</p>
+
+<h2>56. ماذا يحدث بـToken صحيحة؟</h2>
+
+<div class="flow">
+Bearer token
+→ verify signature
+→ verify expiration
+→ read sub
+→ find user
+→ return current user
+</div>
+
+<h2>57. اختبار Register من /docs</h2>
+
+<p>أرسل إلى:</p>
+
+<pre><code>POST /register</code></pre>
+
+<p>JSON:</p>
+
+<pre><code>{
+  "username": "student1",
+  "password": "strong-pass-123"
+}</code></pre>
+
+<p>
+المتوقع:
+</p>
+
+<pre><code>201</code></pre>
+
+<p>
+مع User public data بدون Password.
+</p>
+
+<h2>58. اختبار Duplicate</h2>
+
+<p>
+أرسل نفس username مرة ثانية.
+</p>
+
+<p>المتوقع:</p>
+
+<pre><code>409</code></pre>
+
+<h2>59. اختبار Login</h2>
+
+<p>في:</p>
+
+<pre><code>POST /token</code></pre>
+
+<p>
+استعمل Form Data:
+</p>
+
+<pre><code>username = student1
+password = strong-pass-123</code></pre>
+
+<p>
+المتوقع:
+</p>
+
+<pre><code>{
+  "access_token": "...",
+  "token_type": "bearer"
+}</code></pre>
+
+<h2>60. زر Authorize في /docs</h2>
+
+<p>
+بفضل OAuth2 Security Scheme، ستظهر واجهة Authorization داخل Docs.
+</p>
+
+<p>
+بعد Login يمكنك استعمال Token لاختبار Endpoints المحمية.
+</p>
+
+<h2>61. اختبار /users/me</h2>
+
+<p>
+بعد Authorization:
+</p>
+
+<pre><code>GET /users/me</code></pre>
+
+<p>
+المتوقع:
+</p>
+
+<pre><code>{
+  "id": 1,
+  "username": "student1"
+}</code></pre>
+
+<h2>62. اختبار Password خاطئة</h2>
+
+<p>
+Login بكلمة مرور خاطئة يجب أن تعيد:
+</p>
+
+<pre><code>401</code></pre>
+
+<p>
+ولا تعطي معلومات إضافية عن الجزء الخاطئ.
+</p>
+
+<h2>63. اختبار Token معدلة</h2>
+
+<p>
+إذا عدلت Token يدويًا أو أصبحت غير صالحة:
+</p>
+
+<pre><code>401</code></pre>
+
+<h2>64. اختبار Token منتهية</h2>
+
+<p>
+Token بعد <code>exp</code> يجب ألا تعمل.
+</p>
+
+<p>
+لا تجعل Server تتجاهل Expiration لمجرد تسهيل التطوير.
+</p>
+
+<h2>65. ما الذي لا نضعه داخل JWT؟</h2>
+
+<ul>
+<li>Password.</li>
+<li>Password Hash.</li>
+<li>Database Secret.</li>
+<li>Private API Key.</li>
+<li>معلومات حساسة لا تحتاجها Claims.</li>
+</ul>
+
+<p>
+احتفظ بالـClaims صغيرة وضرورية.
+</p>
+
+<h2>66. هل JWT = Session؟</h2>
+
+<p>
+ليستا الشيء نفسه.
+JWT Approach هنا Token-based Authentication.
+هناك أيضًا Session/Cookie Architectures.
+</p>
+
+<p>
+لا يوجد حل واحد صحيح لكل التطبيقات.
+</p>
+
+<h2>67. أين تخزن Frontend الـToken؟</h2>
+
+<p>
+هذا قرار Security مهم يعتمد على Architecture.
+</p>
+
+<div class="warning">
+لا تتعامل مع <code>localStorage</code> كإجابة تلقائية لكل مشروع. Tokens في Browser تتأثر بمخاطر مثل XSS. سنبني أولًا Authentication الصحيحة في Backend، ثم نناقش Client Strategy بعناية عند دمجها.
+</div>
+
+<h2>68. لا تضع Token في VITE_</h2>
+
+<p>
+<code>VITE_*</code> للإعدادات العامة التي يمكن كشفها للClient.
+</p>
+
+<p>
+Access Token تخص User Session ولا تُبنى داخل Build كمتغير ثابت.
+</p>
+
+<h2>69. HTTPS في Production</h2>
+
+<p>
+Username وPassword وBearer Tokens يجب أن تنتقل عبر HTTPS في Production.
+</p>
+
+<div class="danger">
+HTTP المحلي للتطوير شيء، وإرسال Credentials عبر HTTP عامة على الإنترنت شيء آخر.
+</div>
+
+<h2>70. CORS ليست Authentication</h2>
+
+<p>
+CORS تحدد Origins التي يسمح Browser لها بقراءة Responses.
+</p>
+
+<p>
+لكنها لا تثبت هوية المستخدم.
+</p>
+
+<div class="flow">
+CORS ≠ Authentication
+</div>
+
+<h2>71. إخفاء /docs ليس Security</h2>
+
+<p>
+حتى لو أخفيت Documentation، Endpoints ما زالت موجودة.
+الحماية الحقيقية تكون Authentication وAuthorization وValidation وممارسات Security الصحيحة.
+</p>
+
+<h2>72. Debugging: 401 دائمًا</h2>
+
+<p>افحص بالترتيب:</p>
+
+<ol>
+<li>هل Header موجودة؟</li>
+<li>هل تبدأ بـBearer؟</li>
+<li>هل Token من نفس Server/Secret؟</li>
+<li>هل انتهت صلاحيتها؟</li>
+<li>هل <code>sub</code> موجودة؟</li>
+<li>هل User موجودة في Database؟</li>
+</ol>
+
+<h2>73. Debugging: Server لا تبدأ</h2>
+
+<p>
+إذا:
+</p>
+
+<pre><code>JWT_SECRET_KEY is not set</code></pre>
+
+<p>
+هذا مقصود.
+ضع Environment Variable في Terminal التي ستشغل FastAPI.
+</p>
+
+<h2>74. Debugging: Login تعطي 422</h2>
+
+<p>
+تذكر أن <code>/token</code> هنا تستخدم Form Data وليس JSON.
+</p>
+
+<p>
+إذا أرسلت:
+</p>
+
+<pre><code>{
+  "username": "...",
+  "password": "..."
+}</code></pre>
+
+<p>
+كـJSON من Client غير متوافق مع هذه Contract.
+</p>
+
+<h2>75. Debugging: ModuleNotFoundError</h2>
+
+<p>افحص:</p>
+
+<pre><code>python -m pip show pwdlib
+python -m pip show pyjwt
+python -m pip --version</code></pre>
+
+<p>
+وتأكد أنك داخل <code>.venv</code> الصحيحة.
+</p>
+
+<h2>76. Debugging: Duplicate username Race</h2>
+
+<p>
+حتى لو فحصنا username قبل INSERT، Database Constraint:
+</p>
+
+<pre><code>UNIQUE</code></pre>
+
+<p>
+هي الحماية النهائية من التكرار.
+</p>
+
+<p>
+في تطبيق Production سنعالج Database Integrity Error بوضوح أيضًا.
+</p>
+
+
+<h2>معالجة Duplicate Race فعليًا</h2>
+<p>فحص username قبل INSERT يحسن UX، لكن Constraint <code>UNIQUE</code> هي الحماية النهائية.</p>
+<pre><code>import sqlite3
+
+
+try:
+    return database.create_user(
+        username,
+        hashed_password
+    )
+except sqlite3.IntegrityError:
+    raise HTTPException(
+        status_code=409,
+        detail=(
+            "Username already exists"
+        )
+    )</code></pre>
+<p>عند PostgreSQL سنستخدم Exception المناسبة من Psycopg لنفس الفكرة.</p>
+
+
+<h2>77. Security Rule: لا Log للCredentials</h2>
+
+<p>تجنب:</p>
+
+<pre><code>print(
+    username,
+    password,
+    token
+)</code></pre>
+
+<p>
+Logs قد تُحفظ وتُرسل إلى أنظمة أخرى.
+</p>
+
+<h2>78. Security Rule: لا تخترع JWT</h2>
+
+<div class="warning">
+لا تبنِ Token بنفسك باستخدام Base64 أو String عشوائية وتعتبرها JWT آمنة. استخدم مكتبات معروفة وتحقق من التوقيع والانتهاء.
+</div>
+
+<h2>79. Security Rule: لا تضع Secret في Git</h2>
+
+<p>
+إذا دخلت Secret إلى Repository عامة، حذف السطر لاحقًا لا يكفي دائمًا لأن Git History قد تحتفظ بها.
+</p>
+
+<p>
+الإجراء الصحيح يتضمن Rotation للSecret المتسربة.
+</p>
+
+<h2>80. React Login Flow — الفكرة</h2>
+
+<div class="flow">
+Login Form
+→ POST /token as form data
+→ access_token
+→ keep session token safely
+→ Authorization: Bearer ...
+→ protected request
+</div>
+
+<p>
+سننفذ دمج Client Security بتدرج، لكن أهم شيء الآن فهم Contract.
+</p>
+
+<h2>81. إرسال Form Data من React</h2>
+
+<p>
+فكريًا:
+</p>
+
+<pre><code>const body =
+  new URLSearchParams()
+
+body.set(
+  "username",
+  username
+)
+
+body.set(
+  "password",
+  password
+)
+
+const response =
+  await fetch(
+    `${API_URL}/token`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type":
+          "application/x-www-form-urlencoded"
+      },
+      body
+    }
+  )</code></pre>
+
+<h2>82. إرسال Bearer Token</h2>
+
+<pre><code>await fetch(
+  `${API_URL}/users/me`,
+  {
+    headers: {
+      Authorization:
+        `Bearer ${token}`
+    }
+  }
+)</code></pre>
+
+<p>
+لا تطبع Token في Console بلا حاجة.
+</p>
+
+
+<h2>مختبر كامل: ربط React بالـAuthentication فعليًا</h2>
+<p>الآن نربط Login وRegister وToken وCurrent User وLogout وRequests المحمية.</p>
+<h3>1) src/api/http.js</h3>
+<pre><code>export class ApiError
+  extends Error {
+  constructor(message, status) {
+    super(message)
+    this.status = status
+  }
+}
+
+
+export async function ensureOk(
+  response
+) {
+  if (response.ok) {
+    return
+  }
+
+  let message =
+    `HTTP ${response.status}`
+
+  try {
+    const data =
+      await response.json()
+
+    if (
+      typeof data.detail ===
+      "string"
+    ) {
+      message = data.detail
+    }
+  } catch {
+    // non-JSON body
+  }
+
+  throw new ApiError(
+    message,
+    response.status
+  )
+}</code></pre>
+<h3>2) src/api/auth.js</h3>
+<pre><code>import { ensureOk } from "./http"
+
+const API_URL =
+  import.meta.env.VITE_API_URL
+
+
+export async function registerUser(
+  username,
+  password
+) {
+  const response = await fetch(
+    `${API_URL}/register`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type":
+          "application/json"
+      },
+      body: JSON.stringify({
+        username,
+        password
+      })
+    }
+  )
+
+  await ensureOk(response)
+  return response.json()
+}
+
+
+export async function loginUser(
+  username,
+  password
+) {
+  const body = new URLSearchParams()
+  body.set("username", username)
+  body.set("password", password)
+
+  const response = await fetch(
+    `${API_URL}/token`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type":
+          "application/x-www-form-urlencoded"
+      },
+      body
+    }
+  )
+
+  await ensureOk(response)
+  return response.json()
+}
+
+
+export async function getCurrentUser(
+  token
+) {
+  const response = await fetch(
+    `${API_URL}/users/me`,
+    {
+      headers: {
+        Authorization:
+          `Bearer ${token}`
+      }
+    }
+  )
+
+  await ensureOk(response)
+  return response.json()
+}</code></pre>
+<h3>3) src/api/tasks.js — كل Request محمية ترسل Token</h3>
+<pre><code>import { ensureOk } from "./http"
+
+const API_URL =
+  import.meta.env.VITE_API_URL
+
+function authHeaders(token) {
+  return {
+    Authorization:
+      `Bearer ${token}`
+  }
+}
+
+export async function getTasks(token) {
+  const response = await fetch(
+    `${API_URL}/tasks`,
+    { headers: authHeaders(token) }
+  )
+  await ensureOk(response)
+  return response.json()
+}
+
+export async function createTask(
+  token,
+  title
+) {
+  const response = await fetch(
+    `${API_URL}/tasks`,
+    {
+      method: "POST",
+      headers: {
+        ...authHeaders(token),
+        "Content-Type":
+          "application/json"
+      },
+      body: JSON.stringify({ title })
+    }
+  )
+  await ensureOk(response)
+  return response.json()
+}
+
+export async function updateTask(
+  token,
+  task
+) {
+  const response = await fetch(
+    `${API_URL}/tasks/${task.id}`,
+    {
+      method: "PUT",
+      headers: {
+        ...authHeaders(token),
+        "Content-Type":
+          "application/json"
+      },
+      body: JSON.stringify({
+        title: task.title,
+        done: task.done
+      })
+    }
+  )
+  await ensureOk(response)
+  return response.json()
+}
+
+export async function deleteTask(
+  token,
+  taskId
+) {
+  const response = await fetch(
+    `${API_URL}/tasks/${taskId}`,
+    {
+      method: "DELETE",
+      headers: authHeaders(token)
+    }
+  )
+  await ensureOk(response)
+  return response.json()
+}</code></pre>
+<h3>4) LoginForm.jsx</h3>
+<pre><code>import { useState } from "react"
+
+export default function LoginForm({
+  onLogin,
+  error
+}) {
+  const [username, setUsername] =
+    useState("")
+  const [password, setPassword] =
+    useState("")
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    await onLogin(username, password)
+  }
+
+  return (
+    &lt;form onSubmit={handleSubmit}&gt;
+      &lt;h2&gt;Login&lt;/h2&gt;
+      &lt;input
+        placeholder="Username"
+        value={username}
+        onChange={
+          (event) =&gt;
+            setUsername(
+              event.target.value
+            )
+        }
+      /&gt;
+      &lt;input
+        type="password"
+        placeholder="Password"
+        value={password}
+        onChange={
+          (event) =&gt;
+            setPassword(
+              event.target.value
+            )
+        }
+      /&gt;
+      &lt;button&gt;Login&lt;/button&gt;
+      {error &amp;&amp; (
+        &lt;p className="error"&gt;
+          {error}
+        &lt;/p&gt;
+      )}
+    &lt;/form&gt;
+  )
+}</code></pre>
+<h3>5) RegisterForm.jsx</h3>
+<pre><code>import { useState } from "react"
+
+export default function RegisterForm({
+  onRegister,
+  error
+}) {
+  const [username, setUsername] =
+    useState("")
+  const [password, setPassword] =
+    useState("")
+  const [message, setMessage] =
+    useState("")
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setMessage("")
+
+    const created =
+      await onRegister(
+        username,
+        password
+      )
+
+    if (created) {
+      setMessage(
+        "Account created. "
+        + "You can log in now."
+      )
+    }
+  }
+
+  return (
+    &lt;form onSubmit={handleSubmit}&gt;
+      &lt;h2&gt;Register&lt;/h2&gt;
+      &lt;input
+        placeholder="Username"
+        value={username}
+        onChange={
+          (event) =&gt;
+            setUsername(
+              event.target.value
+            )
+        }
+      /&gt;
+      &lt;input
+        type="password"
+        placeholder="Password"
+        value={password}
+        onChange={
+          (event) =&gt;
+            setPassword(
+              event.target.value
+            )
+        }
+      /&gt;
+      &lt;button&gt;Register&lt;/button&gt;
+      {message &amp;&amp; &lt;p&gt;{message}&lt;/p&gt;}
+      {error &amp;&amp; (
+        &lt;p className=&quot;error&quot;&gt;
+          {error}
+        &lt;/p&gt;
+      )}
+    &lt;/form&gt;
+  )
+}</code></pre>
+<h3>6) App.jsx — Token في Memory للتعلم</h3>
+<pre><code>import {
+  useEffect,
+  useState
+} from "react"
+
+import LoginForm
+  from "./components/LoginForm"
+import RegisterForm
+  from "./components/RegisterForm"
+
+import {
+  getCurrentUser,
+  loginUser,
+  registerUser
+} from "./api/auth"
+import { getTasks } from "./api/tasks"
+
+
+export default function App() {
+  const [token, setToken] =
+    useState("")
+  const [currentUser, setCurrentUser] =
+    useState(null)
+  const [tasks, setTasks] =
+    useState([])
+  const [error, setError] =
+    useState("")
+  const [registerError, setRegisterError] =
+    useState("")
+
+  async function handleLogin(
+    username,
+    password
+  ) {
+    setError("")
+    try {
+      const data = await loginUser(
+        username,
+        password
+      )
+      setToken(data.access_token)
+    } catch (error) {
+      setError(error.message)
+    }
+  }
+
+  async function handleRegister(
+    username,
+    password
+  ) {
+    setRegisterError("")
+    try {
+      await registerUser(
+        username,
+        password
+      )
+      return true
+    } catch (error) {
+      setRegisterError(error.message)
+      return false
+    }
+  }
+
+  function logout() {
+    setToken("")
+    setCurrentUser(null)
+    setTasks([])
+    setError("")
+  }
+
+  useEffect(() =&gt; {
+    if (!token) return
+
+    let ignore = false
+
+    async function loadSession() {
+      try {
+        const [user, loadedTasks] =
+          await Promise.all([
+            getCurrentUser(token),
+            getTasks(token)
+          ])
+
+        if (!ignore) {
+          setCurrentUser(user)
+          setTasks(loadedTasks)
+        }
+      } catch (error) {
+        if (ignore) return
+
+        if (error.status === 401) {
+          setToken("")
+          setCurrentUser(null)
+          setTasks([])
+          setError(
+            "Session expired. "
+            + "Please log in again."
+          )
+          return
+        }
+
+        setError(error.message)
+      }
+    }
+
+    loadSession()
+
+    return () =&gt; {
+      ignore = true
+    }
+  }, [token])
+
+  if (!token) {
+    return (
+      &lt;main className="app"&gt;
+        &lt;LoginForm
+          onLogin={handleLogin}
+          error={error}
+        /&gt;
+        &lt;RegisterForm
+          onRegister={handleRegister}
+          error={registerError}
+        /&gt;
+      &lt;/main&gt;
+    )
+  }
+
+  return (
+    &lt;main className="app"&gt;
+      &lt;header&gt;
+        &lt;p&gt;
+          Signed in as {" "}
+          {currentUser?.username}
+        &lt;/p&gt;
+        &lt;button onClick={logout}&gt;
+          Logout
+        &lt;/button&gt;
+      &lt;/header&gt;
+
+      {error &amp;&amp; (
+        &lt;p className="error"&gt;
+          {error}
+        &lt;/p&gt;
+      )}
+
+      {/* TaskForm/TaskList use token
+          for create/update/delete */}
+    &lt;/main&gt;
+  )
+}</code></pre>
+<h3>7) تمرير Token إلى CRUD</h3>
+<pre><code>const created =
+  await createTask(token, title)
+
+const updated =
+  await updateTask(
+    token,
+    {
+      ...task,
+      done: !task.done
+    }
+  )
+
+await deleteTask(
+  token,
+  task.id
+)</code></pre>
+<h3>8) 401 وLogout</h3>
+<div class="flow">API 401 → ApiError.status → logout() → Login UI</div>
+<h3>9) لماذا لا نضع Token في localStorage هنا؟</h3>
+<p>Storage Strategy قرار أمني. في النسخة التعليمية Token في Memory؛ لذلك Refresh تعيدك إلى Login. الهدف هنا فهم Flow أولًا.</p>
+<div class="checkpoint">أصبح المسار كاملًا: Register → Login → Token → Current User → Protected Tasks → 401 → Logout.</div>
+
+
+<h2>83. auth.py — نسخة تعليمية مجمعة</h2>
+
+<pre><code>import os
+from datetime import (
+    UTC,
+    datetime,
+    timedelta
+)
+
+import jwt
+from fastapi.security import (
+    OAuth2PasswordBearer
+)
+from jwt.exceptions import (
+    InvalidTokenError
+)
+from pwdlib import (
+    PasswordHash
+)
+
+
+SECRET_KEY = os.getenv(
+    "JWT_SECRET_KEY"
+)
+
+if not SECRET_KEY:
+    raise RuntimeError(
+        "JWT_SECRET_KEY is not set"
+    )
+
+
+ALGORITHM = "HS256"
+
+ACCESS_TOKEN_EXPIRE_MINUTES = 30
+
+
+password_hash = PasswordHash.recommended()
+
+
+oauth2_scheme = OAuth2PasswordBearer(
+        tokenUrl="token"
+    )
+
+
+def hash_password(password):
+    return password_hash.hash(
+        password
+    )
+
+
+def verify_password(
+    plain_password,
+    hashed_password
+):
+    return password_hash.verify(
+        plain_password,
+        hashed_password
+    )
+
+
+def create_access_token(
+    subject
+):
+    expire = (
+        datetime.now(UTC)
+        + timedelta(
+            minutes = ACCESS_TOKEN_EXPIRE_MINUTES
+        )
+    )
+
+    payload = {
+        "sub": subject,
+        "exp": expire
+    }
+
+    return jwt.encode(
+        payload,
+        SECRET_KEY,
+        algorithm=ALGORITHM
+    )
+
+
+def decode_access_token(
+    token
+):
+    try:
+        payload = jwt.decode(
+            token,
+            SECRET_KEY,
+            algorithms=[
+                ALGORITHM
+            ]
+        )
+
+        return payload.get(
+            "sub"
+        )
+
+    except InvalidTokenError:
+        return None</code></pre>
+
+<h2>84. لماذا لا نضع كل Security في main.py؟</h2>
+
+<p>
+لأن:
+</p>
+
+<ul>
+<li>Hashing لها مسؤولية.</li>
+<li>JWT لها مسؤولية.</li>
+<li>HTTP Routes لها مسؤولية.</li>
+<li>Database لها مسؤولية.</li>
+</ul>
+
+<p>
+لكن لا نريد أيضًا عشرين File.
+</p>
+
+<div class="flow">
+main.py → HTTP
+<br>
+auth.py → Authentication helpers
+<br>
+database.py → Storage
+</div>
+
+<h2>85. Test Matrix</h2>
+
+<table>
+<tr><th>الحالة</th><th>المتوقع</th></tr>
+<tr><td>Register جديد</td><td>201</td></tr>
+<tr><td>Register username مكرر</td><td>409</td></tr>
+<tr><td>Login صحيح</td><td>200 + Token</td></tr>
+<tr><td>Password خاطئة</td><td>401</td></tr>
+<tr><td>/users/me بدون Token</td><td>401</td></tr>
+<tr><td>/users/me Token صحيحة</td><td>200 + User</td></tr>
+<tr><td>Token معدلة</td><td>401</td></tr>
+<tr><td>Token منتهية</td><td>401</td></tr>
+</table>
+
+<h2>86. Prompt جيد لإضافة Authentication</h2>
+
+<pre><code>Context:
+I have a beginner FastAPI + SQLite app.
+
+Goal:
+Add username/password authentication.
+
+Architecture:
+- main.py: HTTP routes
+- database.py: SQLite
+- auth.py: password hashing and JWT
+
+Requirements:
+- hash passwords with pwdlib
+- never store plaintext passwords
+- use PyJWT
+- secret comes from environment variable
+- access token has expiration
+- use OAuth2PasswordBearer
+- add /register, /token, /users/me
+- never return password_hash
+
+Constraints:
+- no roles yet
+- no permissions yet
+- no social login
+- no refresh tokens yet
+- no ORM
+
+Before coding:
+show the authentication flow and database changes.</code></pre>
+
+<h2>87. Prompt لمراجعة Password Handling</h2>
+
+<pre><code>Review my password handling only.
+
+Check:
+1. plaintext password storage
+2. password logging
+3. hashing library
+4. verify logic
+5. accidental password/hash in API responses
+6. duplicate username handling
+
+Do not redesign the whole app.</code></pre>
+
+<h2>88. Prompt لمراجعة JWT</h2>
+
+<pre><code>Review my JWT authentication.
+
+Check:
+- secret is not hard-coded
+- signing algorithm is explicit
+- exp exists
+- token is verified before trusting sub
+- invalid/expired token returns 401
+- sensitive data is not stored in claims
+- Bearer header is used correctly
+
+Do not add roles or permissions yet.</code></pre>
+
+<h2>89. Prompt Debugging 401</h2>
+
+<pre><code>My protected FastAPI endpoint returns 401.
+
+Endpoint:
+...
+
+Authorization header format:
+Bearer [redacted]
+
+Token creation code:
+[paste]
+
+Token decode code:
+[paste]
+
+Server error:
+[paste]
+
+Do not ask me to paste the real token or secret.
+
+Trace:
+login → token creation → Authorization header → decode → user lookup
+
+Identify the first failing stage.</code></pre>
+
+<h2>90. تمرين سهل</h2>
+
+<div class="exercise">
+استخدم <code>PasswordHash.recommended()</code> لإنشاء Hash لكلمة مرور تجريبية ثم تحقق من:
+<ul>
+<li>Password صحيحة → True.</li>
+<li>Password خاطئة → False.</li>
+</ul>
+لا تحفظ Password الحقيقية.
+</div>
+
+<h2>91. تمرين Database</h2>
+
+<div class="exercise">
+أنشئ <code>users</code> Table تحتوي:
+<pre><code>id
+username UNIQUE
+password_hash</code></pre>
+ثم أنشئ User واحدة بواسطة Hash وليس Password عادية.
+</div>
+
+<h2>92. تمرين Register</h2>
+
+<div class="exercise">
+نفذ:
+<pre><code>POST /register</code></pre>
+بحيث:
+<ul>
+<li>Username المكررة → 409.</li>
+<li>Password لا تظهر في Response.</li>
+<li>Password Hash فقط تدخل Database.</li>
+</ul>
+</div>
+
+<h2>93. تمرين Login</h2>
+
+<div class="exercise">
+نفذ:
+<pre><code>POST /token</code></pre>
+واختبر:
+<ul>
+<li>Credentials صحيحة.</li>
+<li>Password خاطئة.</li>
+<li>Username غير موجودة.</li>
+</ul>
+واجعل الخطأين الأخيرين يعيدان رسالة عامة واحدة.
+</div>
+
+<h2>94. تحدٍّ</h2>
+
+<div class="exercise">
+أضف:
+<pre><code>GET /users/me</code></pre>
+محميًا بـBearer Token.
+ثم اختبره من <code>/docs</code> قبل ربط React.
+</div>
+
+<h2>95. تحدٍّ Security Review</h2>
+
+<div class="exercise">
+افتح:
+<pre><code>git diff
+git status</code></pre>
+وابحث يدويًا عن:
+<ul>
+<li>Password حقيقية.</li>
+<li>JWT Secret.</li>
+<li>Token حقيقية.</li>
+<li><code>password_hash</code> داخل Response Model.</li>
+<li>أي Secret داخل ملف Frontend.</li>
+</ul>
+</div>
+
+<h2>96. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>ما الفرق بين Authentication وAuthorization؟</li>
+<li>لماذا لا نخزن Password كنص عادي؟</li>
+<li>ما الفرق بين Hashing وEncryption؟</li>
+<li>ما فائدة pwdlib؟</li>
+<li>ما هي Bearer Token؟</li>
+<li>هل JWT هنا مشفرة؟</li>
+<li>ما فائدة <code>exp</code>؟</li>
+<li>أين يجب أن تكون JWT Secret؟</li>
+<li>ما وظيفة <code>OAuth2PasswordBearer</code>؟</li>
+<li>لماذا نعيد User من Database بعد فك Token؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>Authentication تثبت الهوية، Authorization تحدد الصلاحيات.</li>
+<li>حتى لا تنكشف مباشرة إذا تسربت Database.</li>
+<li>Hashing للتحقق دون استرجاع الأصل، Encryption يمكن فكها بمفتاح.</li>
+<li>Password Hashing والتحقق منها بطريقة مناسبة.</li>
+<li>Token ترسل في Authorization Header لإثبات جلسة المصادقة.</li>
+<li>لا؛ Signed JWT لا تعني أن محتواها مشفر.</li>
+<li>تحديد انتهاء صلاحية Token.</li>
+<li>في Backend Secret/Environment فقط، لا في Git ولا Frontend.</li>
+<li>استخراج Bearer Token ودمج Security Scheme مع FastAPI/OpenAPI.</li>
+<li>للتأكد أن المستخدم ما زال موجودًا والحصول على بياناته الحالية.</li>
+</ol>
+</details>
+
+<h2>97. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>أضف Authentication إلى MyTasks Backend الحالية:</p>
+
+<p><strong>Database:</strong></p>
+<ul>
+<li><code>users</code> Table.</li>
+<li>username فريدة.</li>
+<li>password_hash فقط.</li>
+</ul>
+
+<p><strong>Backend:</strong></p>
+<ul>
+<li><code>POST /register</code>.</li>
+<li><code>POST /token</code>.</li>
+<li><code>GET /users/me</code>.</li>
+<li><code>auth.py</code>.</li>
+<li>JWT Secret من Environment.</li>
+<li>Token Expiration.</li>
+</ul>
+
+<p><strong>Security Checks:</strong></p>
+<ul>
+<li>لا Password نصية في Database.</li>
+<li>لا Password أو Hash في Responses.</li>
+<li>لا Secret في Git.</li>
+<li>لا Secret في <code>VITE_*</code>.</li>
+<li>Token معدلة/منتهية → 401.</li>
+</ul>
+
+<p>بعد نجاح الاختبارات:</p>
+
+<pre><code>git add .
+git status
+git diff --staged
+git commit -m "Add user authentication with hashed passwords and JWT"</code></pre>
+</div>
+
+<h2>98. جسر إلى الدرس القادم</h2>
+
+<p>
+الآن يستطيع النظام الإجابة عن:
+</p>
+
+<div class="flow">
+من هو المستخدم الحالي؟
+</div>
+
+<p>
+لكن ما زالت Tasks غير مرتبطة بأصحابها.
+</p>
+
+<p>
+في الدرس القادم سنبني:
+</p>
+
+<pre><code>Authorization
+Ownership
+user_id
+Permissions
+401 vs 403
+Protect task routes
+Prevent cross-user access
+</code></pre>
+
+<p>
+وبذلك يصبح كل مستخدم قادرًا على رؤية وتعديل Tasks الخاصة به فقط.
+</p>
+
+<h2>99. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>Authentication</strong> → إثبات هوية المستخدم.<br>
+<strong>Password Hashing</strong> → تخزين Hash بدل Password الأصلية.<br>
+<strong>pwdlib</strong> → أداة Password Hashing الحديثة في مثالنا.<br>
+<strong>Login</strong> → التحقق من Credentials.<br>
+<strong>Bearer Token</strong> → Token تُرسل في Authorization Header.<br>
+<strong>JWT</strong> → Token موقعة تحمل Claims.<br>
+<strong>sub</strong> → هوية Subject داخل Token.<br>
+<strong>exp</strong> → وقت انتهاء Token.<br>
+<strong>OAuth2PasswordBearer</strong> → Security Scheme لقراءة Bearer Token.<br>
+<strong>Current User</strong> → المستخدم المستخرج بعد التحقق من Token وDatabase.<br>
+<strong>قاعدة Vibe Coding:</strong> لا تقبل كود Authentication من AI إذا كان يخزن Password نصية، يخترع Cryptography، يضع Secret في الكود، أو يثق في Token دون Verification.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-20">الدرس السابق: React + FastAPI</a>
+<a class="nav-btn nav-next" href="#lesson-22">الدرس التالي: Permissions وAuthorization</a>
+</div>
+</article>

@@ -1,0 +1,964 @@
+<article class="lesson" id="lesson-11">
+<h1>الدرس الحادي عشر: مشروع Python عملي — آلة حاسبة تفاعلية من Terminal</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> Variables وFunctions وConditions وLoops وExceptions وTerminal وGit.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>تحويل مجموعة مفاهيم متفرقة إلى برنامج كامل يعمل.</li>
+<li>تصميم Program Flow قبل كتابة الكود.</li>
+<li>قراءة Input من المستخدم وتحويلها إلى أرقام.</li>
+<li>استخدام Functions لكل Operation.</li>
+<li>استعمال Loop لإنشاء برنامج يستمر حتى يختار المستخدم الخروج.</li>
+<li>معالجة ValueError والقسمة على صفر.</li>
+<li>فصل منطق الحساب عن واجهة Terminal.</li>
+<li>اختبار البرنامج يدويًا بحالات طبيعية وحدّية.</li>
+<li>مراجعة تعديلات AI عبر Git قبل قبولها.</li>
+</ul>
+</div>
+
+<h2>1. لماذا مشروع الآن؟</h2>
+
+<p>
+تعلمنا حتى الآن عدة مفاهيم منفصلة. إذا لم نجمعها في مشروع واحد، قد تبدو كقواعد نظرية.
+</p>
+
+<p>
+سنقوم ببناء Calculator بسيطة لكنها منظمة فعلاً.
+</p>
+
+<div class="flow">
+Input → Validation → Processing → Output
+</div>
+
+<p>
+هذا النموذج نفسه سيظهر لاحقًا في Backend:
+</p>
+
+<div class="flow">
+Request → Validation → Processing → Response
+</div>
+
+<h2>2. ما الذي يجب أن يفعله البرنامج؟</h2>
+
+<p>نريد Menu:</p>
+
+<pre><code>1. Add
+2. Subtract
+3. Multiply
+4. Divide
+5. Exit</code></pre>
+
+<p>
+المستخدم يختار Operation، ثم يدخل رقمين، والبرنامج يعرض النتيجة.
+</p>
+
+<h2>3. لا تبدأ بالكود مباشرة</h2>
+
+<p>اكتب منطق البرنامج أولًا:</p>
+
+<ol>
+<li>اعرض Menu.</li>
+<li>اقرأ Choice.</li>
+<li>إذا اختار Exit → توقف.</li>
+<li>تحقق أن Choice صحيحة.</li>
+<li>اقرأ الرقم الأول.</li>
+<li>اقرأ الرقم الثاني.</li>
+<li>نفذ العملية.</li>
+<li>اعرض النتيجة.</li>
+<li>ارجع إلى Menu.</li>
+</ol>
+
+<div class="checkpoint">
+هذه هي مهارة <strong>Decomposition</strong>: تقسيم المشكلة إلى خطوات صغيرة قبل البرمجة.
+</div>
+
+<h2>4. أول Function: الجمع</h2>
+
+<pre><code>def add(a, b):
+    return a + b</code></pre>
+
+<h2>5. بقية العمليات</h2>
+
+<pre><code>def subtract(a, b):
+    return a - b
+
+
+def multiply(a, b):
+    return a * b
+
+
+def divide(a, b):
+    return a / b</code></pre>
+
+<h2>6. المشكلة في divide()</h2>
+
+<p>إذا كان:</p>
+
+<pre><code>b = 0</code></pre>
+
+<p>
+ستحدث:
+</p>
+
+<pre><code>ZeroDivisionError</code></pre>
+
+<h2>7. معالجة القسمة على صفر</h2>
+
+<p>طريقة واضحة:</p>
+
+<pre><code>def divide(a, b):
+    if b == 0:
+        return None
+
+    return a / b</code></pre>
+
+<p>
+ثم في الجزء الذي يعرض النتيجة نفحص هل النتيجة <code>None</code>.
+</p>
+
+<h2>8. بديل باستخدام Exception</h2>
+
+<pre><code>def divide(a, b):
+    try:
+        return a / b
+    except ZeroDivisionError:
+        return None</code></pre>
+
+<p>
+في هذا المثال الشرط المباشر أبسط، لأننا نستطيع التحقق من الصفر قبل تنفيذ العملية.
+</p>
+
+<div class="success">
+لا تستخدم try/except إذا كان شرط بسيط وواضح يمنع الخطأ مسبقًا.
+</div>
+
+<h2>9. Menu Function</h2>
+
+<pre><code>def show_menu():
+    print()
+    print("Calculator")
+    print("1. Add")
+    print("2. Subtract")
+    print("3. Multiply")
+    print("4. Divide")
+    print("5. Exit")</code></pre>
+
+<h2>10. لماذا Function للMenu؟</h2>
+
+<p>
+لأننا سنعرضها مرات كثيرة داخل Loop.
+بدل تكرار نفس print()، نجمعها في Function واحدة.
+</p>
+
+<h2>11. قراءة Choice</h2>
+
+<pre><code>choice = input("Choose an option: ").strip()</code></pre>
+
+<p>
+النتيجة String مثل:
+</p>
+
+<pre><code>"1"</code></pre>
+
+<p>
+لذلك سنقارنها بـStrings.
+</p>
+
+<h2>12. أول Loop رئيسية</h2>
+
+<pre><code>while True:
+    show_menu()
+
+    choice = input("Choose an option: ").strip()</code></pre>
+
+<p>
+هذه Loop لا تنتهي وحدها.
+سنستخدم <code>break</code> عند اختيار Exit.
+</p>
+
+<h2>13. Exit</h2>
+
+<pre><code>if choice == "5":
+    print("Goodbye")
+    break</code></pre>
+
+<h2>14. التحقق من Choice</h2>
+
+<pre><code>if choice not in ["1", "2", "3", "4", "5"]:
+    print("Invalid option")
+    continue</code></pre>
+
+<p>
+<code>continue</code> يعيدنا مباشرة إلى بداية Loop.
+</p>
+
+<h2>15. لماذا نتحقق قبل طلب الأرقام؟</h2>
+
+<p>
+إذا كانت Choice خاطئة، لا معنى لطلب رقمين من المستخدم.
+</p>
+
+<div class="flow">
+Validate Choice first → Then ask for numbers
+</div>
+
+<h2>16. قراءة الأرقام</h2>
+
+<pre><code>first = float(input("First number: "))
+second = float(input("Second number: "))</code></pre>
+
+<p>
+استخدمنا <code>float()</code> حتى نقبل أعدادًا مثل:
+</p>
+
+<pre><code>10
+3.5
+-7.25</code></pre>
+
+<h2>17. المشكلة: المستخدم قد يكتب نصًا</h2>
+
+<p>مثال:</p>
+
+<pre><code>hello</code></pre>
+
+<p>
+وسيحدث <code>ValueError</code>.
+</p>
+
+<h2>18. معالجة ValueError</h2>
+
+<pre><code>try:
+    first = float(input("First number: "))
+    second = float(input("Second number: "))
+
+except ValueError:
+    print("Please enter a valid number")
+    continue</code></pre>
+
+<h2>19. تنفيذ العملية</h2>
+
+<pre><code>if choice == "1":
+    result = add(first, second)
+
+elif choice == "2":
+    result = subtract(first, second)
+
+elif choice == "3":
+    result = multiply(first, second)
+
+elif choice == "4":
+    result = divide(first, second)</code></pre>
+
+<h2>20. التعامل مع نتيجة القسمة</h2>
+
+<pre><code>if result is None:
+    print("Cannot divide by zero")
+else:
+    print("Result:", result)</code></pre>
+
+<h2>21. النسخة الكاملة الأولى</h2>
+
+<pre><code>def add(a, b):
+    return a + b
+
+
+def subtract(a, b):
+    return a - b
+
+
+def multiply(a, b):
+    return a * b
+
+
+def divide(a, b):
+    if b == 0:
+        return None
+
+    return a / b
+
+
+def show_menu():
+    print()
+    print("Calculator")
+    print("1. Add")
+    print("2. Subtract")
+    print("3. Multiply")
+    print("4. Divide")
+    print("5. Exit")
+
+
+while True:
+    show_menu()
+
+    choice = input("Choose an option: ").strip()
+
+    if choice == "5":
+        print("Goodbye")
+        break
+
+    if choice not in ["1", "2", "3", "4"]:
+        print("Invalid option")
+        continue
+
+    try:
+        first = float(
+            input("First number: ")
+        )
+
+        second = float(
+            input("Second number: ")
+        )
+
+    except ValueError:
+        print("Please enter a valid number")
+        continue
+
+    if choice == "1":
+        result = add(first, second)
+
+    elif choice == "2":
+        result = subtract(first, second)
+
+    elif choice == "3":
+        result = multiply(first, second)
+
+    else:
+        result = divide(first, second)
+
+    if result is None:
+        print("Cannot divide by zero")
+    else:
+        print("Result:", result)</code></pre>
+
+<h2>22. هل هذا برنامج جيد؟</h2>
+
+<p>
+نعم للمبتدئ، لأنه:
+</p>
+
+<ul>
+<li>واضح.</li>
+<li>كل عملية في Function.</li>
+<li>Input Validation موجودة.</li>
+<li>القسمة على صفر معالجة.</li>
+<li>Loop لديها Exit واضحة.</li>
+</ul>
+
+<h2>23. لكن يمكننا تنظيمه أكثر</h2>
+
+<p>
+الجزء الرئيسي طويل نسبيًا.
+يمكننا إنشاء Function:
+</p>
+
+<pre><code>def calculate(choice, a, b):
+    ...</code></pre>
+
+<h2>24. calculate()</h2>
+
+<pre><code>def calculate(choice, a, b):
+    if choice == "1":
+        return add(a, b)
+
+    if choice == "2":
+        return subtract(a, b)
+
+    if choice == "3":
+        return multiply(a, b)
+
+    if choice == "4":
+        return divide(a, b)
+
+    return None</code></pre>
+
+<h2>25. ما فائدة calculate()؟</h2>
+
+<p>
+الـMain Loop لم تعد تحتاج معرفة تفاصيل العمليات.
+</p>
+
+<div class="flow">
+Main Loop → calculate() → add/subtract/multiply/divide
+</div>
+
+<h2>26. Function لقراءة Number</h2>
+
+<p>يمكننا أيضًا إنشاء:</p>
+
+<pre><code>def read_number(message):
+    while True:
+        try:
+            return float(input(message))
+        except ValueError:
+            print("Please enter a valid number")</code></pre>
+
+<p>
+هذه Function تستمر حتى يدخل المستخدم رقمًا صحيحًا.
+</p>
+
+<h2>27. هل Loop داخل read_number خطيرة؟</h2>
+
+<p>
+لا، لأن المستخدم يستطيع إنهاء البرنامج من Terminal إذا لزم، والLoop لها Exit طبيعية عبر <code>return</code> عند إدخال رقم صحيح.
+</p>
+
+<h2>28. نسخة منظمة أكثر</h2>
+
+<pre><code>def add(a, b):
+    return a + b
+
+
+def subtract(a, b):
+    return a - b
+
+
+def multiply(a, b):
+    return a * b
+
+
+def divide(a, b):
+    if b == 0:
+        return None
+
+    return a / b
+
+
+def calculate(choice, a, b):
+    if choice == "1":
+        return add(a, b)
+
+    if choice == "2":
+        return subtract(a, b)
+
+    if choice == "3":
+        return multiply(a, b)
+
+    if choice == "4":
+        return divide(a, b)
+
+    return None
+
+
+def read_number(message):
+    while True:
+        try:
+            return float(input(message))
+        except ValueError:
+            print("Please enter a valid number")
+
+
+def show_menu():
+    print()
+    print("Calculator")
+    print("1. Add")
+    print("2. Subtract")
+    print("3. Multiply")
+    print("4. Divide")
+    print("5. Exit")</code></pre>
+
+<h2>29. Main Loop بعد التنظيم</h2>
+
+<pre><code>while True:
+    show_menu()
+
+    choice = input(
+        "Choose an option: "
+    ).strip()
+
+    if choice == "5":
+        print("Goodbye")
+        break
+
+    if choice not in ["1", "2", "3", "4"]:
+        print("Invalid option")
+        continue
+
+    first = read_number("First number: ")
+    second = read_number("Second number: ")
+
+    result = calculate(
+        choice,
+        first,
+        second
+    )
+
+    if result is None:
+        print("Cannot divide by zero")
+    else:
+        print("Result:", result)</code></pre>
+
+<h2>30. مبدأ Separation of Concerns</h2>
+
+<p>
+لدينا الآن:
+</p>
+
+<table>
+<tr><th>الجزء</th><th>المسؤولية</th></tr>
+<tr><td>add/subtract/...</td><td>الحسابات</td></tr>
+<tr><td>read_number()</td><td>قراءة وتحقق Input رقمية</td></tr>
+<tr><td>show_menu()</td><td>العرض</td></tr>
+<tr><td>Main Loop</td><td>تنسيق تدفق البرنامج</td></tr>
+</table>
+
+<h2>31. هذا يشبه Architecture التطبيقات</h2>
+
+<div class="flow">
+User Input
+→ Validation
+→ Business Logic
+→ Output
+</div>
+
+<p>
+لاحقًا مع FastAPI:
+</p>
+
+<div class="flow">
+HTTP Request
+→ Validation
+→ Business Logic
+→ HTTP Response
+</div>
+
+<h2>32. اختبار البرنامج يدويًا</h2>
+
+<p>
+لا يكفي أن تجرب:
+</p>
+
+<pre><code>2 + 3</code></pre>
+
+<p>
+اختبر حالات مختلفة.
+</p>
+
+<h2>33. Test Case 1: جمع عادي</h2>
+
+<pre><code>Choice: 1
+First: 2
+Second: 3
+
+Expected:
+5.0</code></pre>
+
+<h2>34. Test Case 2: أعداد عشرية</h2>
+
+<pre><code>Choice: 3
+First: 2.5
+Second: 4
+
+Expected:
+10.0</code></pre>
+
+<h2>35. Test Case 3: قسمة على صفر</h2>
+
+<pre><code>Choice: 4
+First: 10
+Second: 0
+
+Expected:
+Cannot divide by zero</code></pre>
+
+<h2>36. Test Case 4: Choice خاطئة</h2>
+
+<pre><code>Choice: 9
+
+Expected:
+Invalid option</code></pre>
+
+<h2>37. Test Case 5: نص بدل رقم</h2>
+
+<pre><code>First number:
+hello
+
+Expected:
+Please enter a valid number</code></pre>
+
+<h2>38. Test Case 6: عدد سالب</h2>
+
+<pre><code>Choice: 1
+First: -5
+Second: 2
+
+Expected:
+-3.0</code></pre>
+
+<h2>39. ما هي Edge Case؟</h2>
+
+<p>
+Edge Case حالة ليست الاستخدام العادي، لكنها مهمة لاختبار جودة البرنامج.
+</p>
+
+<p>مثل:</p>
+
+<ul>
+<li>القسمة على صفر.</li>
+<li>Input فارغة.</li>
+<li>أعداد سالبة.</li>
+<li>أرقام كبيرة جدًا.</li>
+<li>Choice غير موجودة.</li>
+</ul>
+
+<h2>40. Debugging: البرنامج يطبع None</h2>
+
+<p>
+إذا رأيت:
+</p>
+
+<pre><code>Result: None</code></pre>
+
+<p>
+راجع Function المستخدمة.
+ربما نسيت <code>return</code>.
+</p>
+
+<h2>41. Debugging: البرنامج لا يخرج</h2>
+
+<p>
+افحص:
+</p>
+
+<ul>
+<li>هل شرط Exit يطابق Choice فعلًا؟</li>
+<li>هل Choice String أم Integer؟</li>
+<li>هل <code>break</code> داخل المكان الصحيح؟</li>
+</ul>
+
+<p>مثال خطأ:</p>
+
+<pre><code>if choice == 5:</code></pre>
+
+<p>
+بينما <code>input()</code> أعادت:
+</p>
+
+<pre><code>"5"</code></pre>
+
+<h2>42. Debugging: البرنامج ينهار مع hello</h2>
+
+<p>
+راجع مكان <code>float()</code>.
+يجب أن تكون داخل منطق يعالج <code>ValueError</code>.
+</p>
+
+<h2>43. Debugging باستخدام print()</h2>
+
+<pre><code>print("choice =", choice)
+print("first =", first)
+print("second =", second)</code></pre>
+
+<p>
+هذه Logs مؤقتة تساعدك في رؤية القيم.
+</p>
+
+<h2>44. لا تترك Debug Prints عشوائية</h2>
+
+<p>
+بعد إصلاح المشكلة، احذف Prints غير الضرورية أو نظمها.
+</p>
+
+<h2>45. تحسين: إضافة Percentage</h2>
+
+<p>
+بدل أن نجعل AI يعيد كتابة البرنامج، نطلب Feature واحدة:
+</p>
+
+<pre><code>6. Percentage</code></pre>
+
+<p>
+مثل:
+</p>
+
+<pre><code>percentage(200, 10) → 20</code></pre>
+
+<h2>46. Function Percentage</h2>
+
+<pre><code>def percentage(value, percent):
+    return value * percent / 100</code></pre>
+
+<h2>47. ما الذي يجب تغييره لإضافة Feature؟</h2>
+
+<p>فقط:</p>
+
+<ul>
+<li>Menu.</li>
+<li>Validation الخاصة بـChoice.</li>
+<li><code>calculate()</code>.</li>
+<li>إضافة Function الجديدة.</li>
+</ul>
+
+<div class="checkpoint">
+Feature صغيرة يجب أن تنتج Diff صغيرة ومفهومة.
+</div>
+
+<h2>48. Git قبل Feature</h2>
+
+<pre><code>git status
+git add .
+git commit -m "Complete calculator base version"</code></pre>
+
+<p>
+ثم أضف Percentage.
+بعدها:
+</p>
+
+<pre><code>git diff</code></pre>
+
+<p>
+راجع فقط ما تغير.
+</p>
+
+<h2>49. Branch اختيارية للميزة</h2>
+
+<pre><code>git switch -c feature-percentage</code></pre>
+
+<p>
+ثم أضف Feature واختبرها.
+</p>
+
+<h2>50. كيف تطلب من AI إضافة Feature؟</h2>
+
+<div class="ai">
+<pre><code>I have a working beginner Python calculator.
+
+Add one feature only:
+Percentage calculation.
+
+Rules:
+- Do not rewrite the whole program.
+- Keep the current functions.
+- Add one small percentage() function.
+- Update only the menu and calculate() where necessary.
+- Show me the exact changes.
+- Give me 4 manual test cases.
+- Do not add external packages.</code></pre>
+</div>
+
+<h2>51. Prompt لمراجعة Architecture الصغيرة</h2>
+
+<pre><code>Review my beginner Python calculator.
+
+Check:
+1. Whether each function has one responsibility.
+2. Whether input validation is separated from calculations.
+3. Whether any code is duplicated.
+4. Whether any function is unnecessarily complex.
+5. Whether return values are consistent.
+
+Do not introduce classes or frameworks.</code></pre>
+
+<h2>52. Prompt للـDebugging</h2>
+
+<pre><code>My Python calculator has a bug.
+
+Expected behavior:
+[describe]
+
+Actual behavior:
+[describe]
+
+Input used:
+[paste]
+
+Full traceback:
+[paste if any]
+
+Relevant functions:
+[paste]
+
+Please:
+1. Reproduce the logic mentally.
+2. Identify the smallest likely cause.
+3. Suggest the smallest fix.
+4. Give me a test that proves the fix.</code></pre>
+
+<h2>53. لا تدع AI تضخم المشروع</h2>
+
+<div class="warning">
+هذا المشروع لا يحتاج GUI ولا Database ولا Flask ولا FastAPI ولا Classes. الهدف الآن هو تثبيت أساسيات Python داخل برنامج كامل.
+</div>
+
+<h2>54. تحسين اختياري: Round</h2>
+
+<p>
+يمكن عرض نتيجة أكثر نظافة:
+</p>
+
+<pre><code>print("Result:", round(result, 2))</code></pre>
+
+<p>
+لكن انتبه: Round للعرض لا تعني دائمًا تغيير القيمة الداخلية.
+</p>
+
+<h2>55. تحسين اختياري: إعادة العملية</h2>
+
+<p>
+البرنامج الحالي يعيد Menu تلقائيًا بسبب <code>while True</code>.
+هذه أول تجربة حقيقية مع Application Loop.
+</p>
+
+<h2>56. تحسين اختياري: حفظ History</h2>
+
+<p>
+يمكن إنشاء List:
+</p>
+
+<pre><code>history = []</code></pre>
+
+<p>
+وبعد كل عملية:
+</p>
+
+<pre><code>history.append(
+    f"{first} + {second} = {result}"
+)</code></pre>
+
+<p>
+لكن لا تضفها قبل أن تعمل النسخة الأساسية جيدًا.
+</p>
+
+<h2>57. تمرين سهل</h2>
+
+<div class="exercise">
+أنشئ Calculator تدعم فقط:
+<ul>
+<li>Add.</li>
+<li>Subtract.</li>
+<li>Exit.</li>
+</ul>
+ولا تنتقل إلى Multiply وDivide حتى تعمل الأولى.
+</div>
+
+<h2>58. تمرين متوسط</h2>
+
+<div class="exercise">
+أضف Multiply وDivide، وعالج:
+<ul>
+<li>ValueError.</li>
+<li>القسمة على صفر.</li>
+<li>Choice غير صالحة.</li>
+</ul>
+</div>
+
+<h2>59. تحدٍّ</h2>
+
+<div class="exercise">
+أضف Feature:
+<pre><code>Power</code></pre>
+بحيث:
+<pre><code>2 ^ 3 = 8</code></pre>
+ثم أضف لها 4 Test Cases قبل تعديل الكود.
+</div>
+
+<h2>60. تحدٍّ Vibe Coding</h2>
+
+<div class="exercise">
+قبل أن تطلب من AI إضافة أي Feature:
+<ol>
+<li>اعمل Commit.</li>
+<li>اكتب Prompt محددة.</li>
+<li>اطلب أقل تغييرات ممكنة.</li>
+<li>راجع <code>git diff</code>.</li>
+<li>اختبر 4 حالات يدويًا.</li>
+<li>ثم اعمل Commit جديدة.</li>
+</ol>
+</div>
+
+<h2>61. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>لماذا فصلنا الحسابات إلى Functions؟</li>
+<li>ما دور Main Loop؟</li>
+<li>ماذا يحدث إذا كتب المستخدم hello داخل float()؟</li>
+<li>لماذا نستخدم continue بعد Input غير صالح؟</li>
+<li>ما الفرق بين Input Validation وBusiness Logic؟</li>
+<li>لماذا نختبر القسمة على صفر؟</li>
+<li>ما فائدة Commit قبل إضافة Feature؟</li>
+<li>ما معنى Edge Case؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>لعزل كل عملية وجعل الكود أوضح وأسهل للاختبار والتعديل.</li>
+<li>تنظم دورة تشغيل البرنامج والتفاعل مع المستخدم.</li>
+<li>تحدث ValueError.</li>
+<li>لإعادة المستخدم إلى بداية Loop دون متابعة التنفيذ ببيانات خاطئة.</li>
+<li>Validation تتحقق من صحة المدخلات، وBusiness Logic تنفذ العملية الفعلية.</li>
+<li>لأنها حالة حدية تؤدي إلى خطأ رياضي وبرمجي.</li>
+<li>لتوفير نقطة رجوع ومقارنة Diff.</li>
+<li>حالة غير عادية أو على الحدود يجب اختبارها.</li>
+</ol>
+</details>
+
+<h2>62. مهمة المشروع الكاملة</h2>
+
+<div class="exercise">
+<p>أنشئ مجلد:</p>
+
+<pre><code>python-calculator/</code></pre>
+
+<p>وفيه:</p>
+
+<pre><code>main.py
+.gitignore</code></pre>
+
+<p>المطلوب:</p>
+<ul>
+<li>Add.</li>
+<li>Subtract.</li>
+<li>Multiply.</li>
+<li>Divide.</li>
+<li>Exit.</li>
+<li>Functions منفصلة.</li>
+<li>Input Validation.</li>
+<li>ValueError Handling.</li>
+<li>Zero Division Handling.</li>
+<li>Loop تستمر حتى Exit.</li>
+<li>6 Manual Test Cases على الأقل.</li>
+</ul>
+
+<p>بعد نجاح النسخة الأساسية:</p>
+
+<pre><code>git add .
+git commit -m "Build interactive Python calculator"</code></pre>
+
+<p>
+ثم أضف Feature واحدة فقط عبر Branch أو Commit منفصلة.
+</p>
+</div>
+
+<h2>63. جسر إلى الدرس القادم</h2>
+
+<p>
+الآن بنيت برنامجًا كاملًا من Input إلى Output.
+في الدرس القادم سنستخدم Python لأتمتة مهمة حقيقية على الملفات:
+</p>
+
+<pre><code>File Organizer
+</code></pre>
+
+<p>
+وسنتعلم <code>pathlib</code> وقراءة المجلدات ونقل الملفات وDry Run وأمان Automation.
+</p>
+
+<h2>64. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>Program Flow</strong> → ترتيب مراحل البرنامج.<br>
+<strong>Input Validation</strong> → التحقق من المدخلات قبل المعالجة.<br>
+<strong>Business Logic</strong> → المنطق الأساسي مثل الحساب.<br>
+<strong>Main Loop</strong> → دورة تشغيل التطبيق.<br>
+<strong>Edge Case</strong> → حالة حدية أو غير معتادة يجب اختبارها.<br>
+<strong>Manual Test</strong> → تجربة مدخلات ومقارنة النتيجة بالمطلوب.<br>
+<strong>Separation of Concerns</strong> → كل جزء له مسؤولية واضحة.<br>
+<strong>قاعدة Vibe Coding:</strong> أضف Feature واحدة، راجع Diff، اختبر، ثم احفظ Commit.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-10">الدرس السابق: Virtual Environments وpip</a>
+<a class="nav-btn nav-next" href="#lesson-12">الدرس التالي: Automation وFile Organizer</a>
+</div>
+</article>

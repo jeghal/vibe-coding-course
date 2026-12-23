@@ -1,0 +1,960 @@
+<article class="lesson" id="lesson-27">
+<h1>الدرس السابع والعشرون: مشروع Full‑Stack كامل — بناء MyTasks من المتطلبات إلى نسخة قابلة للاختبار</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> React وFastAPI وPostgreSQL وAuthentication وAuthorization وSecurity وTesting وGit.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>تحويل فكرة عامة إلى Requirements واضحة.</li>
+<li>كتابة Acceptance Criteria قابلة للاختبار.</li>
+<li>تحديد Architecture قبل كتابة الكود.</li>
+<li>تقسيم المشروع إلى Frontend وBackend وDatabase.</li>
+<li>بناء Feature واحدة عبر كامل Stack.</li>
+<li>ربط Authentication وAuthorization بالواجهة.</li>
+<li>إدارة Loading وError وEmpty States.</li>
+<li>التعامل مع حالات 401 و404 و422 في Frontend.</li>
+<li>ربط Tests مباشرة بمتطلبات المشروع.</li>
+<li>استخدام Git كأداة تحكم في التغيير.</li>
+<li>استخدام AI كمساعد دون فقد السيطرة على Architecture.</li>
+</ul>
+</div>
+
+<h2>1. المشروع النهائي لهذا الجزء</h2>
+
+<p>
+سنعتبر أن MyTasks تطبيق متعدد المستخدمين يسمح لكل مستخدم بإنشاء حساب وتسجيل الدخول ثم إدارة Tasks الخاصة به فقط.
+</p>
+
+<div class="flow">
+React
+→ FastAPI
+→ PostgreSQL
+</div>
+
+<p>مع:</p>
+
+<pre><code>Authentication
+Authorization
+Validation
+Security
+Testing
+Git</code></pre>
+
+<h2>2. لا تبدأ بالكود</h2>
+
+<p>
+أول خطوة هي تحديد المطلوب بدقة.
+</p>
+
+<div class="warning">
+Prompt مثل «ابنِ لي تطبيق مهام احترافي» غير كافٍ. سيجعل AI تخمن Architecture وFeatures وقد تضيف أشياء لا تريدها.
+</div>
+
+<h2>3. Product Requirements</h2>
+
+<p>الإصدار المطلوب من MyTasks يحتوي فقط على:</p>
+
+<ul>
+<li>إنشاء حساب.</li>
+<li>تسجيل الدخول.</li>
+<li>عرض Tasks الخاصة بالمستخدم الحالي.</li>
+<li>إضافة Task.</li>
+<li>تغيير حالة Task.</li>
+<li>حذف Task.</li>
+<li>منع المستخدم من الوصول إلى Tasks غيره.</li>
+<li>الاحتفاظ بالبيانات في PostgreSQL.</li>
+</ul>
+
+<h2>4. ما الذي لن نضيفه؟</h2>
+
+<pre><code>Teams
+Admin panel
+Notifications
+File uploads
+Payments
+Social login
+Microservices
+Redux
+WebSockets</code></pre>
+
+<p>
+استبعاد Features جزء مهم من Scope.
+</p>
+
+<h2>5. Acceptance Criteria</h2>
+
+<p>
+كل Requirement يجب أن تتحول إلى شرط يمكن اختباره.
+</p>
+
+<table>
+<tr><th>Feature</th><th>Acceptance Criteria</th></tr>
+<tr><td>Register</td><td>Username جديدة تنشئ User، والمكررة تفشل.</td></tr>
+<tr><td>Login</td><td>Credentials صحيحة تعيد Token، والخاطئة تفشل.</td></tr>
+<tr><td>List Tasks</td><td>المستخدم يرى Tasks الخاصة به فقط.</td></tr>
+<tr><td>Create</td><td>Task تحفظ في PostgreSQL وتظهر بعد Reload.</td></tr>
+<tr><td>Update</td><td>تغيير done يبقى محفوظًا بعد Reload.</td></tr>
+<tr><td>Delete</td><td>Task المحذوفة لا تعود بعد Reload.</td></tr>
+<tr><td>Authorization</td><td>User B لا تقرأ أو تعدل أو تحذف Task A.</td></tr>
+</table>
+
+<h2>6. Architecture</h2>
+
+<pre><code>Browser
+  ↓
+React Frontend
+  ↓ HTTP/JSON
+FastAPI Backend
+  ↓ SQL
+PostgreSQL</code></pre>
+
+<h2>7. Backend Structure</h2>
+
+<pre><code>backend/
+├── app/
+│   ├── main.py
+│   ├── config.py
+│   ├── database.py
+│   ├── auth.py
+│   ├── routers/
+│   │   ├── auth.py
+│   │   └── tasks.py
+│   └── schemas/
+│       ├── users.py
+│       └── tasks.py
+├── tests/
+│   ├── conftest.py
+│   ├── test_auth.py
+│   └── test_tasks.py
+└── requirements.txt</code></pre>
+
+<h2>8. Frontend Structure</h2>
+
+<pre><code>frontend/
+├── src/
+│   ├── App.jsx
+│   ├── main.jsx
+│   ├── api/
+│   │   ├── auth.js
+│   │   └── tasks.js
+│   ├── components/
+│   │   ├── LoginForm.jsx
+│   │   ├── TaskForm.jsx
+│   │   ├── TaskList.jsx
+│   │   └── TaskItem.jsx
+│   └── styles/
+│       └── app.css
+├── package.json
+└── .env</code></pre>
+
+<h2>9. Database Schema</h2>
+
+<pre><code>users
+-----
+id
+username
+password_hash
+
+tasks
+-----
+id
+title
+done
+user_id</code></pre>
+
+<div class="flow">
+users.id
+→ tasks.user_id
+</div>
+
+<h2>10. Feature Flow: Register</h2>
+
+<div class="flow">
+React form
+→ POST /register
+→ Pydantic validation
+→ hash password
+→ INSERT users
+→ response
+→ UI message
+</div>
+
+<h2>11. Feature Flow: Login</h2>
+
+<div class="flow">
+React login
+→ POST /token
+→ verify user/password
+→ create JWT
+→ return access_token
+→ frontend stores session state
+</div>
+
+<h2>12. Feature Flow: Load Tasks</h2>
+
+<div class="flow">
+React useEffect
+→ GET /tasks
+→ Bearer token
+→ get_current_user
+→ SELECT WHERE user_id
+→ JSON
+→ setTasks()
+</div>
+
+<h2>13. Feature Flow: Add Task</h2>
+
+<div class="flow">
+TaskForm
+→ POST /tasks
+→ current user id
+→ INSERT task
+→ RETURNING
+→ React appends returned task
+</div>
+
+<h2>14. Feature Flow: Toggle</h2>
+
+<div class="flow">
+TaskItem
+→ PUT /tasks/{id}
+→ owner check
+→ UPDATE
+→ RETURNING
+→ replace task in state
+</div>
+
+<h2>15. Feature Flow: Delete</h2>
+
+<div class="flow">
+TaskItem
+→ DELETE /tasks/{id}
+→ owner check
+→ DELETE
+→ 200
+→ remove task from state
+</div>
+
+<h2>16. Backend Contract</h2>
+
+<pre><code>POST   /register
+POST   /token
+GET    /users/me
+GET    /tasks
+GET    /tasks/{id}
+POST   /tasks
+PUT    /tasks/{id}
+DELETE /tasks/{id}</code></pre>
+
+<h2>17. Frontend State</h2>
+
+<p>في App نحتاج على الأقل:</p>
+
+<pre><code>token
+currentUser
+tasks
+loading
+error</code></pre>
+
+<p>
+ولا نحتاج State مكررة داخل كل Component.
+</p>
+
+<h2>18. Login State</h2>
+
+<p>
+في النسخة التعليمية:
+</p>
+
+<pre><code>const [token, setToken] =
+  useState("")</code></pre>
+
+<p>
+ثم عندما Login تنجح:
+</p>
+
+<pre><code>setToken(
+  data.access_token
+)</code></pre>
+
+<div class="note">
+في Production، Strategy حفظ Token تحتاج قرارًا أمنيًا واعيًا حسب Architecture. هنا نركز على Flow.
+</div>
+
+<h2>19. React API Layer</h2>
+
+<p>
+لا نضع كل <code>fetch()</code> داخل Components.
+</p>
+
+<p>مثال:</p>
+
+<pre><code>src/api/tasks.js</code></pre>
+
+<pre><code>export async function getTasks(
+  token
+) {
+  const response = await fetch(
+    `${API_URL}/tasks`,
+    {
+      headers: {
+        Authorization:
+          `Bearer ${token}`
+      }
+    }
+  )
+
+  if (!response.ok) {
+    throw new Error(
+      `HTTP ${response.status}`
+    )
+  }
+
+  return response.json()
+}</code></pre>
+
+<h2>20. Handle 401 في Frontend</h2>
+
+<p>
+إذا Request محمية تعيد:
+</p>
+
+<pre><code>401</code></pre>
+
+<p>
+فذلك يعني غالبًا أن Session لم تعد صالحة.
+</p>
+
+<p>
+يمكن للواجهة:
+</p>
+
+<pre><code>clear token
+→ show login again</code></pre>
+
+<h2>21. Handle 404</h2>
+
+<p>
+في Task operation:
+</p>
+
+<pre><code>404</code></pre>
+
+<p>
+قد تعني أن Task لم تعد موجودة أو ليست للمستخدم الحالي.
+</p>
+
+<p>
+لا تحاول Frontend كشف Ownership الداخلية.
+</p>
+
+<h2>22. Handle 422</h2>
+
+<p>
+تعني Request Validation failed.
+</p>
+
+<p>
+في Development افتح Response Body من Network Tab وافهم Field المسببة للمشكلة.
+</p>
+
+<h2>23. Handle 500</h2>
+
+<p>
+Frontend تعرض رسالة عامة:
+</p>
+
+<pre><code>Something went wrong.</code></pre>
+
+<p>
+والتفاصيل تكون في Backend Logs.
+</p>
+
+<h2>24. Loading States</h2>
+
+<p>
+نحتاج التفريق بين:
+</p>
+
+<pre><code>initial loading
+saving
+deleting
+general error</code></pre>
+
+<p>
+لكن لا نضيف عشر States إذا لم نحتجها.
+</p>
+
+<h2>25. Empty State</h2>
+
+<pre><code>No tasks yet.
+Add your first task.</code></pre>
+
+<p>
+أفضل من صفحة فارغة.
+</p>
+
+<h2>26. Backend Validation</h2>
+
+<pre><code>class TaskCreate(BaseModel):
+    title: str = Field(
+        min_length=1,
+        max_length=200
+    )</code></pre>
+
+<p>
+ثم:
+</p>
+
+<pre><code>title = data.title.strip()</code></pre>
+
+<h2>27. Authorization Rule</h2>
+
+<p>
+كل Query لTask واحدة يجب أن تحتوي:
+</p>
+
+<pre><code>WHERE id = %s
+AND user_id = %s</code></pre>
+
+<div class="checkpoint">
+هذا الشرط جزء من Security Contract، وليس مجرد SQL Detail.
+</div>
+
+<h2>28. Register Security</h2>
+
+<ul>
+<li>Password لا تخزن كنص عادي.</li>
+<li>Password hash لا تعاد في Response.</li>
+<li>Username فريدة.</li>
+<li>لا Log للPassword.</li>
+</ul>
+
+<h2>29. Login Security</h2>
+
+<ul>
+<li>رسالة خطأ عامة.</li>
+<li>JWT Secret في Environment.</li>
+<li>Token لها Expiration.</li>
+<li>لا تضع Secret في Frontend.</li>
+</ul>
+
+<h2>30. Database Security</h2>
+
+<ul>
+<li>App User ليست PostgreSQL Superuser.</li>
+<li>Parameterized Queries.</li>
+<li>Constraints.</li>
+<li>Test DB منفصلة.</li>
+</ul>
+
+<h2>31. Test Plan</h2>
+
+<p>
+قبل أن نقول إن المشروع مكتمل، يجب أن تنجح:
+</p>
+
+<pre><code>Auth tests
+Task CRUD tests
+Validation tests
+Cross-user tests</code></pre>
+
+<h2>32. Acceptance Criteria تتحول إلى Tests</h2>
+
+<p>مثلاً:</p>
+
+<pre><code>Requirement:
+User B cannot delete User A task
+
+Test:
+test_user_cannot_delete_other_users_task</code></pre>
+
+<h2>33. لماذا هذا مهم؟</h2>
+
+<p>
+لأن Requirement المكتوبة وحدها يمكن نسيانها.
+أما Test فتتحقق منها آليًا.
+</p>
+
+<h2>34. Build Order الصحيح</h2>
+
+<div class="flow">
+1. Requirements
+→ 2. Acceptance Criteria
+→ 3. Architecture
+→ 4. Database
+→ 5. Backend contract
+→ 6. Backend implementation
+→ 7. Tests
+→ 8. Frontend integration
+→ 9. Regression
+</div>
+
+<h2>35. لا تبنِ كل شيء في Prompt واحدة</h2>
+
+<p>
+بدل:
+</p>
+
+<pre><code>Build the whole full-stack app</code></pre>
+
+<p>
+قسّم:
+</p>
+
+<pre><code>Step 1: schema
+Step 2: auth routes
+Step 3: task routes
+Step 4: tests
+Step 5: frontend login
+Step 6: frontend tasks</code></pre>
+
+<h2>36. Prompt للمرحلة الأولى</h2>
+
+<pre><code>Context:
+MyTasks is a React + FastAPI + PostgreSQL app.
+
+Goal:
+Implement only the database schema.
+
+Tables:
+- users
+- tasks
+
+Constraints:
+- raw psycopg
+- no ORM
+- user_id foreign key
+- boolean done
+- username unique
+- no extra tables
+
+Before coding:
+show the schema and constraints.</code></pre>
+
+<h2>37. Prompt للBackend Contract</h2>
+
+<pre><code>Design only the API contract.
+
+Endpoints:
+- register
+- token
+- users/me
+- tasks CRUD
+
+For each:
+- method
+- path
+- request body
+- response body
+- status codes
+- authentication requirement
+
+Do not write implementation yet.</code></pre>
+
+<h2>38. Prompt لتنفيذ Feature واحدة</h2>
+
+<pre><code>Goal:
+Implement POST /tasks only.
+
+Constraints:
+- authenticated users only
+- title validation
+- owner comes from current_user
+- use existing database.py
+- parameterized SQL
+- preserve current structure
+- no unrelated refactor
+
+Tests:
+- valid task → 201
+- empty title → 400
+- missing token → 401</code></pre>
+
+<h2>39. Prompt لـFrontend Feature</h2>
+
+<pre><code>Goal:
+Connect TaskForm to POST /tasks.
+
+Constraints:
+- use existing api/tasks.js
+- no new libraries
+- do not generate id in React
+- use task returned by backend
+- keep current components
+- show error if request fails
+
+After coding:
+show the state flow.</code></pre>
+
+<h2>40. Prompt لـRegression Review</h2>
+
+<pre><code>Before changing anything:
+1. list existing tests that protect this feature
+2. identify missing regression test
+3. write the missing test first
+4. then make the smallest code change
+5. run the full relevant suite conceptually</code></pre>
+
+<h2>41. Git Workflow للمشروع الكامل</h2>
+
+<pre><code>git status
+git add .
+git commit -m "Checkpoint before feature"</code></pre>
+
+<p>ثم لكل Feature:</p>
+
+<pre><code>write tests
+→ implement
+→ run tests
+→ review diff
+→ commit</code></pre>
+
+<h2>42. Commit Messages أفضل</h2>
+
+<pre><code>Add user registration
+Add JWT login
+Protect task routes
+Add task ownership
+Connect task list to API
+Add task authorization tests</code></pre>
+
+<p>
+بدل:
+</p>
+
+<pre><code>update
+changes
+fix stuff</code></pre>
+
+<h2>43. Definition of Done</h2>
+
+<p>
+Feature لا تعتبر Done فقط لأنها «تعمل عندي».
+</p>
+
+<p>نقول Done عندما:</p>
+
+<ul>
+<li>Acceptance Criteria ناجحة.</li>
+<li>Tests ناجحة.</li>
+<li>Diff مفهومة.</li>
+<li>No secrets.</li>
+<li>No unrelated changes.</li>
+<li>Manual spot-check ناجح.</li>
+</ul>
+
+<h2>44. Manual Spot-check لا يزال مهمًا</h2>
+
+<p>
+حتى مع Tests:
+</p>
+
+<ul>
+<li>جرب Login في Browser.</li>
+<li>أضف Task.</li>
+<li>Reload.</li>
+<li>Toggle.</li>
+<li>Delete.</li>
+</ul>
+
+<p>
+لأن Tests لا ترى كل UX.
+</p>
+
+<h2>45. Bug Example: Task تختفي بعد Reload</h2>
+
+<p>
+تتبع:
+</p>
+
+<div class="flow">
+React POST
+→ Backend 201
+→ Database INSERT
+→ Reload
+→ GET /tasks
+</div>
+
+<p>
+إذا لم تعد، المشكلة غالبًا في Persistence أو GET، لا في Rendering فقط.
+</p>
+
+<h2>46. Bug Example: User ترى Tasks شخص آخر</h2>
+
+<p>
+لا تعدل React أولًا.
+</p>
+
+<p>
+افحص:
+</p>
+
+<pre><code>current_user id
+SQL WHERE user_id
+task owner
+cross-user tests</code></pre>
+
+<h2>47. Bug Example: 401 بعد Login</h2>
+
+<p>
+تتبع:
+</p>
+
+<pre><code>login response
+→ token value exists?
+→ Authorization header
+→ JWT decode
+→ user lookup</code></pre>
+
+<h2>48. Bug Example: 422 على POST</h2>
+
+<p>
+قارن:
+</p>
+
+<pre><code>Frontend JSON
+vs
+Pydantic Schema</code></pre>
+
+<h2>49. لا تعالج Bug بـRewrite</h2>
+
+<div class="warning">
+إذا Feature واحدة تعطلت، لا تطلب من AI إعادة كتابة المشروع كاملًا. حدد الطبقة والفشل وأصلح أصغر جزء.
+</div>
+
+<h2>50. Full-Stack Debugging Checklist</h2>
+
+<pre><code>UI event happened?
+↓
+fetch called?
+↓
+correct URL/method?
+↓
+headers/body correct?
+↓
+status code?
+↓
+backend route hit?
+↓
+auth passed?
+↓
+database query correct?
+↓
+response shape correct?
+↓
+state updated?
+↓
+UI rendered?</code></pre>
+
+<h2>51. Project README</h2>
+
+<p>
+يجب أن تحتوي على:
+</p>
+
+<ul>
+<li>وصف المشروع.</li>
+<li>Prerequisites.</li>
+<li>Environment Variables المطلوبة.</li>
+<li>تشغيل Backend.</li>
+<li>تشغيل Frontend.</li>
+<li>تشغيل Tests.</li>
+</ul>
+
+<h2>52. .env.example</h2>
+
+<pre><code>DATABASE_URL=
+JWT_SECRET_KEY=</code></pre>
+
+<p>وفي Frontend:</p>
+
+<pre><code>VITE_API_URL=</code></pre>
+
+<h2>53. لا تضع القيم الحقيقية في README</h2>
+
+<p>
+القيم الحقيقية تبقى خارج Repository.
+</p>
+
+<h2>54. Checklist قبل Commit</h2>
+
+<div class="checklist">
+<ul>
+<li>هل <code>git diff</code> يحتوي فقط ما طلبته؟</li>
+<li>هل Tests تمر؟</li>
+<li>هل أضفت Dependency بلا حاجة؟</li>
+<li>هل هناك Secret؟</li>
+<li>هل Contract تغيرت؟</li>
+<li>هل Security Rules ما زالت موجودة؟</li>
+</ul>
+</div>
+
+<h2>55. Checklist قبل Merge</h2>
+
+<div class="checklist">
+<ul>
+<li>كل Tests خضراء.</li>
+<li>Frontend تعمل يدويًا.</li>
+<li>No cross-user leaks.</li>
+<li>No console errors غير مبررة.</li>
+<li>No backend traceback.</li>
+<li>Config documented.</li>
+</ul>
+</div>
+
+
+<h2>Snapshot مرجعية: MyTasks النهائية قبل النشر</h2>
+<pre><code>mytasks/
+├── backend/
+│   ├── app/
+│   │   ├── main.py
+│   │   ├── config.py
+│   │   ├── database.py
+│   │   ├── auth.py
+│   │   ├── dependencies.py
+│   │   ├── routers/
+│   │   └── schemas/
+│   └── tests/
+└── frontend/
+    └── src/
+        ├── App.jsx
+        ├── api/
+        │   ├── http.js
+        │   ├── auth.js
+        │   └── tasks.js
+        ├── components/
+        │   ├── LoginForm.jsx
+        │   ├── RegisterForm.jsx
+        │   ├── TaskForm.jsx
+        │   ├── TaskList.jsx
+        │   └── TaskItem.jsx
+        └── styles/app.css</code></pre>
+<p>مرجع التشغيل:</p>
+<pre><code>cd backend
+python -m pytest -v
+fastapi dev app/main.py
+
+cd ../frontend
+npm install
+npm run dev
+npm run build</code></pre>
+<h3>CRUD يجب أن تكون كاملة في UI</h3>
+<ul><li>Create title.</li><li>Read list.</li><li>Edit title.</li><li>Toggle done.</li><li>Delete.</li></ul>
+<div class="checkpoint">إذا Backend فيها PUT لكن UI لا تستطيع Edit Title، فالـCRUD لم تكتمل بعد.</div>
+
+
+<h2>56. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>ما الفرق بين Requirement وAcceptance Criterion؟</li>
+<li>لماذا نكتب API Contract قبل التنفيذ؟</li>
+<li>من يجب أن ينشئ task id؟</li>
+<li>من أين تأتي owner id؟</li>
+<li>ما معنى Definition of Done؟</li>
+<li>لماذا لا تكفي Tests وحدها؟</li>
+<li>لماذا لا نرسل user_id من Frontend؟</li>
+<li>لماذا نجزئ Prompt الكبيرة؟</li>
+<li>ما فائدة Git Checkpoint قبل Feature؟</li>
+<li>ما أهم مسار Debugging Full-Stack؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>Requirement تصف المطلوب، Acceptance Criterion تصفه بطريقة قابلة للاختبار.</li>
+<li>حتى تتفق Frontend وBackend على Method وPath وData وStatus قبل كتابة التفاصيل.</li>
+<li>Database/Backend.</li>
+<li>من Current User الموثقة عبر Authentication.</li>
+<li>شروط واضحة تعني أن Feature مكتملة فعليًا.</li>
+<li>لأنها لا تغطي كل UX وكل الحالات غير المكتوبة.</li>
+<li>لأن Client غير موثوقة ويمكن تعديل Request.</li>
+<li>لتقليل التخمين والتغييرات غير المرتبطة وتسهيل المراجعة.</li>
+<li>الرجوع بسهولة ومقارنة Diff محددة.</li>
+<li>UI → Network → Route → Auth → Database → Response → State → UI.</li>
+</ol>
+</details>
+
+<h2>57. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>أنجز نسخة MyTasks الكاملة بهذه الشروط:</p>
+
+<p><strong>Frontend:</strong></p>
+<ul>
+<li>Register/Login UI.</li>
+<li>TaskForm.</li>
+<li>TaskList.</li>
+<li>Toggle/Delete.</li>
+<li>Loading/Error/Empty states.</li>
+</ul>
+
+<p><strong>Backend:</strong></p>
+<ul>
+<li>FastAPI Routers منظمة.</li>
+<li>JWT Authentication.</li>
+<li>Ownership Authorization.</li>
+<li>Pydantic Validation.</li>
+</ul>
+
+<p><strong>Database:</strong></p>
+<ul>
+<li>PostgreSQL.</li>
+<li>users + tasks.</li>
+<li>Constraints.</li>
+<li>Parameterized Queries.</li>
+</ul>
+
+<p><strong>Testing:</strong></p>
+<ul>
+<li>Auth tests.</li>
+<li>CRUD tests.</li>
+<li>Cross-user tests.</li>
+</ul>
+
+<p><strong>Git:</strong></p>
+<ul>
+<li>Feature صغيرة لكل Commit.</li>
+<li>Diff Review قبل Commit.</li>
+</ul>
+</div>
+
+<h2>58. جسر إلى الدرس القادم</h2>
+
+<p>
+الآن أصبح المشروع مكتملًا محليًا.
+الخطوة التالية هي جعله متاحًا خارج جهازك.
+</p>
+
+<p>في الدرس القادم سنتعلم:</p>
+
+<pre><code>Deployment
+Production build
+Environment variables
+Database production
+HTTPS
+CORS production
+Logs
+Migrations
+Backups
+Health checks
+Rollback concept</code></pre>
+
+<h2>59. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>Requirement</strong> → ما الذي يجب أن يفعله النظام.<br>
+<strong>Acceptance Criteria</strong> → شروط قابلة للاختبار لإثبات النجاح.<br>
+<strong>API Contract</strong> → اتفاق بين Frontend وBackend.<br>
+<strong>Definition of Done</strong> → متى نعتبر Feature مكتملة حقًا.<br>
+<strong>Full-Stack Flow</strong> → UI → API → Database → Response → State → UI.<br>
+<strong>Regression Tests</strong> → شبكة أمان ضد كسر السلوك السابق.<br>
+<strong>Git Checkpoints</strong> → نقاط رجوع ومراجعة واضحة.<br>
+<strong>قاعدة Vibe Coding:</strong> لا تبدأ من Prompt «ابنِ التطبيق كاملًا». ابدأ بالمتطلبات، حدد Acceptance Criteria، قسّم المشروع إلى Features صغيرة، واختبر كل Feature قبل الانتقال لما بعدها.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-26">الدرس السابق: Testing</a>
+<a class="nav-btn nav-next" href="#lesson-28">الدرس التالي: Deployment</a>
+</div>
+</article>

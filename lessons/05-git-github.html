@@ -1,0 +1,849 @@
+<article class="lesson" id="lesson-5">
+<h1>الدرس الخامس: Git وGitHub من الصفر — احفظ تاريخ مشروعك قبل أن يفسده AI</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> تعرف الآن كيف تتعامل مع ملفات المشروع وTerminal.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم الفرق بين Git وGitHub.</li>
+<li>إنشاء Git Repository داخل مشروع موجود.</li>
+<li>فهم Working Directory وStaging Area وCommit.</li>
+<li>استعمال <code>git status</code> و<code>git diff</code> لفهم ما تغيّر.</li>
+<li>إنشاء Commit واضح قبل أي تعديل مهم.</li>
+<li>استرجاع ملف غير محفوظ في Commit.</li>
+<li>إنشاء Branch لتجربة Feature جديدة بأمان.</li>
+<li>فهم Push وPull وRemote.</li>
+<li>استخدام Git مع AI بطريقة آمنة وقابلة للرجوع.</li>
+</ul>
+</div>
+
+<h2>1. لماذا Git ضروري في Vibe Coding؟</h2>
+
+<p>
+عندما تعمل مع AI، قد تقول:
+</p>
+
+<pre><code>Improve the whole project.</code></pre>
+
+<p>
+فيغيّر عدة ملفات دفعة واحدة. قد يعمل كل شيء، وقد يتعطل المشروع.
+إذا لم تكن لديك نقطة رجوع، ستبدأ المقارنة يدويًا أو تحاول تذكر النسخة السابقة.
+</p>
+
+<div class="checkpoint">
+<strong>Git يحل هذه المشكلة:</strong> قبل تعديل مهم، احفظ نسخة من حالة المشروع في Commit. إذا فشل التعديل، تستطيع الرجوع أو مقارنة التغييرات.
+</div>
+
+<h2>2. ما هو Git؟</h2>
+
+<p>
+<strong>Git</strong> هو نظام Version Control.
+وظيفته تتبع تاريخ الملفات والتغييرات داخل المشروع.
+</p>
+
+<p>يمكنك استخدامه لمعرفة:</p>
+<ul>
+<li>ما الملفات التي تغيرت؟</li>
+<li>ما الأسطر التي أضيفت أو حذفت؟</li>
+<li>متى حدث التغيير؟</li>
+<li>من أنشأ Commit؟</li>
+<li>كيف أعود إلى نسخة سابقة؟</li>
+</ul>
+
+<div class="success">
+Git يعمل محليًا على جهازك. لا تحتاج GitHub حتى تستفيد من Git.
+</div>
+
+<h2>3. ما هو GitHub؟</h2>
+
+<p>
+<strong>GitHub</strong> خدمة على الإنترنت تستضيف Git Repositories وتساعد على التعاون والنسخ الاحتياطي والمراجعة.
+</p>
+
+<div class="flow">
+Git = Version Control على جهازك
+&nbsp; | &nbsp;
+GitHub = استضافة Repository على الإنترنت
+</div>
+
+<h2>4. Repository — ما هو؟</h2>
+
+<p>
+<strong>Repository</strong> أو Repo هو مشروع يتتبعه Git.
+</p>
+
+<p>
+مشروع MyTasks الحالي:
+</p>
+
+<pre><code>mytasks/
+├── index.html
+├── style.css
+└── script.js</code></pre>
+
+<p>
+بعد تشغيل Git داخله، يصبح Repository.
+</p>
+
+<h2>5. افحص Git أولًا</h2>
+
+<pre><code>git --version</code></pre>
+
+<p>
+إذا ظهر رقم إصدار، Git متاحة.
+إذا ظهر أن الأمر غير معروف، تحتاج تثبيت Git أو ضبط PATH.
+</p>
+
+<h2>6. ادخل إلى المجلد الصحيح</h2>
+
+<p>
+قبل أي أمر Git:
+</p>
+
+<pre><code>pwd
+ls</code></pre>
+
+<p>
+تأكد أنك داخل:
+</p>
+
+<pre><code>mytasks</code></pre>
+
+<p>وترى:</p>
+
+<pre><code>index.html
+style.css
+script.js</code></pre>
+
+<div class="warning">
+لا تنفذ <code>git init</code> عشوائيًا في مجلد كبير مثل Documents أو Desktop إذا لم تكن تقصد تتبع كل ما بداخله.
+</div>
+
+
+<h2>قبل git init: إعداد Git لأول مرة</h2>
+<pre><code>git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+git config --global init.defaultBranch main</code></pre>
+<p>تحقق:</p><pre><code>git config --list</code></pre>
+<div class="warning">على جهاز جديد قد يفشل أول Commit إذا لم تضبط <code>user.name</code> و<code>user.email</code>.</div>
+
+
+<h2>7. إنشاء Repository</h2>
+
+<pre><code>git init</code></pre>
+
+<p>
+سيُنشئ Git مجلدًا مخفيًا اسمه:
+</p>
+
+<pre><code>.git</code></pre>
+
+<p>
+هذا المجلد يحتوي تاريخ Repository وإعداداتها.
+</p>
+
+<div class="danger">
+لا تحذف مجلد <code>.git</code> إذا كنت تريد الاحتفاظ بتاريخ المشروع.
+</div>
+
+<h2>8. أول أمر يجب أن تتعود عليه: git status</h2>
+
+<pre><code>git status</code></pre>
+
+<p>
+هذا الأمر يخبرك بحالة المشروع الحالية.
+قد ترى الملفات كـ:
+</p>
+
+<pre><code>Untracked files:
+  index.html
+  style.css
+  script.js</code></pre>
+
+<p>
+<strong>Untracked</strong> تعني أن Git ترى الملفات لكنها لا تتبعها بعد.
+</p>
+
+<h2>9. المراحل الثلاث التي يجب فهمها</h2>
+
+<div class="flow">
+Working Directory → Staging Area → Commit
+</div>
+
+<table>
+<tr><th>المرحلة</th><th>المعنى</th></tr>
+<tr><td>Working Directory</td><td>الملفات التي تعمل عليها الآن.</td></tr>
+<tr><td>Staging Area</td><td>التغييرات التي اخترتها للـCommit القادم.</td></tr>
+<tr><td>Commit</td><td>نقطة محفوظة في تاريخ المشروع.</td></tr>
+</table>
+
+<h2>10. إضافة الملفات إلى Staging Area</h2>
+
+<p>لإضافة ملف واحد:</p>
+
+<pre><code>git add index.html</code></pre>
+
+<p>لإضافة كل التغييرات الحالية:</p>
+
+<pre><code>git add .</code></pre>
+
+<p>
+بعدها:
+</p>
+
+<pre><code>git status</code></pre>
+
+<p>
+سترى غالبًا:
+</p>
+
+<pre><code>Changes to be committed</code></pre>
+
+<h2>11. أول Commit</h2>
+
+<pre><code>git commit -m "Create initial MyTasks interface"</code></pre>
+
+<p>
+الرسالة بعد <code>-m</code> تصف التغيير.
+</p>
+
+<div class="success">
+Commit جيدة تجيب باختصار عن سؤال: ما الذي تغير في هذه النقطة؟
+</div>
+
+<h2>12. رسائل Commit جيدة وسيئة</h2>
+
+<table>
+<tr><th>ضعيفة</th><th>أفضل</th></tr>
+<tr><td><code>update</code></td><td><code>Add task deletion</code></td></tr>
+<tr><td><code>changes</code></td><td><code>Improve mobile task form layout</code></td></tr>
+<tr><td><code>fix</code></td><td><code>Fix empty task validation</code></td></tr>
+</table>
+
+<h2>13. عرض تاريخ المشروع</h2>
+
+<pre><code>git log</code></pre>
+
+<p>
+نسخة مختصرة:
+</p>
+
+<pre><code>git log --oneline</code></pre>
+
+<p>
+قد ترى:
+</p>
+
+<pre><code>a1b2c3d Create initial MyTasks interface</code></pre>
+
+<p>
+السلسلة الأولى هي Commit ID مختصرة.
+</p>
+
+<h2>14. عدّل ملفًا ثم افحص الحالة</h2>
+
+<p>
+غيّر مثلًا النص في <code>index.html</code>.
+ثم:
+</p>
+
+<pre><code>git status</code></pre>
+
+<p>
+سيظهر الملف كـModified.
+</p>
+
+<h2>15. git diff — أهم أمر مع AI</h2>
+
+<pre><code>git diff</code></pre>
+
+<p>بدون Arguments، <code>git diff</code> يقارن <strong>Working Tree</strong> مع <strong>Staging Area (Index)</strong>، لذلك يعرض عادة التغييرات غير Staged.</p>
+<p>للمقارنة مع آخر Commit:</p><pre><code>git diff HEAD</code></pre>
+<p>ولرؤية ما هو Staged مقارنة بـHEAD:</p><pre><code>git diff --staged</code></pre>
+
+<p>
+سترى عادة:
+</p>
+
+<pre><code>- سطر قديم
++ سطر جديد</code></pre>
+
+<div class="checkpoint">
+قبل قبول تعديلات AI، لا تكتفِ بتشغيل المشروع. افحص <code>git diff</code> لتعرف بالضبط ما غيّره.
+</div>
+
+<h2>16. Workflow آمن قبل تعديل AI</h2>
+
+<pre><code>git status
+git add .
+git commit -m "Checkpoint before AI changes"</code></pre>
+
+<p>
+الآن لديك نقطة رجوع واضحة.
+بعد أن يعدل AI:
+</p>
+
+<pre><code>git status
+git diff</code></pre>
+
+<p>
+ثم اختبر المشروع.
+</p>
+
+<h2>17. لا تعمل Commit لكل ضغطة زر</h2>
+
+<p>
+Commit يجب أن تمثل تغييرًا مفهومًا:
+</p>
+
+<pre><code>Add task deletion
+Fix mobile layout
+Add empty input validation</code></pre>
+
+<p>
+وليست:
+</p>
+
+<pre><code>changed one color
+typed two lines
+small edit</code></pre>
+
+<p>
+لكن أثناء التعلم، من الأفضل Commit أكثر من فقدان نسخة تعمل.
+</p>
+
+<h2>18. استرجاع تعديل غير محفوظ في Commit</h2>
+
+<p>
+إذا عدلت ملفًا ولم تعمل له Stage بعد، ويمكنك التخلي عن التعديل:
+</p>
+
+<pre><code>git restore index.html</code></pre>
+
+<p>
+هذا يعيد الملف إلى آخر نسخة محفوظة.
+</p>
+
+<div class="danger">
+<code>git restore</code> قد يلغي تغييراتك غير المحفوظة. استخدمه فقط عندما تكون متأكدًا أنك لا تحتاجها.
+</div>
+
+<h2>19. استرجاع عدة ملفات</h2>
+
+<p>
+يمكن استخدام:
+</p>
+
+<pre><code>git restore .</code></pre>
+
+<div class="danger">
+هذا قد يلغي كل التغييرات غير المحفوظة في الملفات المتتبعة داخل المجلد الحالي. لا تنفذه لمجرد أن AI اقترحه.
+</div>
+
+<h2>20. ماذا عن تغييرات أضفتها إلى Staging؟</h2>
+
+<p>
+إذا نفذت:
+</p>
+
+<pre><code>git add .</code></pre>
+
+<p>
+ثم أردت إخراج ملف من Staging دون حذف التعديل من الملف:
+</p>
+
+<pre><code>git restore --staged index.html</code></pre>
+
+<p>
+التعديل يبقى في Working Directory، لكنه لا يدخل Commit القادمة.
+</p>
+
+<h2>21. لماذا لا نبدأ بـ git reset --hard؟</h2>
+
+<p>
+قد ترى على الإنترنت:
+</p>
+
+<pre><code>git reset --hard</code></pre>
+
+<div class="danger">
+هذا أمر قوي وقد يلغي تغييرات غير محفوظة. كمبتدئ، لا تستخدمه كحل افتراضي. ابدأ بـ <code>git status</code> و<code>git diff</code> وافهم ما الذي تريد الرجوع عنه بالضبط.
+</div>
+
+<h2>22. Branch — مساحة تجربة آمنة</h2>
+
+<p>
+<strong>Branch</strong> يسمح لك بتطوير Feature في خط منفصل عن النسخة الرئيسية.
+</p>
+
+<div class="flow">
+main → النسخة المستقرة
+<br>
+feature-completed-tasks → تجربة ميزة جديدة
+</div>
+
+<h2>23. إنشاء Branch جديدة</h2>
+
+<pre><code>git switch -c feature-completed-tasks</code></pre>
+
+<p>
+هذا ينشئ Branch وينتقل إليها.
+</p>
+
+<h2>24. معرفة Branch الحالية</h2>
+
+<pre><code>git branch</code></pre>
+
+<p>
+ستظهر نجمة بجانب Branch الحالية:
+</p>
+
+<pre><code>* feature-completed-tasks
+  main</code></pre>
+
+<h2>25. الرجوع إلى main</h2>
+
+<pre><code>git switch main</code></pre>
+
+<div class="note">
+قبل تغيير Branch، من الأفضل أن تكون تغييراتك محفوظة أو أن تعرف بالضبط ما سيحدث لها.
+</div>
+
+<h2>26. Workflow Branch مع AI</h2>
+
+<p>
+تريد أن يضيف AI ميزة كبيرة:
+</p>
+
+<pre><code>git status
+git switch -c feature-completed-tasks</code></pre>
+
+<p>
+دع AI يعدل المشروع، ثم:
+</p>
+
+<pre><code>git diff
+</code></pre>
+
+<p>
+اختبر. إذا نجحت:
+</p>
+
+<pre><code>git add .
+git commit -m "Add completed task feature"</code></pre>
+
+<p>
+إذا كانت سيئة، تستطيع الرجوع إلى <code>main</code> دون تلويثها بتجربة غير ناجحة، بشرط إدارة تغييراتك بشكل صحيح.
+</p>
+
+<h2>27. ما هي main؟</h2>
+
+<p>
+غالبًا تكون Branch الرئيسية للمشروع.
+يُفضل أن تبقى نسخة مستقرة قدر الإمكان.
+</p>
+
+<h2>28. Merge — دمج Feature</h2>
+
+<p>
+بعد نجاح Branch:
+</p>
+
+<pre><code>git switch main
+git merge feature-completed-tasks</code></pre>
+
+<p>
+هذا يدمج تاريخ Branch في main.
+</p>
+
+<div class="note">
+سنكتفي الآن بالمفهوم. Merge Conflicts موضوع سنعود إليه عندما نحتاجه عمليًا.
+</div>
+
+
+<h2>قبل أول Push: Authentication واسم Branch</h2>
+<p>Push إلى GitHub تحتاج تسجيل دخول عبر HTTPS/Credential Manager/Browser أو SSH حسب إعدادك. لا تضع Password حسابك داخل Remote URL.</p>
+<pre><code>git branch --show-current</code></pre>
+<p>إذا كان الفرع الحالي قديمًا اسمه master وتريد توحيد الدورة على main:</p><pre><code>git branch -M main</code></pre>
+
+
+<h2>29. GitHub وRemote</h2>
+
+<p>
+بعد إنشاء Repository على GitHub، يكون لديك عنوان Remote.
+عادة تسمى النسخة البعيدة:
+</p>
+
+<pre><code>origin</code></pre>
+
+<p>
+يمكن ربط Repository المحلية بـRemote:
+</p>
+
+<pre><code>git remote add origin YOUR_REPOSITORY_URL</code></pre>
+
+<div class="warning">
+لا تنسخ URL عشوائية من مشروع آخر. يجب أن تكون Repository التي أنشأتها أو لديك صلاحية عليها.
+</div>
+
+<h2>30. Push — رفع Commits</h2>
+
+<p>
+بعد ربط Remote:
+</p>
+
+<pre><code>git push -u origin main</code></pre>
+
+<p>
+لاحقًا غالبًا يكفي:
+</p>
+
+<pre><code>git push</code></pre>
+
+<div class="flow">
+Local Git Repository → push → GitHub
+</div>
+
+<h2>31. Pull — جلب التغييرات</h2>
+
+<pre><code>git pull</code></pre>
+
+<p>
+يستخدم لجلب التغييرات من Remote ودمجها في Branch الحالية.
+</p>
+
+<div class="flow">
+GitHub → pull → Local Repository
+</div>
+
+<h2>32. Push ليست Commit</h2>
+
+<table>
+<tr><th>الأمر</th><th>ماذا يفعل؟</th></tr>
+<tr><td><code>git add</code></td><td>يجهز التغييرات للـCommit.</td></tr>
+<tr><td><code>git commit</code></td><td>يحفظ نقطة في التاريخ المحلي.</td></tr>
+<tr><td><code>git push</code></td><td>يرفع Commits إلى Remote.</td></tr>
+</table>
+
+<h2>33. .gitignore — ملفات لا نريد تتبعها</h2>
+
+<p>
+بعض الملفات لا يجب رفعها إلى Git:
+</p>
+
+<pre><code>.env
+.venv/
+node_modules/
+__pycache__/</code></pre>
+
+<p>
+نضعها في ملف:
+</p>
+
+<pre><code>.gitignore</code></pre>
+
+<p>مثال:</p>
+
+<pre><code>.env
+.venv/
+node_modules/
+__pycache__/</code></pre>
+
+<div class="danger">
+ملف <code>.env</code> قد يحتوي Secrets. لا ترفعه إلى GitHub.
+</div>
+
+<h2>34. هل .gitignore يخفي ملفًا سبق تتبعه؟</h2>
+
+<p>
+إذا كان Git يتتبع الملف بالفعل، إضافته إلى <code>.gitignore</code> لا تمحو تاريخه تلقائيًا.
+لذلك من الأفضل إنشاء <code>.gitignore</code> قبل Commit للملفات الحساسة.
+</p>
+
+<h2>35. Security: لا ترفع Secrets</h2>
+
+<p>أمثلة:</p>
+
+<pre><code>API_KEY=...
+DATABASE_PASSWORD=...
+JWT_SECRET=...</code></pre>
+
+<p>
+هذه لا يجب أن تظهر داخل Repository عامة.
+</p>
+
+<div class="warning">
+إذا رفعت Secret حقيقية إلى GitHub، لا يكفي حذف السطر فقط؛ اعتبر المفتاح مكشوفًا وقم بإلغائه أو تدويره حسب الخدمة.
+</div>
+
+<h2>36. Debugging: fatal: not a git repository</h2>
+
+<p>
+قد ترى:
+</p>
+
+<pre><code>fatal: not a git repository</code></pre>
+
+<p>
+معناه غالبًا أنك:
+</p>
+
+<ul>
+<li>لست داخل Repository.</li>
+<li>أو لم تنفذ <code>git init</code>.</li>
+<li>أو انتقلت إلى مجلد آخر.</li>
+</ul>
+
+<p>افحص:</p>
+
+<pre><code>pwd
+ls
+git status</code></pre>
+
+<h2>37. Debugging: nothing to commit</h2>
+
+<p>
+إذا رأيت:
+</p>
+
+<pre><code>nothing to commit, working tree clean</code></pre>
+
+<p>
+فهذا ليس خطأ. يعني أن Git لا ترى تغييرات جديدة.
+</p>
+
+<h2>38. Debugging: لا أرى الملف في git diff</h2>
+
+<p>
+إذا كان الملف جديدًا وUntracked، قد لا يظهر محتواه في <code>git diff</code> العادي.
+افحص:
+</p>
+
+<pre><code>git status</code></pre>
+
+<p>
+ثم بعد Stage:
+</p>
+
+<pre><code>git add filename
+git diff --staged</code></pre>
+
+<h2>39. git diff --staged</h2>
+
+<p>
+يعرض التغييرات الموجودة في Staging Area والمقرر أن تدخل Commit القادمة:
+</p>
+
+<pre><code>git diff --staged</code></pre>
+
+<div class="checkpoint">
+قبل Commit مهمة، استخدم <code>git diff --staged</code> لتتأكد أنك تحفظ التغييرات المقصودة فقط.
+</div>
+
+<h2>40. Workflow احترافي بسيط</h2>
+
+<pre><code>git status
+git diff
+
+# إذا التغييرات صحيحة:
+git add .
+
+git diff --staged
+
+git commit -m "Describe the change"
+
+git status</code></pre>
+
+<p>
+وعند الحاجة:
+</p>
+
+<pre><code>git push</code></pre>
+
+<h2>41. Workflow آمن جدًا مع AI</h2>
+
+<div class="flow">
+نسخة تعمل
+→ git status
+→ Commit
+→ اطلب تعديلًا صغيرًا من AI
+→ git diff
+→ اختبر
+→ Commit جديد
+</div>
+
+<p>
+إذا فشل:
+</p>
+
+<div class="flow">
+افحص diff
+→ أصلح أو تراجع
+→ لا تضف تغييرات عشوائية فوق تغييرات مكسورة
+</div>
+
+<h2>42. لا تطلب من AI تعديل 20 ملفًا دفعة واحدة</h2>
+
+<div class="warning">
+Git يساعدك على الرجوع، لكنه لا يجعل التعديلات الضخمة سهلة الفهم. الأفضل أن تطلب Features صغيرة، تراجع diff، تختبر، ثم تعمل Commit.
+</div>
+
+<h2>43. Prompt جيد قبل تعديل AI</h2>
+
+<div class="ai">
+<pre><code>I have a working project committed in Git.
+
+I want to add one feature:
+Mark tasks as completed.
+
+Rules:
+- Change only files required for this feature.
+- Do not refactor unrelated code.
+- Before coding, tell me which files you expect to change.
+- After coding, summarize each file changed.
+- Tell me what I should inspect in git diff.
+- Give me manual test steps.
+- Do not run destructive Git commands.</code></pre>
+</div>
+
+<h2>44. Prompt جيد لمراجعة diff</h2>
+
+<pre><code>I will paste a git diff.
+
+Review it for:
+1. Unrelated changes.
+2. Accidental deletions.
+3. Security issues.
+4. Hard-coded secrets.
+5. Unnecessary dependencies.
+6. Changes that may break existing features.
+
+Do not rewrite the whole project.
+Explain the risky lines first.</code></pre>
+
+<h2>45. Prompt جيد إذا كسر AI المشروع</h2>
+
+<pre><code>My project worked before the last AI edit.
+
+I have a clean commit before the edit.
+
+Current git status:
+[paste]
+
+Current git diff:
+[paste]
+
+Error:
+[paste full error]
+
+Help me:
+1. Identify the smallest bad change.
+2. Fix it without reverting unrelated good changes.
+3. Do not use git reset --hard.
+4. Tell me exactly what will be reverted before suggesting any Git restore command.</code></pre>
+
+<h2>46. تمرين سهل</h2>
+
+<div class="exercise">
+<p>داخل MyTasks:</p>
+<ol>
+<li>نفذ <code>git status</code>.</li>
+<li>إن لم تكن Repository، نفذ <code>git init</code>.</li>
+<li>أضف الملفات.</li>
+<li>أنشئ Commit باسم واضح.</li>
+<li>اعرض التاريخ بـ <code>git log --oneline</code>.</li>
+</ol>
+</div>
+
+<h2>47. تمرين متوسط</h2>
+
+<div class="exercise">
+<p>غيّر لون زر Add في CSS ثم:</p>
+<ol>
+<li><code>git status</code></li>
+<li><code>git diff</code></li>
+<li>اقرأ السطر القديم والجديد.</li>
+<li>إذا أعجبك التغيير، اعمل Commit.</li>
+<li>إذا لم يعجبك، ألغ التعديل بطريقة تفهمها.</li>
+</ol>
+</div>
+
+<h2>48. تحدٍّ</h2>
+
+<div class="exercise">
+<p>أنشئ Branch:</p>
+<pre><code>feature-completed-tasks</code></pre>
+<p>
+أضف تغييرًا بسيطًا في JavaScript أو CSS، اعمل Commit، ثم ارجع إلى main ولاحظ الفرق بين النسختين.
+</p>
+</div>
+
+<h2>49. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>ما الفرق بين Git وGitHub؟</li>
+<li>ما الفرق بين <code>git add</code> و<code>git commit</code>؟</li>
+<li>ما فائدة <code>git status</code>؟</li>
+<li>ما فائدة <code>git diff</code>؟</li>
+<li>ما هي Branch؟</li>
+<li>ماذا يفعل <code>git push</code>؟</li>
+<li>لماذا نضع <code>.env</code> في <code>.gitignore</code>؟</li>
+<li>لماذا لا نستخدم <code>git reset --hard</code> كحل تلقائي؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>Git نظام Version Control محلي، وGitHub خدمة لاستضافة Repositories والتعاون.</li>
+<li>add تجهز التغييرات، commit تحفظ نقطة في التاريخ.</li>
+<li>تعرض حالة الملفات والتغييرات.</li>
+<li>تعرض الفروق في المحتوى.</li>
+<li>خط تطوير منفصل يسمح بالتجربة دون خلطها مباشرة بالنسخة الرئيسية.</li>
+<li>يرفع Commits المحلية إلى Remote.</li>
+<li>لأنه قد يحتوي Secrets لا يجب تتبعها أو رفعها.</li>
+<li>لأنه قد يلغي تغييرات غير محفوظة بشكل واسع.</li>
+</ol>
+</details>
+
+<h2>50. مهمة مشروع MyTasks</h2>
+
+<div class="exercise">
+<p>حوّل MyTasks إلى Git Repository منظمة:</p>
+<ul>
+<li>تأكد من وجود <code>index.html</code> و<code>style.css</code> و<code>script.js</code>.</li>
+<li>أنشئ <code>.gitignore</code> حتى لو لم تكن لديك Secrets بعد.</li>
+<li>أنشئ Commit مستقرة باسم مناسب.</li>
+<li>أنشئ Branch لتجربة ميزة Completed Tasks.</li>
+<li>لا تدمجها مع main قبل اختبارها.</li>
+</ul>
+</div>
+
+<h2>51. جسر إلى الدرس القادم</h2>
+
+<p>
+الآن أصبحت لديك مهارة مهمة جدًا: تستطيع حفظ نسخة تعمل قبل أي تجربة.
+في الدرس القادم سندخل بقوة إلى <strong>Python</strong> ونبدأ Variables وStrings وNumbers وLists وDictionaries، وهي الأساس الذي سنحتاجه لاحقًا في Backend وAutomation وAI.
+</p>
+
+<h2>52. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>Git</strong> → تتبع تاريخ المشروع.<br>
+<strong>GitHub</strong> → استضافة Repository على الإنترنت.<br>
+<strong>Repository</strong> → مشروع يتتبعه Git.<br>
+<strong>git status</strong> → حالة المشروع.<br>
+<strong>git diff</strong> → ما الذي تغير؟<br>
+<strong>git add</strong> → تجهيز التغييرات للـCommit.<br>
+<strong>git commit</strong> → نقطة محفوظة في التاريخ.<br>
+<strong>Branch</strong> → مساحة تطوير منفصلة.<br>
+<strong>Push</strong> → رفع Commits إلى Remote.<br>
+<strong>Pull</strong> → جلب التغييرات من Remote.<br>
+<strong>.gitignore</strong> → منع ملفات معينة من التتبع.<br>
+<strong>قاعدة Vibe Coding:</strong> Commit قبل التعديل الكبير، Diff بعده، Test قبل قبوله.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-4">الدرس السابق: Terminal</a>
+<a class="nav-btn nav-next" href="#lesson-6">الدرس التالي: أساسيات Python</a>
+</div>
+</article>

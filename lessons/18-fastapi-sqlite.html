@@ -1,0 +1,1579 @@
+<article class="lesson" id="lesson-18">
+<h1>الدرس الثامن عشر: FastAPI + SQLite — Backend حقيقية ببيانات دائمة</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> FastAPI CRUD + SQLite CRUD كل واحد بشكل مستقل.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم مسار Request من HTTP حتى SQLite ثم العودة كـResponse.</li>
+<li>فصل HTTP Layer عن Data Layer.</li>
+<li>ربط FastAPI بملف <code>database.py</code>.</li>
+<li>تهيئة Database عند بدء التطبيق.</li>
+<li>استخدام SQLite IDs الحقيقية بدل IDs مصنوعة في الذاكرة.</li>
+<li>تحويل SQLite Rows إلى Dictionaries قابلة للإرجاع كـJSON.</li>
+<li>إنشاء CRUD كاملة ودائمة لـMyTasks.</li>
+<li>إرجاع 404 عندما لا توجد Task.</li>
+<li>التحقق من العنوان قبل الكتابة إلى Database.</li>
+<li>اختبار Persistence بعد إعادة تشغيل Server.</li>
+<li>تشخيص الأخطاء عبر فصل Route عن Query.</li>
+<li>مراجعة تعديلات AI بحيث لا تخلط SQL داخل كل Route بلا داعٍ.</li>
+</ul>
+</div>
+
+<h2>1. أين وصلنا؟</h2>
+
+<p>لدينا من الدرس 16:</p>
+
+<pre><code>FastAPI
+GET
+POST
+PUT
+DELETE
+Pydantic
+HTTPException</code></pre>
+
+<p>ولدينا من الدرس 17:</p>
+
+<pre><code>SQLite
+CREATE TABLE
+INSERT
+SELECT
+UPDATE
+DELETE
+Parameterized Queries</code></pre>
+
+<p>الآن سنجمعهما.</p>
+
+<div class="flow">
+Client
+→ HTTP Request
+→ FastAPI Route
+→ database.py
+→ SQLite
+→ database.py
+→ FastAPI
+→ JSON Response
+</div>
+
+<h2>2. لماذا نفصل main.py عن database.py؟</h2>
+
+<p>
+نريد أن تكون مسؤولية كل File واضحة:
+</p>
+
+<table>
+<tr><th>الملف</th><th>المسؤولية</th></tr>
+<tr><td><code>main.py</code></td><td>HTTP Routes وValidation وStatus Codes.</td></tr>
+<tr><td><code>database.py</code></td><td>الاتصال بـSQLite وتنفيذ SQL.</td></tr>
+</table>
+
+<div class="checkpoint">
+Route لا يجب أن تعرف كل تفاصيل SQL، وDatabase Layer لا يجب أن تعرف HTTP Status Codes.
+</div>
+
+<h2>3. البنية الجديدة</h2>
+
+<pre><code>mytasks-api/
+├── .venv/
+├── main.py
+├── database.py
+├── tasks.db
+├── requirements.txt
+└── .gitignore</code></pre>
+
+<p>
+ملف <code>tasks.db</code> سيظهر بعد تشغيل الكود الذي ينشئ Database.
+</p>
+
+<h2>4. ابدأ من Git Checkpoint</h2>
+
+<pre><code>git status
+git add .
+git commit -m "Checkpoint before SQLite integration"</code></pre>
+
+<p>
+الربط بين طبقتين تعديل مهم، لذلك نريد نقطة رجوع.
+</p>
+
+<h2>5. database.py — Imports</h2>
+
+<pre><code>import sqlite3
+from pathlib import Path</code></pre>
+
+<p>
+<code>sqlite3</code> مدمجة مع Python، و<code>Path</code> تساعدنا على تثبيت مكان Database.
+</p>
+
+<h2>6. Path ثابتة بالنسبة للملف</h2>
+
+<pre><code>BASE_DIR = Path(__file__).resolve().parent
+
+DB_PATH = BASE_DIR / "tasks.db"</code></pre>
+
+<p>
+هذا أفضل من الاعتماد فقط على:
+</p>
+
+<pre><code>"tasks.db"</code></pre>
+
+<p>
+لأن Current Working Directory قد تتغير حسب مكان تشغيل الأمر.
+</p>
+
+<h2>7. get_connection()</h2>
+
+<pre><code>def get_connection():
+    connection = sqlite3.connect(
+        DB_PATH
+    )
+
+    connection.row_factory = (
+        sqlite3.Row
+    )
+
+    return connection</code></pre>
+
+<p>
+كل عملية Database ستطلب Connection خاصة بها.
+</p>
+
+<h2>8. لماذا row_factory؟</h2>
+
+<p>
+بدونها قد تكون Row:
+</p>
+
+<pre><code>(1, "Learn SQLite", 0)</code></pre>
+
+<p>ومع:</p>
+
+<pre><code>sqlite3.Row</code></pre>
+
+<p>يمكننا قراءة:</p>
+
+<pre><code>row["id"]
+row["title"]
+row["done"]</code></pre>
+
+<h2>9. row_to_task()</h2>
+
+<p>
+سنحول Row إلى Dictionary واضحة:
+</p>
+
+<pre><code>def row_to_task(row):
+    return {
+        "id": row["id"],
+        "title": row["title"],
+        "done": bool(row["done"])
+    }</code></pre>
+
+<p>
+وهكذا تتحول:
+</p>
+
+<pre><code>0 → False
+1 → True</code></pre>
+
+<h2>10. create_table()</h2>
+
+<pre><code>def create_table():
+    connection = get_connection()
+
+    connection.execute("""
+    CREATE TABLE IF NOT EXISTS tasks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        done INTEGER NOT NULL DEFAULT 0
+    )
+    """)
+
+    connection.commit()
+    connection.close()</code></pre>
+
+<h2>11. لماذا execute مباشرة على connection؟</h2>
+
+<p>
+يمكن استخدام Cursor كما تعلمنا، ويمكن أيضًا تنفيذ Query مباشرة على Connection في sqlite3.
+سنستخدم الأسلوب الأبسط حيث يناسب.
+</p>
+
+<h2>12. create_task()</h2>
+
+<pre><code>def create_task(title):
+    connection = get_connection()
+
+    cursor = connection.execute(
+        """
+        INSERT INTO tasks (title, done)
+        VALUES (?, 0)
+        """,
+        (title,)
+    )
+
+    connection.commit()
+
+    task_id = cursor.lastrowid
+
+    connection.close()
+
+    return get_task(task_id)</code></pre>
+
+<h2>13. لماذا نعيد get_task(task_id)؟</h2>
+
+<p>
+نريد أن ترجع Function Task كاملة كما أصبحت محفوظة في Database:
+</p>
+
+<pre><code>{
+  "id": 7,
+  "title": "Learn SQLite",
+  "done": false
+}</code></pre>
+
+<p>
+ولا نريد من Route أن تبني Response يدويًا من تخمينات.
+</p>
+
+<h2>14. get_tasks()</h2>
+
+<pre><code>def get_tasks():
+    connection = get_connection()
+
+    rows = connection.execute(
+        """
+        SELECT id, title, done
+        FROM tasks
+        ORDER BY id
+        """
+    ).fetchall()
+
+    connection.close()
+
+    return [
+        row_to_task(row)
+        for row in rows
+    ]</code></pre>
+
+<h2>15. get_task()</h2>
+
+<pre><code>def get_task(task_id):
+    connection = get_connection()
+
+    row = connection.execute(
+        """
+        SELECT id, title, done
+        FROM tasks
+        WHERE id = ?
+        """,
+        (task_id,)
+    ).fetchone()
+
+    connection.close()
+
+    if row is None:
+        return None
+
+    return row_to_task(row)</code></pre>
+
+<h2>16. update_task()</h2>
+
+<pre><code>def update_task(
+    task_id,
+    title,
+    done
+):
+    connection = get_connection()
+
+    cursor = connection.execute(
+        """
+        UPDATE tasks
+        SET title = ?, done = ?
+        WHERE id = ?
+        """,
+        (
+            title,
+            int(done),
+            task_id
+        )
+    )
+
+    connection.commit()
+
+    updated = cursor.rowcount > 0
+
+    connection.close()
+
+    if not updated:
+        return None
+
+    return get_task(task_id)</code></pre>
+
+<h2>17. delete_task()</h2>
+
+<pre><code>def delete_task(task_id):
+    connection = get_connection()
+
+    cursor = connection.execute(
+        """
+        DELETE FROM tasks
+        WHERE id = ?
+        """,
+        (task_id,)
+    )
+
+    connection.commit()
+
+    deleted = cursor.rowcount > 0
+
+    connection.close()
+
+    return deleted</code></pre>
+
+<h2>18. database.py كاملة</h2>
+
+<pre><code>import sqlite3
+from pathlib import Path
+
+
+BASE_DIR = Path(
+    __file__
+).resolve().parent
+
+DB_PATH = (
+    BASE_DIR / "tasks.db"
+)
+
+
+def get_connection():
+    connection = sqlite3.connect(
+        DB_PATH
+    )
+
+    connection.row_factory = (
+        sqlite3.Row
+    )
+
+    return connection
+
+
+def row_to_task(row):
+    return {
+        "id": row["id"],
+        "title": row["title"],
+        "done": bool(row["done"])
+    }
+
+
+def create_table():
+    connection = get_connection()
+
+    connection.execute("""
+    CREATE TABLE IF NOT EXISTS tasks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        done INTEGER NOT NULL DEFAULT 0
+    )
+    """)
+
+    connection.commit()
+    connection.close()
+
+
+def create_task(title):
+    connection = get_connection()
+
+    cursor = connection.execute(
+        """
+        INSERT INTO tasks (title, done)
+        VALUES (?, 0)
+        """,
+        (title,)
+    )
+
+    connection.commit()
+
+    task_id = cursor.lastrowid
+
+    connection.close()
+
+    return get_task(task_id)
+
+
+def get_tasks():
+    connection = get_connection()
+
+    rows = connection.execute(
+        """
+        SELECT id, title, done
+        FROM tasks
+        ORDER BY id
+        """
+    ).fetchall()
+
+    connection.close()
+
+    return [
+        row_to_task(row)
+        for row in rows
+    ]
+
+
+def get_task(task_id):
+    connection = get_connection()
+
+    row = connection.execute(
+        """
+        SELECT id, title, done
+        FROM tasks
+        WHERE id = ?
+        """,
+        (task_id,)
+    ).fetchone()
+
+    connection.close()
+
+    if row is None:
+        return None
+
+    return row_to_task(row)
+
+
+def update_task(
+    task_id,
+    title,
+    done
+):
+    connection = get_connection()
+
+    cursor = connection.execute(
+        """
+        UPDATE tasks
+        SET title = ?, done = ?
+        WHERE id = ?
+        """,
+        (
+            title,
+            int(done),
+            task_id
+        )
+    )
+
+    connection.commit()
+
+    updated = (
+        cursor.rowcount > 0
+    )
+
+    connection.close()
+
+    if not updated:
+        return None
+
+    return get_task(task_id)
+
+
+def delete_task(task_id):
+    connection = get_connection()
+
+    cursor = connection.execute(
+        """
+        DELETE FROM tasks
+        WHERE id = ?
+        """,
+        (task_id,)
+    )
+
+    connection.commit()
+
+    deleted = (
+        cursor.rowcount > 0
+    )
+
+    connection.close()
+
+    return deleted</code></pre>
+
+<h2>19. الآن main.py</h2>
+
+<p>نحتاج:</p>
+
+<pre><code>FastAPI
+HTTPException
+BaseModel
+database</code></pre>
+
+<p>
+وسنضيف تهيئة Table عند بدء التطبيق.
+</p>
+
+<h2>20. لماذا تهيئة Table عند Startup؟</h2>
+
+<p>
+نريد أن نتأكد قبل استقبال Requests أن:
+</p>
+
+<pre><code>tasks table exists</code></pre>
+
+<p>
+بدل انتظار أول Request ثم اكتشاف أن Table مفقودة.
+</p>
+
+<h2>21. Lifespan — الفكرة فقط</h2>
+
+<p>
+FastAPI لديها آلية لتشغيل Setup عند بدء التطبيق وCleanup عند الإغلاق.
+</p>
+
+<p>
+سنستخدمها الآن فقط لتشغيل:
+</p>
+
+<pre><code>database.create_table()</code></pre>
+
+<h2>22. Imports الخاصة بالـlifespan</h2>
+
+<pre><code>from contextlib import (
+    asynccontextmanager
+)</code></pre>
+
+<h2>23. Lifespan Function</h2>
+
+<pre><code>@asynccontextmanager
+async def lifespan(app: FastAPI):
+    database.create_table()
+
+    yield</code></pre>
+
+<p>
+الكود قبل <code>yield</code> يعمل عند Startup.
+</p>
+
+<h2>24. ربط Lifespan بالتطبيق</h2>
+
+<pre><code>app = FastAPI(
+    lifespan=lifespan
+)</code></pre>
+
+<div class="note">
+نستخدم <code>async</code> هنا لأن Lifespan API مصممة بهذا الشكل. لن ندخل الآن في Async Programming بالتفصيل.
+</div>
+
+<h2>25. Pydantic Models</h2>
+
+<pre><code>class TaskCreate(BaseModel):
+    title: str
+
+
+class TaskUpdate(BaseModel):
+    title: str
+    done: bool</code></pre>
+
+<p>
+هذه تصف Request Body، ولا تصف Table نفسها.
+</p>
+
+<h2>26. GET /tasks</h2>
+
+<pre><code>@app.get("/tasks")
+def get_tasks():
+    return database.get_tasks()</code></pre>
+
+<p>
+Route أصبحت صغيرة جدًا.
+</p>
+
+<div class="success">
+هذه علامة جيدة: HTTP Layer تنسق، وData Layer تنفذ SQL.
+</div>
+
+<h2>27. GET /tasks/{task_id}</h2>
+
+<pre><code>@app.get("/tasks/{task_id}")
+def get_task(task_id: int):
+    task = database.get_task(
+        task_id
+    )
+
+    if task is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    return task</code></pre>
+
+<h2>28. أين يجب أن تكون 404؟</h2>
+
+<p>
+في <code>main.py</code> لأن:
+</p>
+
+<pre><code>404</code></pre>
+
+<p>
+مفهوم HTTP.
+</p>
+
+<p>
+أما <code>database.py</code> فتعيد:
+</p>
+
+<pre><code>None</code></pre>
+
+<p>
+إذا لم تجد Row.
+</p>
+
+<h2>29. POST /tasks</h2>
+
+<pre><code>@app.post(
+    "/tasks",
+    status_code=201
+)
+def create_task(
+    data: TaskCreate
+):
+    title = data.title.strip()
+
+    if not title:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Title cannot be empty"
+            )
+        )
+
+    return database.create_task(
+        title
+    )</code></pre>
+
+<h2>30. أين Validation؟</h2>
+
+<p>
+لدينا مستويان:
+</p>
+
+<div class="flow">
+Pydantic → Type Validation
+<br>
+Route → Business Validation
+<br>
+SQLite → Data Constraints
+</div>
+
+<h2>31. PUT /tasks/{id}</h2>
+
+<pre><code>@app.put("/tasks/{task_id}")
+def update_task(
+    task_id: int,
+    data: TaskUpdate
+):
+    title = data.title.strip()
+
+    if not title:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Title cannot be empty"
+            )
+        )
+
+    task = database.update_task(
+        task_id,
+        title,
+        data.done
+    )
+
+    if task is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    return task</code></pre>
+
+<h2>32. DELETE /tasks/{id}</h2>
+
+<pre><code>@app.delete("/tasks/{task_id}")
+def delete_task(task_id: int):
+    deleted = database.delete_task(
+        task_id
+    )
+
+    if not deleted:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    return {
+        "message": "Task deleted"
+    }</code></pre>
+
+<h2>33. main.py كاملة</h2>
+
+<pre><code>from contextlib import (
+    asynccontextmanager
+)
+
+from fastapi import (
+    FastAPI,
+    HTTPException
+)
+from pydantic import BaseModel
+
+import database
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    database.create_table()
+
+    yield
+
+
+app = FastAPI(
+    lifespan=lifespan
+)
+
+
+class TaskCreate(BaseModel):
+    title: str
+
+
+class TaskUpdate(BaseModel):
+    title: str
+    done: bool
+
+
+@app.get("/")
+def root():
+    return {
+        "message":
+            "MyTasks API is running"
+    }
+
+
+@app.get("/tasks")
+def get_tasks():
+    return database.get_tasks()
+
+
+@app.get("/tasks/{task_id}")
+def get_task(task_id: int):
+    task = database.get_task(
+        task_id
+    )
+
+    if task is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    return task
+
+
+@app.post(
+    "/tasks",
+    status_code=201
+)
+def create_task(
+    data: TaskCreate
+):
+    title = data.title.strip()
+
+    if not title:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Title cannot be empty"
+            )
+        )
+
+    return database.create_task(
+        title
+    )
+
+
+@app.put("/tasks/{task_id}")
+def update_task(
+    task_id: int,
+    data: TaskUpdate
+):
+    title = data.title.strip()
+
+    if not title:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Title cannot be empty"
+            )
+        )
+
+    task = database.update_task(
+        task_id,
+        title,
+        data.done
+    )
+
+    if task is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    return task
+
+
+@app.delete("/tasks/{task_id}")
+def delete_task(task_id: int):
+    deleted = database.delete_task(
+        task_id
+    )
+
+    if not deleted:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    return {
+        "message": "Task deleted"
+    }</code></pre>
+
+<h2>34. تشغيل المشروع</h2>
+
+<p>فعّل Environment، ثم:</p>
+
+<pre><code>fastapi dev main.py</code></pre>
+
+<p>وافتح:</p>
+
+<pre><code>http://127.0.0.1:8000/docs</code></pre>
+
+<h2>35. أول اختبار: GET</h2>
+
+<pre><code>GET /tasks</code></pre>
+
+<p>
+في أول تشغيل قد تعود:
+</p>
+
+<pre><code>[]</code></pre>
+
+<h2>36. ثاني اختبار: POST</h2>
+
+<p>أرسل:</p>
+
+<pre><code>{
+  "title": "Learn SQLite Integration"
+}</code></pre>
+
+<p>المتوقع:</p>
+
+<pre><code>{
+  "id": 1,
+  "title": "Learn SQLite Integration",
+  "done": false
+}</code></pre>
+
+<h2>37. أضف Task ثانية</h2>
+
+<pre><code>{
+  "title": "Build Persistent API"
+}</code></pre>
+
+<p>
+Database تعطي ID جديدة تلقائيًا.
+</p>
+
+<h2>38. اختبار GET واحدة</h2>
+
+<pre><code>GET /tasks/1</code></pre>
+
+<p>
+المفترض أن تعيد Task الأولى.
+</p>
+
+<h2>39. اختبار 404</h2>
+
+<pre><code>GET /tasks/999</code></pre>
+
+<p>المتوقع:</p>
+
+<pre><code>404</code></pre>
+
+<p>مع:</p>
+
+<pre><code>{
+  "detail": "Task not found"
+}</code></pre>
+
+<h2>40. اختبار PUT</h2>
+
+<pre><code>PUT /tasks/1</code></pre>
+
+<p>Body:</p>
+
+<pre><code>{
+  "title": "Learn FastAPI + SQLite",
+  "done": true
+}</code></pre>
+
+<h2>41. اختبار DELETE</h2>
+
+<pre><code>DELETE /tasks/2</code></pre>
+
+<p>
+ثم:
+</p>
+
+<pre><code>GET /tasks</code></pre>
+
+<p>
+يجب ألا تظهر Task المحذوفة.
+</p>
+
+<h2>42. أهم اختبار: Persistence</h2>
+
+<p>
+بعد إنشاء عدة Tasks:
+</p>
+
+<ol>
+<li>أوقف Server بـ<code>Ctrl + C</code>.</li>
+<li>شغلها من جديد.</li>
+<li>افتح <code>/docs</code>.</li>
+<li>نفذ <code>GET /tasks</code>.</li>
+</ol>
+
+<p>
+يجب أن تبقى البيانات.
+</p>
+
+<div class="checkpoint">
+إذا بقيت Tasks بعد Restart، فقد نجح الانتقال من In-memory Backend إلى Persistent Backend.
+</div>
+
+<h2>43. أين توجد البيانات الآن؟</h2>
+
+<p>
+في:
+</p>
+
+<pre><code>tasks.db</code></pre>
+
+<p>
+وليس في:
+</p>
+
+<pre><code>tasks = []</code></pre>
+
+<h2>44. حذف List القديمة</h2>
+
+<div class="warning">
+بعد الانتقال إلى SQLite، لا تحتفظ بـList مؤقتة ثانية كمصدر بيانات موازٍ. وجود مصدرين للحقيقة سيخلق Bugs.
+</div>
+
+<h2>45. Source of Truth</h2>
+
+<p>
+الآن:
+</p>
+
+<div class="flow">
+SQLite = Source of Truth
+</div>
+
+<p>
+FastAPI تقرأ وتكتب فيها عبر <code>database.py</code>.
+</p>
+
+<h2>46. لماذا Route لا تحتوي SQL؟</h2>
+
+<p>يمكن تقنيًا كتابة:</p>
+
+<pre><code>@app.get("/tasks")
+def get_tasks():
+    connection = sqlite3.connect(...)
+    ...
+</code></pre>
+
+<p>
+لكن مع كل Route سيتكرر:
+</p>
+
+<ul>
+<li>Connection.</li>
+<li>SQL.</li>
+<li>Conversion.</li>
+<li>Close.</li>
+</ul>
+
+<p>
+ويصبح Main مزدحمًا.
+</p>
+
+<h2>47. قاعدة الفصل</h2>
+
+<div class="flow">
+main.py
+→ ماذا تريد HTTP؟
+<br><br>
+database.py
+→ كيف نقرأ/نكتب البيانات؟
+</div>
+
+<h2>48. ماذا عن Business Logic الأكبر؟</h2>
+
+<p>
+لاحقًا، إذا أصبح المشروع كبيرًا، قد نضيف Layer أخرى للمنطق.
+</p>
+
+<p>
+لكن حاليًا:
+</p>
+
+<pre><code>main.py + database.py</code></pre>
+
+<p>
+كافيتان.
+</p>
+
+<div class="warning">
+لا نضيف Service/Repository Layers لمجرد أن AI تقترح Architecture أكبر.
+</div>
+
+<h2>49. هل Raw sqlite3 مناسبة؟</h2>
+
+<p>
+نعم للتعلم والمشروع الحالي.
+FastAPI لا تجبرك على ORM معينة.
+</p>
+
+<p>
+لاحقًا يمكن استخدام أدوات مثل SQLModel أو SQLAlchemy عندما يصبح ذلك مفيدًا، لكننا الآن نريد فهم SQL مباشرة.
+</p>
+
+<h2>50. Error Boundary بين الطبقتين</h2>
+
+<p>
+إذا:
+</p>
+
+<pre><code>database.get_task(5)</code></pre>
+
+<p>
+لم تجد Row، تعيد:
+</p>
+
+<pre><code>None</code></pre>
+
+<p>
+ثم HTTP Layer تحول ذلك إلى:
+</p>
+
+<pre><code>404</code></pre>
+
+<p>
+هذا فصل مفهوم وواضح.
+</p>
+
+<h2>51. لا تجعل database.py ترفع HTTPException</h2>
+
+<p>يفضل ألا تكتب:</p>
+
+<pre><code>raise HTTPException(
+    status_code=404
+)</code></pre>
+
+<p>
+داخل Data Layer.
+</p>
+
+<p>
+لأن Database Layer قد تُستخدم لاحقًا من Script ليست HTTP أصلًا.
+</p>
+
+<h2>52. Debugging: 500 بعد الربط</h2>
+
+<p>
+افتح Terminal Server واقرأ Traceback.
+حدد هل المشكلة:
+</p>
+
+<ul>
+<li>في Route.</li>
+<li>في Import.</li>
+<li>في SQL.</li>
+<li>في Database Path.</li>
+<li>في Conversion.</li>
+</ul>
+
+<h2>53. Debugging: no such table</h2>
+
+<p>
+إذا ظهر:
+</p>
+
+<pre><code>no such table: tasks</code></pre>
+
+<p>افحص:</p>
+
+<ul>
+<li>هل Lifespan تعمل؟</li>
+<li>هل <code>create_table()</code> تُستدعى؟</li>
+<li>هل تستخدم نفس <code>tasks.db</code>؟</li>
+</ul>
+
+<h2>54. Debugging: لدي tasks.db مرتان</h2>
+
+<p>
+اطبع مؤقتًا:
+</p>
+
+<pre><code>print(DB_PATH)</code></pre>
+
+<p>
+وتأكد أن Database Layer تستخدم File المقصودة.
+</p>
+
+<p>
+استخدام <code>Path(__file__)</code> يقلل هذه المشكلة.
+</p>
+
+<h2>55. Debugging: POST تعطي 500</h2>
+
+<p>
+اختبر <code>database.create_task()</code> وحدها من Python إن لزم.
+</p>
+
+<p>
+إذا فشلت خارج FastAPI أيضًا، فالمشكلة Data Layer وليست HTTP.
+</p>
+
+<h2>56. Debugging Layer by Layer</h2>
+
+<div class="flow">
+/docs Request
+→ Route receives data?
+→ database function called?
+→ SQL succeeds?
+→ Row returned?
+→ JSON response?
+</div>
+
+<h2>57. Debugging باستخدام مؤقت print()</h2>
+
+<p>في Route:</p>
+
+<pre><code>print(
+    "creating title:",
+    title
+)</code></pre>
+
+<p>وفي Database:</p>
+
+<pre><code>print(
+    "database path:",
+    DB_PATH
+)</code></pre>
+
+<p>
+احذف Logs المؤقتة بعد التشخيص.
+</p>
+
+<h2>58. Validation قبل Database</h2>
+
+<p>
+لا ترسل:
+</p>
+
+<pre><code>"   "</code></pre>
+
+<p>
+إلى SQL ثم تحاول إصلاحها هناك.
+</p>
+
+<p>
+في Route:
+</p>
+
+<pre><code>title = data.title.strip()
+
+if not title:
+    ...
+</code></pre>
+
+<h2>59. Database Constraints كطبقة إضافية</h2>
+
+<p>
+حتى مع Validation، Table تحتوي:
+</p>
+
+<pre><code>title TEXT NOT NULL</code></pre>
+
+<p>
+وهذا جيد لأن صحة البيانات لا تعتمد على Frontend فقط.
+</p>
+
+<h2>60. Security: SQL Parameters ما زالت ضرورية</h2>
+
+<p>
+FastAPI Validation لا تعني أننا نستطيع بناء SQL بالـStrings.
+</p>
+
+<p>استمر في:</p>
+
+<pre><code>WHERE id = ?</code></pre>
+
+<p>و:</p>
+
+<pre><code>(task_id,)</code></pre>
+
+<h2>61. لا تفتح Connection عالمية الآن</h2>
+
+<p>
+في نسختنا البسيطة، كل Database Function:
+</p>
+
+<ol>
+<li>تفتح Connection.</li>
+<li>تنفذ العملية.</li>
+<li>تغلق Connection.</li>
+</ol>
+
+<p>
+هذا واضح وآمن نسبيًا للتعلم.
+</p>
+
+<h2>62. لماذا لا نضيف ORM؟</h2>
+
+<p>
+لأن هدفنا الآن فهم:
+</p>
+
+<div class="flow">
+Route → Function → SQL → Row → Response
+</div>
+
+<p>
+إذا أخفينا SQL تحت ORM مبكرًا، ستعرف الأوامر دون فهم ما يجري تحتها.
+</p>
+
+<h2>63. API Contract لم تتغير</h2>
+
+<p>
+Frontend المستقبلية لا يهمها أننا انتقلنا من List إلى SQLite إذا بقي Contract كما هي:
+</p>
+
+<pre><code>GET /tasks
+POST /tasks
+PUT /tasks/{id}
+DELETE /tasks/{id}</code></pre>
+
+<div class="success">
+هذا مثال مهم على Abstraction: التخزين تغير، لكن Client لا تحتاج أن تعرف تفاصيله.
+</div>
+
+<h2>64. اختبار عدم كسر Contract</h2>
+
+<p>
+قارن Response قبل وبعد SQLite.
+</p>
+
+<p>
+يجب أن تبقى Fields:
+</p>
+
+<pre><code>id
+title
+done</code></pre>
+
+<h2>65. Test Matrix</h2>
+
+<table>
+<tr><th>Request</th><th>Expected</th></tr>
+<tr><td>GET /tasks</td><td>200 + Array</td></tr>
+<tr><td>POST valid</td><td>201 + Task</td></tr>
+<tr><td>POST empty</td><td>400</td></tr>
+<tr><td>GET existing id</td><td>200</td></tr>
+<tr><td>GET missing id</td><td>404</td></tr>
+<tr><td>PUT existing</td><td>200 + updated Task</td></tr>
+<tr><td>PUT missing</td><td>404</td></tr>
+<tr><td>DELETE existing</td><td>200</td></tr>
+<tr><td>DELETE missing</td><td>404</td></tr>
+<tr><td>Restart + GET</td><td>Data still exists</td></tr>
+</table>
+
+<h2>66. Prompt جيد للربط بين FastAPI وSQLite</h2>
+
+<pre><code>Context:
+I have a working FastAPI CRUD
+and a separate sqlite3 database module.
+
+Goal:
+Connect the existing routes to database.py.
+
+Scope:
+- main.py
+- database.py only
+
+Constraints:
+- use raw sqlite3
+- no ORM
+- preserve API field names
+- use parameterized SQL
+- do not add authentication
+- do not add extra architecture layers
+- database.py must not import HTTPException
+
+Tests:
+- CRUD works
+- 404 works
+- empty title rejected
+- data survives server restart
+
+Before coding:
+show the data flow and files to change.</code></pre>
+
+<h2>67. Prompt لمراجعة Data Layer</h2>
+
+<pre><code>Review database.py only.
+
+Check:
+1. every connection is closed
+2. writes call commit
+3. SQL values are parameterized
+4. UPDATE and DELETE have WHERE
+5. missing rows return None/False clearly
+6. row conversion is consistent
+7. no HTTP-specific code is inside this file
+
+Do not introduce an ORM.</code></pre>
+
+<h2>68. Prompt لمراجعة Route</h2>
+
+<pre><code>Review this FastAPI route.
+
+Check:
+- validation
+- correct database function call
+- 404 handling
+- status code
+- API response shape
+- no raw SQL inside the route
+
+Suggest the smallest correction only.</code></pre>
+
+<h2>69. Prompt Debugging</h2>
+
+<pre><code>My FastAPI + SQLite endpoint fails.
+
+Request:
+[paste]
+
+Response:
+[paste]
+
+Server traceback:
+[paste]
+
+DB_PATH:
+[paste]
+
+Relevant route:
+[paste]
+
+Relevant database function:
+[paste]
+
+Please trace:
+Request → Route → database function → SQL → result
+
+Identify the first failing point.
+Do not rewrite both files unless necessary.</code></pre>
+
+<h2>70. تمرين سهل</h2>
+
+<div class="exercise">
+اربط فقط:
+<pre><code>GET /tasks</code></pre>
+بـ:
+<pre><code>database.get_tasks()</code></pre>
+واختبر أن Response تأتي من SQLite فعلًا.
+</div>
+
+<h2>71. تمرين POST</h2>
+
+<div class="exercise">
+اربط:
+<pre><code>POST /tasks</code></pre>
+بـ:
+<pre><code>database.create_task(title)</code></pre>
+ثم أوقف Server وشغلها وتأكد أن Task ما زالت موجودة.
+</div>
+
+<h2>72. تمرين 404</h2>
+
+<div class="exercise">
+اجعل:
+<pre><code>database.get_task(999)</code></pre>
+تعيد <code>None</code>، ثم Route تحولها إلى <code>404</code>.
+</div>
+
+<h2>73. تحدٍّ</h2>
+
+<div class="exercise">
+نفذ CRUD كاملة، ثم احذف أي:
+<pre><code>tasks = []</code></pre>
+من Backend.
+تأكد أن SQLite هي Source of Truth الوحيدة.
+</div>
+
+<h2>74. تحدٍّ Debugging</h2>
+
+<div class="exercise">
+غيّر اسم Database مؤقتًا إلى:
+<pre><code>other.db</code></pre>
+ولاحظ أن البيانات «اختفت».
+استخدم <code>DB_PATH</code> لتفسير ما حدث، ثم أعد الاسم الصحيح.
+</div>
+
+<h2>75. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>ما الفرق بين دور main.py وdatabase.py؟</li>
+<li>لماذا نستخدم row_factory؟</li>
+<li>لماذا نحول done إلى bool قبل Response؟</li>
+<li>أين نضع 404؟</li>
+<li>لماذا لا يجب أن تستورد database.py HTTPException؟</li>
+<li>ما معنى Source of Truth؟</li>
+<li>كيف نثبت أن Persistence تعمل؟</li>
+<li>لماذا نحافظ على API Contract نفسها عند تغيير Storage؟</li>
+<li>لماذا Parameterized Queries ما زالت مهمة؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>main.py تتعامل مع HTTP، وdatabase.py مع SQLite/SQL.</li>
+<li>للوصول إلى Columns بالأسماء بدل Indices فقط.</li>
+<li>حتى تعود API بقيمة Boolean مفهومة بدل 0/1.</li>
+<li>في HTTP Layer داخل Route.</li>
+<li>حتى تبقى Data Layer مستقلة عن Web Framework.</li>
+<li>المصدر الأساسي والوحيد الموثوق للبيانات الحالية.</li>
+<li>ننشيء بيانات، نوقف Server، نعيد تشغيلها، ثم نجلب البيانات.</li>
+<li>حتى لا تنكسر Clients لمجرد تغيير طريقة التخزين الداخلية.</li>
+<li>لفصل Values عن SQL وتقليل خطر SQL Injection.</li>
+</ol>
+</details>
+
+<h2>76. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>حوّل مشروع <code>mytasks-api</code> من In-memory إلى SQLite بالكامل.</p>
+
+<p>البنية:</p>
+
+<pre><code>mytasks-api/
+├── .venv/
+├── main.py
+├── database.py
+├── tasks.db
+├── requirements.txt
+└── .gitignore</code></pre>
+
+<p>الشروط:</p>
+<ul>
+<li>FastAPI Routes في main.py.</li>
+<li>كل SQL في database.py.</li>
+<li>SQLite هي Source of Truth الوحيدة.</li>
+<li>IDs من Database.</li>
+<li>Parameterized Queries.</li>
+<li>400 للعنوان الفارغ.</li>
+<li>404 للـid غير الموجودة.</li>
+<li>CRUD كاملة.</li>
+<li>Persistence بعد Restart.</li>
+<li>اختبار كل شيء في /docs.</li>
+</ul>
+
+<p>بعد نجاح جميع الاختبارات:</p>
+
+<pre><code>git add .
+git commit -m "Connect MyTasks FastAPI to SQLite"</code></pre>
+</div>
+
+
+<h2>اختبار آلي تمهيدي — قبل أن يكبر المشروع</h2>
+<p>من هذه النقطة نضيف أول Test آلية صغيرة، ثم نتوسع في الدرس 26.</p>
+<pre><code>python -m pip install pytest httpx</code></pre>
+<p>أنشئ <code>tests/test_api_basic.py</code>:</p>
+<pre><code>from fastapi.testclient import TestClient
+from main import app
+
+
+def test_tasks_endpoint_works():
+    with TestClient(app) as client:
+        response = client.get(
+            "/tasks"
+        )
+
+    assert response.status_code == 200
+    assert isinstance(
+        response.json(),
+        list
+    )</code></pre>
+<pre><code>python -m pytest -v</code></pre>
+<div class="note">هذا تمهيد فقط. مع Authentication وPostgreSQL سنحتاج Fixtures وTest Database في الدرس 26.</div>
+
+<h2>77. جسر إلى الدرس القادم</h2>
+
+<p>
+Backend أصبحت الآن حقيقية:
+</p>
+
+<div class="flow">
+FastAPI + SQLite
+</div>
+
+<p>
+لكن الواجهة ما زالت HTML/JavaScript بسيطة.
+في الدرس القادم سنبدأ Frontend حديثة باستخدام:
+</p>
+
+<pre><code>React
+Components
+JSX
+Props
+useState
+Events
+Forms
+Lists
+</code></pre>
+
+<p>
+وسنفهم React أولًا بشكل مستقل قبل ربطها بـFastAPI.
+</p>
+
+<h2>78. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>HTTP Layer</strong> → Routes وValidation وStatus Codes.<br>
+<strong>Data Layer</strong> → SQLite وSQL.<br>
+<strong>database.py</strong> → المكان المركزي لعمليات Database.<br>
+<strong>row_factory</strong> → Rows قابلة للقراءة بأسماء Columns.<br>
+<strong>Lifespan</strong> → Setup عند بدء تطبيق FastAPI.<br>
+<strong>Source of Truth</strong> → المصدر الأساسي الموثوق للبيانات.<br>
+<strong>Persistence</strong> → البيانات تبقى بعد Restart.<br>
+<strong>API Contract</strong> → يمكن أن تبقى ثابتة رغم تغيير Storage داخليًا.<br>
+<strong>قاعدة Vibe Coding:</strong> عند ربط طبقتين، راجع كل Layer وحدها ثم اختبر المسار الكامل من Request إلى Database والعودة.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-17">الدرس السابق: SQLite وقواعد البيانات</a>
+<a class="nav-btn nav-next" href="#lesson-19">الدرس التالي: React من الصفر</a>
+</div>
+</article>

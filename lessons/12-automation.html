@@ -1,0 +1,1289 @@
+<article class="lesson" id="lesson-12">
+<h1>الدرس الثاني عشر: Automation وFile Organizer — أتمتة تنظيم الملفات بأمان</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> Python Basics وFunctions وFiles وExceptions وTerminal وGit.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم معنى Automation عمليًا.</li>
+<li>استخدام <code>pathlib.Path</code> للتعامل مع الملفات والمجلدات.</li>
+<li>عرض محتويات مجلد باستخدام <code>iterdir()</code>.</li>
+<li>التمييز بين File وDirectory.</li>
+<li>قراءة امتداد الملف باستخدام <code>suffix</code>.</li>
+<li>إنشاء مجلدات باستخدام <code>mkdir()</code>.</li>
+<li>تصنيف الملفات حسب النوع.</li>
+<li>نقل الملفات باستخدام <code>rename()</code>.</li>
+<li>التعامل مع ملفات بلا امتداد أو امتدادات غير معروفة.</li>
+<li>بناء وضع <strong>Dry Run</strong> لمعاينة التغييرات قبل تنفيذها.</li>
+<li>التعامل مع أخطاء النظام باستخدام <code>OSError</code>.</li>
+<li>مراجعة كود Automation الذي يقترحه AI من زاوية الأمان قبل تشغيله.</li>
+</ul>
+</div>
+
+<h2>1. ما معنى Automation؟</h2>
+
+<p>
+Automation تعني جعل البرنامج ينفذ مهمة متكررة بدل تنفيذها يدويًا.
+</p>
+
+<p>أمثلة:</p>
+
+<ul>
+<li>ترتيب الملفات داخل مجلد Downloads.</li>
+<li>إعادة تسمية مئات الصور.</li>
+<li>نسخ ملفات محددة إلى Backup.</li>
+<li>قراءة CSV وتحويله إلى تقرير.</li>
+<li>إرسال Requests إلى API بشكل متكرر.</li>
+</ul>
+
+<div class="checkpoint">
+أفضل مهام Automation للمبتدئ هي المهام المتكررة والواضحة والتي يمكن اختبارها على مجلد تجريبي صغير.
+</div>
+
+<h2>2. المشروع: File Organizer</h2>
+
+<p>
+نريد برنامجًا يقرأ مجلدًا مثل:
+</p>
+
+<pre><code>Downloads/</code></pre>
+
+<p>ويحوّل:</p>
+
+<pre><code>photo.jpg
+report.pdf
+notes.txt
+archive.zip
+presentation.pptx</code></pre>
+
+<p>إلى:</p>
+
+<pre><code>Downloads/
+├── Images/
+│   └── photo.jpg
+├── Documents/
+│   ├── report.pdf
+│   ├── notes.txt
+│   └── presentation.pptx
+└── Archives/
+    └── archive.zip</code></pre>
+
+<h2>3. لا تبدأ على Downloads الحقيقية</h2>
+
+<div class="danger">
+لا تختبر أول نسخة من Automation على مجلد مهم أو مليء بملفات شخصية. أنشئ مجلدًا تجريبيًا يحتوي على نسخ غير مهمة فقط.
+</div>
+
+<p>مثلًا:</p>
+
+<pre><code>organizer-test/
+├── photo.jpg
+├── report.pdf
+├── notes.txt
+├── archive.zip
+└── song.mp3</code></pre>
+
+<h2>4. pathlib</h2>
+
+<p>
+سنستخدم Module مدمجة في Python:
+</p>
+
+<pre><code>from pathlib import Path</code></pre>
+
+<p>
+لا تحتاج:
+</p>
+
+<pre><code>pip install pathlib</code></pre>
+
+<p>
+لأنها جزء من Standard Library.
+</p>
+
+<h2>5. إنشاء Path</h2>
+
+<pre><code>from pathlib import Path
+
+folder = Path("organizer-test")
+
+print(folder)</code></pre>
+
+<p>
+<code>Path</code> تمثل مسارًا لملف أو مجلد بطريقة أوضح من التعامل مع Strings فقط.
+</p>
+
+<h2>6. هل المجلد موجود؟</h2>
+
+<pre><code>if folder.exists():
+    print("Folder exists")
+else:
+    print("Folder not found")</code></pre>
+
+<h2>7. هل هو مجلد فعلًا؟</h2>
+
+<pre><code>if folder.is_dir():
+    print("This is a directory")</code></pre>
+
+<p>
+ويمكن فحص ملف:
+</p>
+
+<pre><code>file_path = Path("notes.txt")
+
+if file_path.is_file():
+    print("This is a file")</code></pre>
+
+<h2>8. عرض محتويات المجلد</h2>
+
+<pre><code>for item in folder.iterdir():
+    print(item)</code></pre>
+
+<p>
+<code>iterdir()</code> تمر على العناصر الموجودة مباشرة داخل المجلد.
+</p>
+
+<h2>9. عرض أسماء الملفات فقط</h2>
+
+<pre><code>for item in folder.iterdir():
+    print(item.name)</code></pre>
+
+<p>
+<code>name</code> تعيد اسم العنصر فقط.
+</p>
+
+<h2>10. تجاهل المجلدات</h2>
+
+<p>
+نريد الآن التعامل مع الملفات فقط:
+</p>
+
+<pre><code>for item in folder.iterdir():
+    if item.is_file():
+        print(item.name)</code></pre>
+
+<h2>11. امتداد الملف</h2>
+
+<pre><code>file_path = Path("photo.jpg")
+
+print(file_path.suffix)</code></pre>
+
+<p>النتيجة:</p>
+
+<pre><code>.jpg</code></pre>
+
+<h2>12. توحيد حالة الأحرف</h2>
+
+<p>
+قد يكون لدينا:
+</p>
+
+<pre><code>PHOTO.JPG
+photo.jpg</code></pre>
+
+<p>
+لذلك نستخدم:
+</p>
+
+<pre><code>extension = item.suffix.lower()</code></pre>
+
+<p>
+فتصبح:
+</p>
+
+<pre><code>.jpg</code></pre>
+
+<h2>13. ماذا عن ملف بلا امتداد؟</h2>
+
+<p>
+قد يكون:
+</p>
+
+<pre><code>README</code></pre>
+
+<p>
+في هذه الحالة:
+</p>
+
+<pre><code>item.suffix</code></pre>
+
+<p>قد تكون:</p>
+
+<pre><code>""</code></pre>
+
+<p>
+يجب أن نتعامل مع ذلك بدل افتراض أن كل File لها امتداد.
+</p>
+
+<h2>14. بناء Categories</h2>
+
+<p>سنستخدم Dictionary:</p>
+
+<pre><code>CATEGORIES = {
+    ".jpg": "Images",
+    ".jpeg": "Images",
+    ".png": "Images",
+
+    ".pdf": "Documents",
+    ".txt": "Documents",
+    ".docx": "Documents",
+    ".pptx": "Documents",
+
+    ".zip": "Archives",
+    ".rar": "Archives",
+
+    ".mp3": "Audio",
+    ".wav": "Audio"
+}</code></pre>
+
+<h2>15. اختيار Category</h2>
+
+<pre><code>extension = item.suffix.lower()
+
+category = CATEGORIES.get(
+    extension,
+    "Other"
+)</code></pre>
+
+<p>
+إذا لم نجد Extension، نضع الملف في:
+</p>
+
+<pre><code>Other</code></pre>
+
+<h2>16. لماذا get() مناسبة هنا؟</h2>
+
+<p>
+لأن Extension غير المعروفة ليست Error؛ هي حالة متوقعة.
+لذلك قيمة افتراضية مثل <code>"Other"</code> منطقية.
+</p>
+
+<h2>17. إنشاء مجلد Category</h2>
+
+<pre><code>destination_folder = folder / category</code></pre>
+
+<p>
+الرمز <code>/</code> مع Path يبني Path جديدة.
+</p>
+
+<p>مثال:</p>
+
+<pre><code>folder = Path("organizer-test")
+category = "Images"
+
+destination_folder = folder / category</code></pre>
+
+<p>النتيجة المنطقية:</p>
+
+<pre><code>organizer-test/Images</code></pre>
+
+<h2>18. mkdir()</h2>
+
+<pre><code>destination_folder.mkdir(
+    exist_ok=True
+)</code></pre>
+
+<p>
+<code>exist_ok=True</code> يعني: إذا كان المجلد موجودًا بالفعل، لا تعتبر ذلك خطأ.
+</p>
+
+<h2>19. parents=True</h2>
+
+<p>
+إذا احتجنا إنشاء مسار أبعد:
+</p>
+
+<pre><code>destination_folder.mkdir(
+    parents=True,
+    exist_ok=True
+)</code></pre>
+
+<p>
+<code>parents=True</code> تسمح بإنشاء المجلدات الأب غير الموجودة عند الحاجة.
+</p>
+
+<h2>20. بناء Destination File</h2>
+
+<pre><code>destination = (
+    destination_folder
+    / item.name
+)</code></pre>
+
+<p>
+إذا كان الملف:
+</p>
+
+<pre><code>photo.jpg</code></pre>
+
+<p>
+وCategory:
+</p>
+
+<pre><code>Images</code></pre>
+
+<p>
+فالوجهة تصبح:
+</p>
+
+<pre><code>organizer-test/Images/photo.jpg</code></pre>
+
+<h2>21. نقل الملف</h2>
+
+<pre><code>item.rename(destination)</code></pre>
+
+<p>
+هذا ينقل الملف من مكانه الحالي إلى Path الجديدة.
+</p>
+
+<div class="danger">
+هذه أول عملية تغير الملفات فعلًا. لا تنفذها قبل أن تتأكد من Source وDestination.
+</div>
+
+<h2>22. أول نسخة من Organizer</h2>
+
+<pre><code>from pathlib import Path
+
+CATEGORIES = {
+    ".jpg": "Images",
+    ".jpeg": "Images",
+    ".png": "Images",
+    ".pdf": "Documents",
+    ".txt": "Documents",
+    ".docx": "Documents",
+    ".pptx": "Documents",
+    ".zip": "Archives",
+    ".rar": "Archives",
+    ".mp3": "Audio",
+    ".wav": "Audio"
+}
+
+folder = Path("organizer-test")
+
+for item in folder.iterdir():
+    if not item.is_file():
+        continue
+
+    extension = item.suffix.lower()
+
+    category = CATEGORIES.get(
+        extension,
+        "Other"
+    )
+
+    destination_folder = (
+        folder / category
+    )
+
+    destination_folder.mkdir(
+        exist_ok=True
+    )
+
+    destination = (
+        destination_folder
+        / item.name
+    )
+
+    item.rename(destination)</code></pre>
+
+<h2>23. هل هذه النسخة آمنة بما يكفي؟</h2>
+
+<p>
+ليست بعد.
+هناك مشكلة مهمة:
+</p>
+
+<p>
+إذا كان الملف:
+</p>
+
+<pre><code>Images/photo.jpg</code></pre>
+
+<p>
+موجودًا بالفعل، ونحاول نقل ملف آخر بنفس الاسم، قد يحدث خطأ أو سلوك غير مرغوب حسب النظام والحالة.
+</p>
+
+<h2>24. فحص وجود Destination</h2>
+
+<pre><code>if destination.exists():
+    print(
+        "Skipped:",
+        item.name,
+        "- destination exists"
+    )
+    continue</code></pre>
+
+<div class="success">
+عند الشك، Skip أفضل من الكتابة فوق ملف موجود.
+</div>
+
+<h2>25. Dry Run — أهم فكرة في Automation</h2>
+
+<p>
+قبل نقل الملفات فعليًا، اجعل البرنامج يعرض ما <strong>سيفعله</strong> فقط.
+</p>
+
+<pre><code>DRY_RUN = True</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>if DRY_RUN:
+    print(
+        "Would move:",
+        item,
+        "->",
+        destination
+    )
+else:
+    item.rename(destination)</code></pre>
+
+<h2>26. لماذا Dry Run مهمة؟</h2>
+
+<div class="flow">
+Scan → Plan → Review → Execute
+</div>
+
+<p>
+هذه قاعدة ممتازة لأي Automation تتعامل مع:
+</p>
+
+<ul>
+<li>نقل الملفات.</li>
+<li>حذف الملفات.</li>
+<li>إعادة التسمية.</li>
+<li>تعديل كميات كبيرة من البيانات.</li>
+</ul>
+
+<h2>27. النسخة الآمنة مع Dry Run</h2>
+
+<pre><code>from pathlib import Path
+
+CATEGORIES = {
+    ".jpg": "Images",
+    ".jpeg": "Images",
+    ".png": "Images",
+    ".pdf": "Documents",
+    ".txt": "Documents",
+    ".docx": "Documents",
+    ".pptx": "Documents",
+    ".zip": "Archives",
+    ".rar": "Archives",
+    ".mp3": "Audio",
+    ".wav": "Audio"
+}
+
+DRY_RUN = True
+
+folder = Path("organizer-test")
+
+for item in folder.iterdir():
+    if not item.is_file():
+        continue
+
+    extension = item.suffix.lower()
+
+    category = CATEGORIES.get(
+        extension,
+        "Other"
+    )
+
+    destination_folder = (
+        folder / category
+    )
+
+    destination = (
+        destination_folder
+        / item.name
+    )
+
+    if destination.exists():
+        print(
+            "Skipped:",
+            item.name,
+            "- already exists"
+        )
+        continue
+
+    if DRY_RUN:
+        print(
+            "Would move:",
+            item.name,
+            "->",
+            destination
+        )
+        continue
+
+    destination_folder.mkdir(
+        exist_ok=True
+    )
+
+    item.rename(destination)</code></pre>
+
+<h2>28. متى نحول DRY_RUN إلى False؟</h2>
+
+<p>
+فقط بعد:
+</p>
+
+<ul>
+<li>اختبار مجلد تجريبي.</li>
+<li>قراءة كل Output.</li>
+<li>التأكد من Categories.</li>
+<li>التأكد أن Files لن تُستبدل.</li>
+<li>وجود Backup أو نسخ غير مهمة في البداية.</li>
+</ul>
+
+<p>ثم:</p>
+
+<pre><code>DRY_RUN = False</code></pre>
+
+<h2>29. فصل المنطق إلى Function</h2>
+
+<pre><code>def get_category(file_path):
+    extension = (
+        file_path.suffix.lower()
+    )
+
+    return CATEGORIES.get(
+        extension,
+        "Other"
+    )</code></pre>
+
+<p>
+الآن اختيار Category أصبح منفصلًا.
+</p>
+
+<h2>30. Function لبناء Destination</h2>
+
+<pre><code>def get_destination(
+    folder,
+    file_path
+):
+    category = get_category(
+        file_path
+    )
+
+    return (
+        folder
+        / category
+        / file_path.name
+    )</code></pre>
+
+<h2>31. Function لتنظيم File واحدة</h2>
+
+<pre><code>def organize_file(
+    folder,
+    file_path,
+    dry_run=True
+):
+    destination = get_destination(
+        folder,
+        file_path
+    )
+
+    if destination.exists():
+        print(
+            "Skipped:",
+            file_path.name
+        )
+        return
+
+    if dry_run:
+        print(
+            "Would move:",
+            file_path,
+            "->",
+            destination
+        )
+        return
+
+    destination.parent.mkdir(
+        exist_ok=True
+    )
+
+    file_path.rename(
+        destination
+    )</code></pre>
+
+<h2>32. لماذا destination.parent؟</h2>
+
+<p>
+إذا كانت:
+</p>
+
+<pre><code>destination =
+organizer-test/Images/photo.jpg</code></pre>
+
+<p>
+فإن:
+</p>
+
+<pre><code>destination.parent</code></pre>
+
+<p>هي:</p>
+
+<pre><code>organizer-test/Images</code></pre>
+
+<h2>33. Function لتنظيم المجلد</h2>
+
+<pre><code>def organize_folder(
+    folder,
+    dry_run=True
+):
+    for item in folder.iterdir():
+        if not item.is_file():
+            continue
+
+        organize_file(
+            folder,
+            item,
+            dry_run
+        )</code></pre>
+
+<h2>34. Main بسيطة</h2>
+
+<pre><code>folder = Path("organizer-test")
+
+organize_folder(
+    folder,
+    dry_run=True
+)</code></pre>
+
+<p>
+هذا يجعل Main واضحة جدًا.
+</p>
+
+<h2>35. ماذا لو المجلد غير موجود؟</h2>
+
+<pre><code>if not folder.exists():
+    print("Folder not found")
+    return</code></pre>
+
+<p>
+لكن <code>return</code> لا تستخدم مباشرة خارج Function.
+لذلك الأفضل وضع Main في Function.
+</p>
+
+<h2>36. main()</h2>
+
+<pre><code>def main():
+    folder = Path(
+        "organizer-test"
+    )
+
+    if not folder.exists():
+        print(
+            "Folder not found"
+        )
+        return
+
+    organize_folder(
+        folder,
+        dry_run=True
+    )
+
+
+main()</code></pre>
+
+<h2>37. النمط الشائع __name__</h2>
+
+<p>
+سترى كثيرًا:
+</p>
+
+<pre><code>if __name__ == "__main__":
+    main()</code></pre>
+
+<p>
+المعنى المبسط:
+شغّل <code>main()</code> عندما يتم تشغيل هذا الملف مباشرة.
+</p>
+
+<p>
+وسنستخدم هذا النمط من الآن فصاعدًا في Scripts منظمة.
+</p>
+
+<h2>38. نسخة منظمة كاملة</h2>
+
+<pre><code>from pathlib import Path
+
+
+CATEGORIES = {
+    ".jpg": "Images",
+    ".jpeg": "Images",
+    ".png": "Images",
+    ".pdf": "Documents",
+    ".txt": "Documents",
+    ".docx": "Documents",
+    ".pptx": "Documents",
+    ".zip": "Archives",
+    ".rar": "Archives",
+    ".mp3": "Audio",
+    ".wav": "Audio"
+}
+
+
+def get_category(file_path):
+    extension = (
+        file_path.suffix.lower()
+    )
+
+    return CATEGORIES.get(
+        extension,
+        "Other"
+    )
+
+
+def get_destination(
+    folder,
+    file_path
+):
+    category = get_category(
+        file_path
+    )
+
+    return (
+        folder
+        / category
+        / file_path.name
+    )
+
+
+def organize_file(
+    folder,
+    file_path,
+    dry_run=True
+):
+    destination = get_destination(
+        folder,
+        file_path
+    )
+
+    if destination.exists():
+        print(
+            "Skipped:",
+            file_path.name,
+            "- destination exists"
+        )
+        return
+
+    if dry_run:
+        print(
+            "Would move:",
+            file_path.name,
+            "->",
+            destination
+        )
+        return
+
+    destination.parent.mkdir(
+        exist_ok=True
+    )
+
+    file_path.rename(
+        destination
+    )
+
+    print(
+        "Moved:",
+        file_path.name
+    )
+
+
+def organize_folder(
+    folder,
+    dry_run=True
+):
+    for item in folder.iterdir():
+        if not item.is_file():
+            continue
+
+        organize_file(
+            folder,
+            item,
+            dry_run
+        )
+
+
+def main():
+    folder = Path(
+        "organizer-test"
+    )
+
+    if not folder.exists():
+        print(
+            "Folder not found"
+        )
+        return
+
+    organize_folder(
+        folder,
+        dry_run=True
+    )
+
+
+if __name__ == "__main__":
+    main()</code></pre>
+
+<h2>39. لماذا لا نستخدم os وshutil الآن؟</h2>
+
+<p>
+يمكن استخدامهما، لكن <code>pathlib</code> كافية لهذا المشروع وتبقي الكود أوضح للمبتدئ.
+</p>
+
+<p>
+لاحقًا قد نستخدم <code>shutil.move()</code> في حالات أكثر تعقيدًا.
+</p>
+
+<h2>40. Extension مزدوجة</h2>
+
+<p>
+ملف مثل:
+</p>
+
+<pre><code>archive.tar.gz</code></pre>
+
+<p>
+<code>suffix</code> تعيد غالبًا:
+</p>
+
+<pre><code>.gz</code></pre>
+
+<p>
+أما:
+</p>
+
+<pre><code>file_path.suffixes</code></pre>
+
+<p>فتعطي شيئًا مثل:</p>
+
+<pre><code>[".tar", ".gz"]</code></pre>
+
+<div class="note">
+لا نحتاج دعم كل الحالات الآن، لكن من المهم أن تعرف أن الامتداد قد يكون مركبًا.
+</div>
+
+<h2>41. ملفات مخفية</h2>
+
+<p>
+ملف مثل:
+</p>
+
+<pre><code>.gitignore</code></pre>
+
+<p>
+ليس من الجيد نقله عشوائيًا داخل مشروع.
+</p>
+
+<p>
+يمكن تجاهل الملفات التي تبدأ بنقطة:
+</p>
+
+<pre><code>if item.name.startswith("."):
+    continue</code></pre>
+
+<h2>42. لا تنظّم مجلد مشروع برمجي عشوائيًا</h2>
+
+<div class="danger">
+لا تشغّل File Organizer على مجلد مشروع فيه <code>.git</code> و<code>src</code> وملفات إعدادات. هذا النوع من Automation مناسب لمجلدات ملفات شخصية أو مجلد تجريبي، لا لأي Folder بشكل أعمى.
+</div>
+
+<h2>43. OSError</h2>
+
+<p>
+عمليات الملفات قد تفشل بسبب:
+</p>
+
+<ul>
+<li>صلاحيات.</li>
+<li>ملف مستخدم من برنامج آخر.</li>
+<li>Path غير صالح.</li>
+<li>قيود النظام.</li>
+</ul>
+
+<p>
+يمكن التعامل مع:
+</p>
+
+<pre><code>try:
+    file_path.rename(
+        destination
+    )
+
+except OSError as error:
+    print(
+        "Could not move:",
+        file_path.name
+    )
+
+    print(error)</code></pre>
+
+<h2>44. لا تستخدم except عامة</h2>
+
+<p>لا تكتب:</p>
+
+<pre><code>except:
+    pass</code></pre>
+
+<p>
+لأنك ستخفي مشاكل حقيقية في الملفات.
+</p>
+
+<h2>45. continue بعد فشل File</h2>
+
+<p>
+إذا فشل ملف واحد، لا نريد بالضرورة إيقاف كل Batch.
+</p>
+
+<p>مثال داخل Loop:</p>
+
+<pre><code>try:
+    organize_file(
+        folder,
+        item,
+        dry_run=False
+    )
+
+except OSError as error:
+    print(
+        "Failed:",
+        item.name,
+        error
+    )
+
+    continue</code></pre>
+
+<p>
+هذا يسمح بمتابعة الملفات الأخرى.
+</p>
+
+<h2>46. Logging بسيط</h2>
+
+<p>
+في البداية تكفينا Outputs مثل:
+</p>
+
+<pre><code>Would move: photo.jpg -> Images/photo.jpg
+Skipped: report.pdf - destination exists
+Moved: song.mp3
+Failed: archive.zip ...</code></pre>
+
+<p>
+هذه الرسائل تساعدك على فهم ما حدث.
+</p>
+
+<h2>47. Counter للإحصائيات</h2>
+
+<pre><code>moved = 0
+skipped = 0
+failed = 0</code></pre>
+
+<p>
+يمكن تحديثها أثناء التنفيذ ثم طباعة Summary.
+</p>
+
+<h2>48. لماذا Summary مفيدة؟</h2>
+
+<p>
+بعد تنظيم 200 File، من الأفضل رؤية:
+</p>
+
+<pre><code>Moved: 160
+Skipped: 35
+Failed: 5</code></pre>
+
+<p>
+بدل الاعتماد على مئات الأسطر فقط.
+</p>
+
+<h2>49. Automation آمنة = لا حذف</h2>
+
+<p>
+نسختنا الأولى:
+</p>
+
+<ul>
+<li>لا تحذف أي File.</li>
+<li>لا تستبدل Destination موجودة.</li>
+<li>تملك Dry Run.</li>
+<li>تتجاهل Directories.</li>
+</ul>
+
+<div class="success">
+هذه قرارات تصميم أمان، وليست مجرد Syntax.
+</div>
+
+<h2>50. ماذا عن إعادة تسمية الملفات؟</h2>
+
+<p>
+يمكن ذلك لاحقًا، لكن إعادة التسمية الجماعية أكثر خطورة إذا كان الاسم الجديد يولد Collisions.
+</p>
+
+<p>
+لذلك لا نضيفها الآن إلى النسخة الأساسية.
+</p>
+
+<h2>51. ماذا عن الحذف؟</h2>
+
+<div class="danger">
+الحذف التلقائي ليس جزءًا من هذا الدرس. إذا كان الهدف «تنظيف» المجلد، ابدأ بنقل الملفات إلى مجلد Review بدل حذفها نهائيًا.
+</div>
+
+<h2>52. ما علاقة هذا بـVibe Coding؟</h2>
+
+<div class="ai">
+كود Automation الذي يولده AI يحتاج مراجعة أكبر من كود العرض، لأنه قد يغير ملفات حقيقية.
+راجع:
+<ul>
+<li>أي Folder سيقرأ؟</li>
+<li>أي Files سيغير؟</li>
+<li>هل يوجد Delete؟</li>
+<li>هل يوجد Overwrite؟</li>
+<li>هل يوجد Dry Run؟</li>
+<li>كيف يتعامل مع Name Collisions؟</li>
+<li>ما الذي يحدث عند Error؟</li>
+</ul>
+</div>
+
+<h2>53. Prompt آمن لإنشاء Automation</h2>
+
+<pre><code>I am a beginner building a Python file organizer.
+
+Safety requirements:
+- Work only inside a test folder I specify.
+- Do not delete files.
+- Do not overwrite existing files.
+- Ignore directories.
+- Ignore hidden files.
+- Add DRY_RUN=True by default.
+- Print every planned move before execution.
+- Use pathlib.
+- Handle OSError without hiding it.
+- Keep the code simple and explain each file operation.</code></pre>
+
+<h2>54. Prompt لمراجعة Automation قبل تشغيلها</h2>
+
+<pre><code>Review this Python automation script before I run it.
+
+Do not modify it yet.
+
+Tell me:
+1. Which folders it reads.
+2. Which files it moves or changes.
+3. Whether it deletes anything.
+4. Whether it can overwrite files.
+5. Whether it follows symlinks or subfolders.
+6. Whether it has a dry-run mode.
+7. What could go wrong.
+8. The safest test procedure.</code></pre>
+
+<h2>55. Prompt بعد ظهور Error</h2>
+
+<pre><code>My file organizer failed.
+
+Current folder:
+[paste pwd]
+
+Test folder contents:
+[paste ls output]
+
+Full traceback:
+[paste]
+
+Relevant code:
+[paste]
+
+Please:
+1. Identify the exact failing file operation.
+2. Explain the cause.
+3. Suggest the smallest safe fix.
+4. Do not suggest deleting or overwriting files.</code></pre>
+
+<h2>56. متى ترفض اقتراح AI؟</h2>
+
+<div class="warning">
+إذا اقترح AI تشغيل Script مباشرة على Downloads الحقيقية، أو إضافة <code>shutil.rmtree()</code> أو <code>unlink()</code> بدون ضرورة، أو Overwrite تلقائي للملفات، فاطلب نسخة آمنة بـDry Run وعدم حذف وعدم استبدال.
+</div>
+
+<h2>57. تمرين سهل</h2>
+
+<div class="exercise">
+أنشئ مجلدًا تجريبيًا يحتوي على 5 ملفات مختلفة.
+اكتب Script تطبع:
+<ul>
+<li>اسم كل File.</li>
+<li>Extension الخاصة بها.</li>
+<li>Category المقترحة.</li>
+</ul>
+ولا تنقل أي شيء.
+</div>
+
+<h2>58. تمرين Path</h2>
+
+<div class="exercise">
+استخدم <code>Path</code> لإنشاء:
+<pre><code>test/
+Documents/
+Images/
+Other/</code></pre>
+ثم اطبع كل Path.
+</div>
+
+<h2>59. تمرين Dry Run</h2>
+
+<div class="exercise">
+أضف:
+<pre><code>DRY_RUN = True</code></pre>
+واجعل البرنامج يطبع:
+<pre><code>Would move: file → destination</code></pre>
+لكل File دون تنفيذ النقل.
+</div>
+
+<h2>60. تمرين متوسط</h2>
+
+<div class="exercise">
+حوّل Script إلى Functions:
+<pre><code>get_category()
+get_destination()
+organize_file()
+organize_folder()
+main()</code></pre>
+ثم اختبرها على 6 Files.
+</div>
+
+<h2>61. تحدٍّ</h2>
+
+<div class="exercise">
+أضف Summary في النهاية:
+<pre><code>Moved: ...
+Skipped: ...
+Failed: ...
+</code></pre>
+لكن لا تضف حذفًا أو Overwrite.
+</div>
+
+<h2>62. تحدٍّ Vibe Coding</h2>
+
+<div class="exercise">
+اطلب من AI إضافة Support لامتداد جديد فقط، مثل:
+<pre><code>.xlsx → Spreadsheets</code></pre>
+ثم:
+<ol>
+<li>راجع الملفات التي عدلها.</li>
+<li>راجع <code>git diff</code>.</li>
+<li>تأكد أن AI لم يغير منطق النقل.</li>
+<li>اختبر في Dry Run.</li>
+<li>اعمل Commit بعد نجاح الاختبار.</li>
+</ol>
+</div>
+
+<h2>63. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>ما معنى Automation؟</li>
+<li>لماذا نستخدم <code>Path</code> بدل String فقط؟</li>
+<li>ماذا تفعل <code>iterdir()</code>؟</li>
+<li>ما الفرق بين <code>is_file()</code> و<code>is_dir()</code>؟</li>
+<li>ماذا تعيد <code>suffix</code>؟</li>
+<li>ما فائدة <code>exist_ok=True</code>؟</li>
+<li>ما معنى Dry Run؟</li>
+<li>لماذا لا نسمح بـOverwrite تلقائي؟</li>
+<li>ما Exception العامة المناسبة نسبيًا لعمليات النظام والملفات؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>جعل البرنامج ينفذ مهمة متكررة تلقائيًا.</li>
+<li>لأن Path توفر عمليات واضحة وآمنة نسبيًا للتعامل مع المسارات.</li>
+<li>تمر على العناصر داخل مجلد.</li>
+<li>الأولى تفحص File والثانية Directory.</li>
+<li>امتداد الملف الأخير مثل .jpg.</li>
+<li>تجنب الخطأ إذا كان المجلد موجودًا أصلًا.</li>
+<li>معاينة ما سيحدث دون تغيير الملفات فعليًا.</li>
+<li>لمنع فقدان File موجودة بنفس الاسم.</li>
+<li><code>OSError</code> في كثير من عمليات النظام، مع ضرورة فهم الحالة الفعلية.</li>
+</ol>
+</details>
+
+<h2>64. مهمة المشروع الكاملة</h2>
+
+<div class="exercise">
+<p>أنشئ مشروعًا:</p>
+
+<pre><code>file-organizer/
+├── main.py
+├── .gitignore
+└── organizer-test/
+</code></pre>
+
+<p>الشروط:</p>
+<ul>
+<li>استخدم <code>pathlib</code>.</li>
+<li>لا تستخدم Package خارجية.</li>
+<li>صنف Images وDocuments وArchives وAudio وOther.</li>
+<li>تجاهل Directories.</li>
+<li>تجاهل Hidden Files.</li>
+<li>لا تحذف شيئًا.</li>
+<li>لا تستبدل File موجودة.</li>
+<li>اجعل Dry Run هي الوضع الافتراضي.</li>
+<li>تعامل مع OSError بشكل واضح.</li>
+<li>أضف Summary في النهاية.</li>
+</ul>
+
+<p>اختبر أولًا بـ:</p>
+
+<pre><code>DRY_RUN = True</code></pre>
+
+<p>ثم بعد التأكد على مجلد تجريبي فقط:</p>
+
+<pre><code>DRY_RUN = False</code></pre>
+
+<p>وبعد نجاحه:</p>
+
+<pre><code>git add .
+git commit -m "Build safe Python file organizer with dry run"</code></pre>
+</div>
+
+<h2>65. جسر إلى الدرس القادم</h2>
+
+<p>
+حتى الآن استخدمنا AI كمساعد أثناء التعلم، لكننا لم نتعلم بعد كيف نصيغ Prompt برمجية قوية بشكل منهجي.
+</p>
+
+<p>
+في الدرس القادم سنتعلم:
+</p>
+
+<pre><code>Context
+Goal
+Scope
+Constraints
+Tests
+Explanation
+</code></pre>
+
+<p>
+أي كيف نطلب من AI كتابة أو تعديل الكود بدون أن يضيف Features غير مطلوبة أو يغيّر المشروع عشوائيًا.
+</p>
+
+<h2>66. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>Automation</strong> → تنفيذ مهمة متكررة تلقائيًا.<br>
+<strong>Path</strong> → تمثيل ملف أو مجلد.<br>
+<strong>iterdir()</strong> → قراءة عناصر المجلد.<br>
+<strong>is_file()</strong> → هل العنصر File؟<br>
+<strong>suffix</strong> → امتداد الملف.<br>
+<strong>mkdir()</strong> → إنشاء مجلد.<br>
+<strong>rename()</strong> → نقل أو إعادة تسمية Path.<br>
+<strong>Dry Run</strong> → معاينة العملية قبل التنفيذ.<br>
+<strong>OSError</strong> → فئة من أخطاء النظام والملفات.<br>
+<strong>قاعدة الأمان:</strong> لا حذف، لا Overwrite، اختبر على مجلد تجريبي أولًا.<br>
+<strong>قاعدة Vibe Coding:</strong> كل Automation تغيّر ملفات حقيقية تحتاج Preview وReview قبل التنفيذ.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-11">الدرس السابق: مشروع Python عملي</a>
+<a class="nav-btn nav-next" href="#lesson-13">الدرس التالي: Prompts قوية للبرمجة بالذكاء الاصطناعي</a>
+</div>
+</article>

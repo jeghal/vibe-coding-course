@@ -1,0 +1,1218 @@
+<article class="lesson" id="lesson-17">
+<h1>الدرس السابع عشر: SQLite وقواعد البيانات — تخزين MyTasks بشكل دائم</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> Python وFiles وFunctions وFastAPI وAPIs.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم الفرق بين File عادي وDatabase.</li>
+<li>فهم Table وRow وColumn وPrimary Key.</li>
+<li>فهم CRUD داخل SQL.</li>
+<li>إنشاء SQLite Database من Python.</li>
+<li>إنشاء Table باستخدام <code>CREATE TABLE</code>.</li>
+<li>إضافة بيانات باستخدام <code>INSERT</code>.</li>
+<li>قراءة البيانات باستخدام <code>SELECT</code>.</li>
+<li>تحديث البيانات باستخدام <code>UPDATE</code>.</li>
+<li>حذف البيانات باستخدام <code>DELETE</code>.</li>
+<li>استخدام Parameterized Queries بدل دمج Strings.</li>
+<li>فهم <code>commit()</code> وسبب أهميته.</li>
+<li>التعامل مع Results بواسطة <code>fetchone()</code> و<code>fetchall()</code>.</li>
+<li>تجنب أخطاء SQL الخطرة مثل UPDATE أو DELETE بدون WHERE.</li>
+<li>تحويل MyTasks من بيانات مؤقتة إلى بيانات محفوظة في SQLite.</li>
+</ul>
+</div>
+
+<h2>1. لماذا نحتاج Database؟</h2>
+
+<p>
+في FastAPI السابقة استخدمنا:
+</p>
+
+<pre><code>tasks = []</code></pre>
+
+<p>
+هذا التخزين موجود فقط في Memory.
+عند إيقاف Server تختفي Tasks.
+</p>
+
+<div class="flow">
+RAM → مؤقتة
+<br>
+Database → تخزين دائم ومنظم
+</div>
+
+<h2>2. لماذا لا نكتفي بـtasks.txt؟</h2>
+
+<p>
+File نصية مفيدة للتعلم، لكن عندما نريد:
+</p>
+
+<ul>
+<li>البحث عن Task حسب id.</li>
+<li>تحديث Task واحدة.</li>
+<li>حذف Task واحدة.</li>
+<li>التعامل مع آلاف السجلات.</li>
+<li>ربط Users بـTasks.</li>
+</ul>
+
+<p>
+تصبح Database أنسب.
+</p>
+
+<h2>3. ما هي SQLite؟</h2>
+
+<p>
+SQLite هي Database خفيفة تحفظ البيانات داخل File واحدة غالبًا.
+</p>
+
+<p>مثال:</p>
+
+<pre><code>tasks.db</code></pre>
+
+<p>
+لا تحتاج Server منفصلة مثل PostgreSQL.
+وهذا يجعلها ممتازة للتعلم والمشاريع الصغيرة.
+</p>
+
+<h2>4. Database ليست Excel</h2>
+
+<p>
+قد تبدو Table مثل Spreadsheet، لكن Database مصممة للاستعلام والتحديث والربط والقيود بشكل منظم.
+</p>
+
+<h2>5. Table</h2>
+
+<p>
+Table هي بنية تخزن Records من نفس النوع.
+</p>
+
+<p>مثال Table اسمها:</p>
+
+<pre><code>tasks</code></pre>
+
+<h2>6. Columns</h2>
+
+<p>يمكن أن تحتوي:</p>
+
+<pre><code>id
+title
+done</code></pre>
+
+<h2>7. Rows</h2>
+
+<p>
+كل Row تمثل Task واحدة:
+</p>
+
+<table>
+<tr><th>id</th><th>title</th><th>done</th></tr>
+<tr><td>1</td><td>Learn SQLite</td><td>0</td></tr>
+<tr><td>2</td><td>Build API</td><td>1</td></tr>
+</table>
+
+<h2>8. Primary Key</h2>
+
+<p>
+Primary Key تميز كل Row بشكل فريد.
+</p>
+
+<p>
+في MyTasks سنستخدم:
+</p>
+
+<pre><code>id INTEGER PRIMARY KEY AUTOINCREMENT</code></pre>
+
+<p>
+Database ستنشئ id تلقائيًا.
+</p>
+
+<div class="success">
+هذا يحل مشكلة <code>len(tasks) + 1</code> التي رأيناها في الدرس السابق.
+</div>
+
+<h2>9. ما هي SQL؟</h2>
+
+<p>
+SQL لغة للتعامل مع Databases العلائقية.
+</p>
+
+<p>أوامر أساسية:</p>
+
+<pre><code>CREATE
+INSERT
+SELECT
+UPDATE
+DELETE</code></pre>
+
+<h2>10. CRUD وSQL</h2>
+
+<table>
+<tr><th>CRUD</th><th>SQL</th></tr>
+<tr><td>Create</td><td>INSERT</td></tr>
+<tr><td>Read</td><td>SELECT</td></tr>
+<tr><td>Update</td><td>UPDATE</td></tr>
+<tr><td>Delete</td><td>DELETE</td></tr>
+</table>
+
+<h2>11. Python sqlite3</h2>
+
+<p>
+Python تحتوي Module مدمجة:
+</p>
+
+<pre><code>import sqlite3</code></pre>
+
+<p>
+لا تحتاج:
+</p>
+
+<pre><code>pip install sqlite3</code></pre>
+
+<h2>12. إنشاء اتصال</h2>
+
+<pre><code>import sqlite3
+
+connection = sqlite3.connect(
+    "tasks.db"
+)</code></pre>
+
+<p>
+إذا لم تكن File موجودة، SQLite تنشئها.
+</p>
+
+<h2>13. Cursor</h2>
+
+<pre><code>cursor = connection.cursor()</code></pre>
+
+<p>
+Cursor تستخدم لتنفيذ SQL Queries.
+</p>
+
+<h2>14. إنشاء Table</h2>
+
+<pre><code>cursor.execute("""
+CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    done INTEGER NOT NULL DEFAULT 0
+)
+""")</code></pre>
+
+<h2>15. IF NOT EXISTS</h2>
+
+<p>
+تعني:
+</p>
+
+<pre><code>أنشئ Table إذا لم تكن موجودة</code></pre>
+
+<p>
+حتى لا يحدث Error في كل تشغيل.
+</p>
+
+<h2>16. أنواع البيانات</h2>
+
+<p>
+في مثالنا:
+</p>
+
+<ul>
+<li><code>INTEGER</code> → أعداد صحيحة.</li>
+<li><code>TEXT</code> → نص.</li>
+</ul>
+
+<h2>17. NOT NULL</h2>
+
+<p>
+تعني أن Column لا تقبل قيمة مفقودة.
+</p>
+
+<pre><code>title TEXT NOT NULL</code></pre>
+
+<h2>18. DEFAULT</h2>
+
+<pre><code>done INTEGER NOT NULL DEFAULT 0</code></pre>
+
+<p>
+إذا لم نحدد done، القيمة الافتراضية 0.
+</p>
+
+<p>
+سنعتبر:
+</p>
+
+<pre><code>0 = False
+1 = True</code></pre>
+
+<h2>19. commit()</h2>
+
+<p>
+بعد تغييرات على البيانات أو Schema:
+</p>
+
+<pre><code>connection.commit()</code></pre>
+
+<p>
+تطلب من Database تثبيت التغييرات.
+</p>
+
+<div class="checkpoint">
+إذا نسيت commit في تغييرات معينة، قد لا تُحفظ كما تتوقع.
+</div>
+
+<h2>20. close()</h2>
+
+<pre><code>connection.close()</code></pre>
+
+<p>
+تغلق الاتصال.
+</p>
+
+<h2>21. أول Script كامل</h2>
+
+<pre><code>import sqlite3
+
+
+connection = sqlite3.connect(
+    "tasks.db"
+)
+
+cursor = connection.cursor()
+
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    done INTEGER NOT NULL DEFAULT 0
+)
+""")
+
+connection.commit()
+connection.close()</code></pre>
+
+<h2>22. INSERT</h2>
+
+<p>
+لإضافة Task:
+</p>
+
+<pre><code>cursor.execute(
+    """
+    INSERT INTO tasks (title, done)
+    VALUES (?, ?)
+    """,
+    ("Learn SQLite", 0)
+)</code></pre>
+
+<h2>23. ما هي علامة ?</h2>
+
+<p>
+هذه Placeholder.
+القيم تمرر منفصلة عن SQL.
+</p>
+
+<div class="success">
+هذا أفضل من دمج Input المستخدم داخل SQL String.
+</div>
+
+<h2>24. لا تكتب SQL بهذه الطريقة</h2>
+
+<pre><code>title = input("Title: ")
+
+sql = (
+    "INSERT INTO tasks (title) "
+    "VALUES ('" + title + "')"
+)
+
+cursor.execute(sql)</code></pre>
+
+<p>
+هذا أسلوب غير آمن وقد يفتح باب SQL Injection.
+</p>
+
+<h2>25. الطريقة الصحيحة</h2>
+
+<pre><code>title = input("Title: ")
+
+cursor.execute(
+    "INSERT INTO tasks (title) VALUES (?)",
+    (title,)
+)</code></pre>
+
+<h2>26. لماذا يوجد فاصلة؟</h2>
+
+<pre><code>(title,)</code></pre>
+
+<p>
+هذه Tuple بعنصر واحد.
+بدون الفاصلة لن تكون Tuple.
+</p>
+
+<h2>27. lastrowid</h2>
+
+<p>
+بعد INSERT:
+</p>
+
+<pre><code>task_id = cursor.lastrowid</code></pre>
+
+<p>
+تعطي id التي أنشأتها Database.
+</p>
+
+<h2>28. SELECT كل Tasks</h2>
+
+<pre><code>cursor.execute(
+    "SELECT id, title, done FROM tasks"
+)
+
+rows = cursor.fetchall()
+
+print(rows)</code></pre>
+
+<h2>29. شكل النتيجة الافتراضي</h2>
+
+<p>قد ترى:</p>
+
+<pre><code>[
+    (1, "Learn SQLite", 0),
+    (2, "Build API", 1)
+]</code></pre>
+
+<p>
+كل Row هنا Tuple.
+</p>
+
+<h2>30. fetchall()</h2>
+
+<p>
+تعيد جميع Rows الناتجة من Query.
+</p>
+
+<h2>31. fetchone()</h2>
+
+<p>
+إذا نبحث عن Row واحدة:
+</p>
+
+<pre><code>cursor.execute(
+    """
+    SELECT id, title, done
+    FROM tasks
+    WHERE id = ?
+    """,
+    (1,)
+)
+
+row = cursor.fetchone()</code></pre>
+
+<p>
+إذا لم توجد:
+</p>
+
+<pre><code>None</code></pre>
+
+<h2>32. WHERE</h2>
+
+<p>
+تحدد أي Rows نريد.
+</p>
+
+<pre><code>WHERE id = ?</code></pre>
+
+<div class="danger">
+في UPDATE أو DELETE، نسيان WHERE قد يؤثر على كل Rows.
+</div>
+
+<h2>33. UPDATE</h2>
+
+<pre><code>cursor.execute(
+    """
+    UPDATE tasks
+    SET title = ?, done = ?
+    WHERE id = ?
+    """,
+    (
+        "Learn FastAPI + SQLite",
+        1,
+        1
+    )
+)
+
+connection.commit()</code></pre>
+
+<h2>34. أخطر UPDATE</h2>
+
+<pre><code>UPDATE tasks
+SET done = 1</code></pre>
+
+<p>
+بدون WHERE، كل Tasks تصبح Done.
+</p>
+
+<div class="danger">
+قبل UPDATE أو DELETE، راجع WHERE مرتين.
+</div>
+
+<h2>35. DELETE</h2>
+
+<pre><code>cursor.execute(
+    "DELETE FROM tasks WHERE id = ?",
+    (1,)
+)
+
+connection.commit()</code></pre>
+
+<h2>36. أخطر DELETE</h2>
+
+<pre><code>DELETE FROM tasks</code></pre>
+
+<p>
+تحذف كل Rows.
+</p>
+
+<h2>37. rowcount</h2>
+
+<p>
+بعد UPDATE أو DELETE:
+</p>
+
+<pre><code>affected = cursor.rowcount</code></pre>
+
+<p>
+يمكن استخدامها لمعرفة هل وجدنا Row فعلًا.
+</p>
+
+<h2>38. مثال DELETE مع فحص</h2>
+
+<pre><code>cursor.execute(
+    "DELETE FROM tasks WHERE id = ?",
+    (task_id,)
+)
+
+connection.commit()
+
+if cursor.rowcount == 0:
+    print("Task not found")
+else:
+    print("Task deleted")</code></pre>
+
+<h2>39. sqlite3.Row</h2>
+
+<p>
+يمكن جعل Rows أسهل للقراءة:
+</p>
+
+<pre><code>connection.row_factory = sqlite3.Row</code></pre>
+
+<p>
+ثم:
+</p>
+
+<pre><code>row["title"]</code></pre>
+
+<p>
+بدل:
+</p>
+
+<pre><code>row[1]</code></pre>
+
+<h2>40. مثال كامل باستخدام row_factory</h2>
+
+<pre><code>connection = sqlite3.connect(
+    "tasks.db"
+)
+
+connection.row_factory = sqlite3.Row
+
+cursor = connection.cursor()
+
+cursor.execute(
+    "SELECT id, title, done FROM tasks"
+)
+
+rows = cursor.fetchall()
+
+for row in rows:
+    print(
+        row["id"],
+        row["title"],
+        row["done"]
+    )</code></pre>
+
+<h2>41. تحويل Row إلى Dictionary</h2>
+
+<pre><code>task = dict(row)</code></pre>
+
+<p>
+مفيد جدًا لاحقًا مع FastAPI.
+</p>
+
+<h2>42. Module اسمها database.py</h2>
+
+<p>
+لنضع منطق Database في ملف مستقل:
+</p>
+
+<pre><code>mytasks-db/
+├── main.py
+├── database.py
+└── tasks.db</code></pre>
+
+<h2>43. get_connection()</h2>
+
+<pre><code>import sqlite3
+
+
+DB_NAME = "tasks.db"
+
+
+def get_connection():
+    connection = sqlite3.connect(
+        DB_NAME
+    )
+
+    connection.row_factory = (
+        sqlite3.Row
+    )
+
+    return connection</code></pre>
+
+<h2>44. create_table()</h2>
+
+<pre><code>def create_table():
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS tasks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        done INTEGER NOT NULL DEFAULT 0
+    )
+    """)
+
+    connection.commit()
+    connection.close()</code></pre>
+
+<h2>45. create_task()</h2>
+
+<pre><code>def create_task(title):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        """
+        INSERT INTO tasks (title, done)
+        VALUES (?, 0)
+        """,
+        (title,)
+    )
+
+    connection.commit()
+
+    task_id = cursor.lastrowid
+
+    connection.close()
+
+    return task_id</code></pre>
+
+<h2>46. get_tasks()</h2>
+
+<pre><code>def get_tasks():
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        """
+        SELECT id, title, done
+        FROM tasks
+        ORDER BY id
+        """
+    )
+
+    rows = cursor.fetchall()
+
+    connection.close()
+
+    return [
+        dict(row)
+        for row in rows
+    ]</code></pre>
+
+<h2>47. List Comprehension</h2>
+
+<p>هذا:</p>
+
+<pre><code>[
+    dict(row)
+    for row in rows
+]</code></pre>
+
+<p>
+نسخة مختصرة من:
+</p>
+
+<pre><code>tasks = []
+
+for row in rows:
+    tasks.append(
+        dict(row)
+    )
+
+return tasks</code></pre>
+
+<p>
+استخدم النسخة التي تفهمها أكثر.
+</p>
+
+<h2>48. get_task()</h2>
+
+<pre><code>def get_task(task_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        """
+        SELECT id, title, done
+        FROM tasks
+        WHERE id = ?
+        """,
+        (task_id,)
+    )
+
+    row = cursor.fetchone()
+
+    connection.close()
+
+    if row is None:
+        return None
+
+    return dict(row)</code></pre>
+
+<h2>49. update_task()</h2>
+
+<pre><code>def update_task(
+    task_id,
+    title,
+    done
+):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        """
+        UPDATE tasks
+        SET title = ?, done = ?
+        WHERE id = ?
+        """,
+        (
+            title,
+            int(done),
+            task_id
+        )
+    )
+
+    connection.commit()
+
+    updated = cursor.rowcount > 0
+
+    connection.close()
+
+    return updated</code></pre>
+
+<h2>50. لماذا int(done)؟</h2>
+
+<p>
+Python Boolean:
+</p>
+
+<pre><code>True / False</code></pre>
+
+<p>
+تتحول بسهولة إلى:
+</p>
+
+<pre><code>1 / 0</code></pre>
+
+<p>
+في SQLite.
+</p>
+
+<h2>51. delete_task()</h2>
+
+<pre><code>def delete_task(task_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        "DELETE FROM tasks WHERE id = ?",
+        (task_id,)
+    )
+
+    connection.commit()
+
+    deleted = cursor.rowcount > 0
+
+    connection.close()
+
+    return deleted</code></pre>
+
+<h2>52. main.py للتجربة</h2>
+
+<pre><code>import database
+
+
+database.create_table()
+
+task_id = database.create_task(
+    "Learn SQLite"
+)
+
+print(
+    "Created id:",
+    task_id
+)
+
+tasks = database.get_tasks()
+
+print(tasks)</code></pre>
+
+<h2>53. Persistence Test</h2>
+
+<p>
+شغّل البرنامج مرة.
+ثم أغلقه وشغّله من جديد.
+</p>
+
+<p>
+إذا Tasks ما زالت موجودة في:
+</p>
+
+<pre><code>tasks.db</code></pre>
+
+<p>
+فقد انتقلنا فعليًا من Memory إلى Persistent Storage.
+</p>
+
+<h2>54. لماذا SQLite مناسبة الآن؟</h2>
+
+<ul>
+<li>لا تحتاج Server منفصلة.</li>
+<li>مدمجة مع Python.</li>
+<li>ممتازة للتعلم.</li>
+<li>تكفي لمشاريع محلية وصغيرة كثيرة.</li>
+</ul>
+
+<h2>55. متى نحتاج PostgreSQL؟</h2>
+
+<p>
+عندما نصل إلى تطبيق أكبر ومتعدد المستخدمين وProduction سننتقل إلى PostgreSQL.
+</p>
+
+<p>
+لكن المفاهيم التي تتعلمها الآن:
+</p>
+
+<pre><code>Table
+Row
+Primary Key
+SELECT
+INSERT
+UPDATE
+DELETE
+WHERE</code></pre>
+
+<p>
+ستبقى مهمة.
+</p>
+
+<h2>56. Relationships — مقدمة فقط</h2>
+
+<p>
+لاحقًا سنحتاج:
+</p>
+
+<pre><code>users
+tasks</code></pre>
+
+<p>
+وتحتوي Task على:
+</p>
+
+<pre><code>user_id</code></pre>
+
+<p>
+وهذا يسمح بربط Task بصاحبها.
+</p>
+
+<p>
+لن نتعمق في Foreign Keys اليوم.
+</p>
+
+<h2>57. SQL Injection</h2>
+
+<p>
+إذا دمجنا Input المستخدم مباشرة داخل SQL، يمكن أن يصبح Query غير آمن.
+</p>
+
+<p>سيئ:</p>
+
+<pre><code>sql = (
+    "SELECT * FROM tasks "
+    "WHERE title = '" + title + "'"
+)</code></pre>
+
+<p>صحيح:</p>
+
+<pre><code>cursor.execute(
+    """
+    SELECT * FROM tasks
+    WHERE title = ?
+    """,
+    (title,)
+)</code></pre>
+
+<div class="checkpoint">
+القيم تأتي منفصلة عن SQL Structure.
+</div>
+
+<h2>58. Parameterized Query ليست Validation</h2>
+
+<p>
+هي تساعد على منع SQL Injection، لكنها لا تعني أن Input أصبحت منطقية.
+</p>
+
+<p>
+ما زلنا نحتاج مثلًا:
+</p>
+
+<pre><code>title.strip()</code></pre>
+
+<p>
+وفحص أن Title ليست فارغة.
+</p>
+
+<h2>59. Debugging: no such table</h2>
+
+<p>
+إذا رأيت:
+</p>
+
+<pre><code>sqlite3.OperationalError:
+no such table: tasks</code></pre>
+
+<p>افحص:</p>
+
+<ul>
+<li>هل نفذت <code>create_table()</code>؟</li>
+<li>هل تتصل بنفس File Database؟</li>
+<li>هل Current Working Directory صحيحة؟</li>
+</ul>
+
+<h2>60. Debugging: database is locked</h2>
+
+<p>
+قد يحدث إذا Connection أخرى ما زالت تمسك Database أو عملية لم تُغلق جيدًا.
+</p>
+
+<p>
+افحص Connections وأغلقها بشكل منظم.
+</p>
+
+<h2>61. Debugging: البيانات لا تظهر</h2>
+
+<p>افحص:</p>
+
+<ul>
+<li>هل نفذت <code>commit()</code> بعد INSERT؟</li>
+<li>هل تستخدم نفس <code>tasks.db</code>؟</li>
+<li>هل SELECT صحيحة؟</li>
+</ul>
+
+<h2>62. Debugging: حذف كل البيانات</h2>
+
+<p>
+إذا كتبت:
+</p>
+
+<pre><code>DELETE FROM tasks</code></pre>
+
+<p>
+بدون WHERE، تم حذف كل Rows.
+</p>
+
+<div class="danger">
+لا تختبر DELETE على بيانات مهمة. استخدم Database تجريبية أو Backup.
+</div>
+
+<h2>63. Debugging Path Database</h2>
+
+<p>
+يمكن أن تنشئ أكثر من:
+</p>
+
+<pre><code>tasks.db</code></pre>
+
+<p>
+في مجلدات مختلفة إذا شغلت Script من أماكن مختلفة.
+</p>
+
+<p>
+اطبع:
+</p>
+
+<pre><code>from pathlib import Path
+
+print(
+    Path("tasks.db").resolve()
+)</code></pre>
+
+<p>
+لتعرف File الفعلية المستخدمة.
+</p>
+
+<h2>64. Transaction — فكرة مبسطة</h2>
+
+<p>
+مجموعة تغييرات يمكن أن تعتبر وحدة واحدة.
+</p>
+
+<p>
+<code>commit()</code> تثبت التغييرات.
+</p>
+
+<p>
+لاحقًا سنتعلم أكثر عن Transactions عندما تصبح العمليات أعقد.
+</p>
+
+<h2>65. لا نستخدم ORM الآن</h2>
+
+<div class="warning">
+قد تقترح AI SQLAlchemy أو ORM مباشرة. هي أدوات مهمة، لكننا نتعلم SQL وSQLite أولًا حتى نفهم ما يحدث تحتها.
+</div>
+
+<h2>66. Prompt جيد لإنشاء Table</h2>
+
+<pre><code>Context:
+I am learning SQLite with Python.
+
+Goal:
+Create a tasks table.
+
+Columns:
+- id integer primary key autoincrement
+- title text not null
+- done integer not null default 0
+
+Constraints:
+- use Python sqlite3 only
+- no ORM
+- use CREATE TABLE IF NOT EXISTS
+- explain each SQL clause
+- keep it beginner-friendly</code></pre>
+
+<h2>67. Prompt لمراجعة SQL</h2>
+
+<pre><code>Review this SQLite query.
+
+Check:
+1. whether WHERE is correct
+2. whether user values are parameterized
+3. whether it can affect more rows than intended
+4. whether commit is needed
+5. what rowcount should mean
+
+Do not convert it to an ORM.</code></pre>
+
+<h2>68. Prompt Debugging SQLite</h2>
+
+<pre><code>My SQLite code fails.
+
+Database path:
+[paste resolved path]
+
+SQL:
+[paste query]
+
+Parameters:
+[paste safe values]
+
+Full traceback:
+[paste]
+
+Expected:
+...
+
+Actual:
+...
+
+Please:
+1. identify the exact SQL/database error
+2. check whether I am using the correct database file
+3. check whether the table exists
+4. suggest the smallest fix
+5. do not delete or recreate the database unless necessary</code></pre>
+
+<h2>69. تمرين سهل</h2>
+
+<div class="exercise">
+أنشئ Database:
+<pre><code>school.db</code></pre>
+وTable:
+<pre><code>students</code></pre>
+بColumns:
+<pre><code>id
+name
+score</code></pre>
+ثم أضف Student واحدة.
+</div>
+
+<h2>70. تمرين SELECT</h2>
+
+<div class="exercise">
+أضف 3 Students ثم استخدم:
+<pre><code>SELECT id, name, score FROM students</code></pre>
+واطبع النتائج.
+</div>
+
+<h2>71. تمرين WHERE</h2>
+
+<div class="exercise">
+اجلب Student ذات:
+<pre><code>id = 2</code></pre>
+باستخدام Placeholder.
+</div>
+
+<h2>72. تمرين UPDATE وDELETE</h2>
+
+<div class="exercise">
+حدّث Score لـStudent واحدة فقط، ثم احذف Student واحدة فقط.
+قبل التنفيذ، اكتب WHERE التي ستستخدمها.
+</div>
+
+<h2>73. تحدٍّ MyTasks</h2>
+
+<div class="exercise">
+أنشئ <code>database.py</code> تحتوي:
+<pre><code>get_connection()
+create_table()
+create_task()
+get_tasks()
+get_task()
+update_task()
+delete_task()</code></pre>
+
+<p>الشروط:</p>
+<ul>
+<li>Parameterized Queries فقط.</li>
+<li>Primary Key تلقائية.</li>
+<li>row_factory.</li>
+<li>commit بعد التغييرات.</li>
+<li>لا ORM.</li>
+<li>اختبر Persistence بعد Restart.</li>
+</ul>
+</div>
+
+<h2>74. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>ما الفرق بين RAM وDatabase؟</li>
+<li>ما هي Table؟</li>
+<li>ما هو Primary Key؟</li>
+<li>ما الفرق بين INSERT وSELECT؟</li>
+<li>ما وظيفة WHERE؟</li>
+<li>لماذا Parameterized Queries مهمة؟</li>
+<li>ما وظيفة commit()؟</li>
+<li>ما الفرق بين fetchone() وfetchall()؟</li>
+<li>ما خطر DELETE بدون WHERE؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>RAM مؤقتة، Database تخزن البيانات بشكل دائم.</li>
+<li>بنية تخزن Rows من نفس النوع داخل Columns معرفة.</li>
+<li>قيمة فريدة تميز كل Row.</li>
+<li>INSERT تضيف، SELECT تقرأ.</li>
+<li>تحدد Rows المستهدفة.</li>
+<li>تفصل القيم عن SQL وتقلل خطر SQL Injection.</li>
+<li>تثبت التغييرات في Database.</li>
+<li>الأولى تجلب Row واحدة، الثانية جميع النتائج.</li>
+<li>قد تحذف كل Rows في Table.</li>
+</ol>
+</details>
+
+<h2>75. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>حوّل MyTasks إلى نسخة Database محلية:</p>
+
+<pre><code>mytasks-db/
+├── main.py
+├── database.py
+└── tasks.db</code></pre>
+
+<p>يجب أن تستطيع:</p>
+<ul>
+<li>إنشاء Task.</li>
+<li>عرض جميع Tasks.</li>
+<li>جلب Task حسب id.</li>
+<li>تحديثها.</li>
+<li>حذفها.</li>
+<li>إغلاق البرنامج وتشغيله دون فقد البيانات.</li>
+</ul>
+
+<p>بعد نجاحها:</p>
+
+<pre><code>git add .
+git commit -m "Persist MyTasks data with SQLite"</code></pre>
+</div>
+
+<h2>76. جسر إلى الدرس القادم</h2>
+
+<p>
+لدينا الآن جزآن يعملان كل واحد بمفرده:
+</p>
+
+<pre><code>FastAPI CRUD
+SQLite CRUD</code></pre>
+
+<p>
+في الدرس القادم سنجمعهما:
+</p>
+
+<div class="flow">
+HTTP Request
+→ FastAPI Route
+→ database.py
+→ SQLite
+→ Response
+</div>
+
+<p>
+وبذلك تصبح MyTasks Backend حقيقية ببيانات دائمة.
+</p>
+
+<h2>77. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>SQLite</strong> → Database خفيفة داخل File.<br>
+<strong>Table</strong> → مجموعة Rows منظمة في Columns.<br>
+<strong>Primary Key</strong> → معرف فريد لكل Row.<br>
+<strong>INSERT</strong> → إضافة بيانات.<br>
+<strong>SELECT</strong> → قراءة بيانات.<br>
+<strong>UPDATE</strong> → تعديل بيانات.<br>
+<strong>DELETE</strong> → حذف بيانات.<br>
+<strong>WHERE</strong> → تحديد Rows المستهدفة.<br>
+<strong>Parameterized Query</strong> → تمرير القيم منفصلة عن SQL.<br>
+<strong>commit()</strong> → تثبيت التغييرات.<br>
+<strong>row_factory</strong> → جعل Rows أسهل للقراءة.<br>
+<strong>قاعدة Vibe Coding:</strong> لا تقبل SQL من AI قبل مراجعة WHERE وParameters وأثر Query على البيانات.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-16">الدرس السابق: FastAPI من الصفر</a>
+<a class="nav-btn nav-next" href="#lesson-18">الدرس التالي: FastAPI + SQLite</a>
+</div>
+</article>

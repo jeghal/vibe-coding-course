@@ -1,0 +1,1278 @@
+<article class="lesson" id="lesson-23">
+<h1>الدرس الثالث والعشرون: Security Fundamentals — حماية التطبيق من الأخطاء الشائعة</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> Authentication وAuthorization وReact وFastAPI وSQLite وHTTP وGit.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم Security كطبقات وليس كميزة واحدة.</li>
+<li>التمييز بين Authentication وAuthorization وValidation وTransport Security.</li>
+<li>حماية Secrets وعدم تسريبها إلى Frontend أو Git.</li>
+<li>فهم XSS ولماذا <code>innerHTML</code> أخطر من <code>textContent</code>.</li>
+<li>فهم SQL Injection ولماذا Parameterized Queries ضرورية.</li>
+<li>فهم CORS وحدودها.</li>
+<li>فهم HTTPS ولماذا لا يكفي HTTP في Production.</li>
+<li>فهم CSRF كمفهوم وما علاقته بالCookies.</li>
+<li>فهم CSP كطبقة دفاع إضافية.</li>
+<li>تجنب كشف Stack Traces ومعلومات حساسة للمستخدم.</li>
+<li>فهم مخاطر Dependencies غير الضرورية أو القديمة.</li>
+<li>فهم Rate Limiting كمفهوم دفاعي.</li>
+<li>مراجعة Logs بحيث لا تحتوي Credentials أو Tokens.</li>
+<li>إجراء Security Review مبسطة قبل نشر التطبيق.</li>
+</ul>
+</div>
+
+<div class="note"><strong>ضروري الآن:</strong> Secrets، Backend Validation، Parameterized SQL، Ownership، XSS basics، CORS basics، HTTPS، وعدم تسريب Errors.<br><br><strong>للاطلاع الآن:</strong> CSP المتقدمة، SameSite/HttpOnly trade-offs، Typosquatting، Rate Limiting المتقدمة، Security Headers. افهم الهدف ولا تحفظ كل إعداداتها.</div>
+<h2>1. Security ليست زرًا نضيفه في النهاية</h2>
+
+<p>
+الأمان ليس Feature منفصلة مثل Dark Mode.
+هو مجموعة قرارات في كل طبقة:
+</p>
+
+<div class="flow">
+Frontend
+→ API
+→ Authentication
+→ Authorization
+→ Validation
+→ Database
+→ Secrets
+→ Deployment
+</div>
+
+<div class="checkpoint">
+أفضل Security تبدأ أثناء البناء، لا بعد اكتمال المشروع.
+</div>
+
+<h2>2. أربع طبقات يجب ألا نخلط بينها</h2>
+
+<table>
+<tr><th>المفهوم</th><th>السؤال</th></tr>
+<tr><td>Authentication</td><td>من أنت؟</td></tr>
+<tr><td>Authorization</td><td>ماذا يسمح لك أن تفعل؟</td></tr>
+<tr><td>Validation</td><td>هل البيانات مقبولة وصحيحة؟</td></tr>
+<tr><td>Transport Security</td><td>هل الاتصال نفسه محمي؟</td></tr>
+</table>
+
+<h2>3. Security Review بسيطة تبدأ من Data Flow</h2>
+
+<p>
+اختر Feature مثل Add Task:
+</p>
+
+<div class="flow">
+User Input
+→ React
+→ HTTP Request
+→ FastAPI
+→ Validation
+→ Authorization
+→ SQLite
+→ Response
+</div>
+
+<p>
+ثم اسأل عند كل مرحلة:
+</p>
+
+<ul>
+<li>ما الذي يمكن للمستخدم التحكم فيه؟</li>
+<li>ما الذي نثق به؟</li>
+<li>ما الذي يجب التحقق منه؟</li>
+<li>ما الذي يجب ألا نكشفه؟</li>
+</ul>
+
+<h2>4. لا تثق في Client</h2>
+
+<p>
+حتى لو React تمنع عنوانًا فارغًا، المستخدم يستطيع إرسال Request يدويًا.
+</p>
+
+<div class="warning">
+كل قاعدة مهمة يجب تطبيقها في Backend، وليس Frontend فقط.
+</div>
+
+<h2>5. Validation في Frontend وBackend</h2>
+
+<p>
+Frontend:
+</p>
+
+<pre><code>if (!title.trim()) {
+  return
+}</code></pre>
+
+<p>
+Backend:
+</p>
+
+<pre><code>title = data.title.strip()
+
+if not title:
+    raise HTTPException(
+        status_code=400,
+        detail="Title cannot be empty"
+    )</code></pre>
+
+<p>
+الاثنتان مفيدتان، لكن Backend هي الحد الأمني الحقيقي.
+</p>
+
+<h2>6. Secrets</h2>
+
+<p>
+Examples:
+</p>
+
+<pre><code>JWT_SECRET_KEY
+DATABASE_PASSWORD
+PRIVATE_API_KEY</code></pre>
+
+<p>
+هذه لا يجب أن تظهر في:
+</p>
+
+<ul>
+<li>Git Repository عامة.</li>
+<li>Frontend Bundle.</li>
+<li>Screenshot عامة.</li>
+<li>Logs عشوائية.</li>
+<li>Prompts عامة إذا كانت حقيقية.</li>
+</ul>
+
+<h2>7. لا تضع Secret في VITE_*</h2>
+
+<p>
+أي شيء يصل إلى Frontend يجب اعتباره قابلًا للرؤية.
+</p>
+
+<p>هذا خطأ:</p>
+
+<pre><code>VITE_JWT_SECRET_KEY=...</code></pre>
+
+<p>
+الـSigning Secret تخص Backend فقط.
+</p>
+
+<h2>8. Environment Variables</h2>
+
+<p>في Backend:</p>
+
+<pre><code>import os
+
+secret = os.getenv(
+    "JWT_SECRET_KEY"
+)
+
+if not secret:
+    raise RuntimeError(
+        "JWT_SECRET_KEY is missing"
+    )</code></pre>
+
+<h2>9. .env ليست حماية بحد ذاتها</h2>
+
+<p>
+ملف <code>.env</code> مجرد طريقة لتخزين Config محليًا.
+</p>
+
+<p>
+يجب:
+</p>
+
+<pre><code>.env</code></pre>
+
+<p>
+أن تكون عادة داخل <code>.gitignore</code>.
+</p>
+
+<h2>10. إذا تسرب Secret</h2>
+
+<p>
+لا تقل:
+</p>
+
+<pre><code>حذفتها من الملف وانتهى الأمر</code></pre>
+
+<p>
+قد تبقى في Git History.
+</p>
+
+<div class="danger">
+Secret المتسربة يجب اعتبارها مخترقة وتغييرها أو Rotation لها.
+</div>
+
+<h2>11. XSS</h2>
+
+<p>
+XSS تعني Cross-Site Scripting.
+</p>
+
+<p>
+تحدث عندما يستطيع Input غير موثوق أن يتحول إلى JavaScript تعمل داخل صفحة المستخدم.
+</p>
+
+<h2>12. مثال خطر في JavaScript</h2>
+
+<p>إذا كتبت:</p>
+
+<pre><code>element.innerHTML =
+  userInput</code></pre>
+
+<p>
+قد تفسر Browser بعض المحتوى كHTML/Script.
+</p>
+
+<h2>13. textContent أكثر أمانًا للنص العادي</h2>
+
+<pre><code>element.textContent =
+  userInput</code></pre>
+
+<p>
+تعامل Input كنص بدل Markup.
+</p>
+
+<h2>14. React تساعد لكن ليست حصانة مطلقة</h2>
+
+<p>
+React تقوم Escaping للنصوص المعروضة بالطريقة العادية:
+</p>
+
+<pre><code>&lt;p&gt;{task.title}&lt;/p&gt;</code></pre>
+
+<p>
+لكن عليك الحذر من APIs مثل:
+</p>
+
+<pre><code>dangerouslySetInnerHTML</code></pre>
+
+<div class="warning">
+لا تستخدم <code>dangerouslySetInnerHTML</code> مع Input المستخدم إلا إذا فهمت Sanitization جيدًا ولديك سبب واضح.
+</div>
+
+<h2>15. Sanitization ليست مجرد remove &lt;script&gt;</h2>
+
+<p>
+XSS لها أشكال كثيرة.
+</p>
+
+<p>
+لا تبنِ Sanitizer بنفسك عبر Regex بسيطة.
+</p>
+
+<h2>16. CSP</h2>
+
+<p>
+Content Security Policy يمكن أن تضيف قواعد للBrowser حول الموارد والScripts التي يسمح بتحميلها أو تشغيلها.
+</p>
+
+<p>
+هي Defense in Depth ضد XSS وليست بديلًا عن التعامل الآمن مع Input.
+</p>
+
+<h2>17. مثال Header مفاهيمي</h2>
+
+<pre><code>Content-Security-Policy:
+default-src 'self'</code></pre>
+
+<p>
+لا تنسخ Policy إلى Production دون فهم موارد تطبيقك، لأنها قد تكسر Scripts أو Fonts أو APIs المطلوبة.
+</p>
+
+<h2>18. SQL Injection</h2>
+
+<p>
+يحدث عندما تدخل User Input داخل SQL Structure نفسها.
+</p>
+
+<p>سيئ:</p>
+
+<pre><code>query = (
+    "SELECT * FROM users "
+    "WHERE username = '"
+    + username
+    + "'"
+)</code></pre>
+
+<h2>19. Parameterized Queries</h2>
+
+<p>صحيح:</p>
+
+<pre><code>connection.execute(
+    """
+    SELECT *
+    FROM users
+    WHERE username = ?
+    """,
+    (username,)
+)</code></pre>
+
+<div class="checkpoint">
+SQL Structure ثابتة، والقيم تمر منفصلة.
+</div>
+
+<h2>20. Parameterized Query ليست Authorization</h2>
+
+<p>
+هذا Query قد تكون آمنة من Injection لكنها غير آمنة من ناحية Ownership:
+</p>
+
+<pre><code>SELECT *
+FROM tasks
+WHERE id = ?</code></pre>
+
+<p>
+في Multi-user App نحتاج:
+</p>
+
+<pre><code>WHERE id = ?
+AND user_id = ?</code></pre>
+
+<h2>21. CORS</h2>
+
+<p>
+CORS تتحكم في Browser عندما Frontend من Origin مختلفة تحاول قراءة Backend.
+</p>
+
+<p>
+Origin:
+</p>
+
+<pre><code>protocol + host + port</code></pre>
+
+<h2>22. CORS ليست Firewall</h2>
+
+<div class="warning">
+CORS لا تمنع أدوات مثل curl أو تطبيقات Server-side من إرسال Requests. لا تستخدم CORS بدل Authentication وAuthorization.
+</div>
+
+<h2>23. تحديد Origins</h2>
+
+<p>أفضل من فتح كل شيء بلا سبب:</p>
+
+<pre><code>origins = [
+    "https://app.example.com"
+]</code></pre>
+
+<h2>24. CORS مع Credentials</h2>
+
+<p>
+عند استخدام Cookies أو Authorization Headers، يجب فهم إعدادات Credentials وOrigins بدقة.
+</p>
+
+<p>
+لا تستخدم Wildcards عشوائيًا.
+</p>
+
+<h2>25. HTTPS</h2>
+
+<p>
+HTTPS تحمي البيانات أثناء انتقالها بين Client وServer.
+</p>
+
+<p>
+بدون HTTPS على Internet يمكن أن تكون Credentials وTokens عرضة للاعتراض.
+</p>
+
+<div class="danger">
+Localhost عبر HTTP أثناء التطوير طبيعي. Production Internet App يجب أن تستخدم HTTPS.
+</div>
+
+<h2>26. HTTPS لا تصلح كل شيء</h2>
+
+<p>
+HTTPS لا تمنع:
+</p>
+
+<ul>
+<li>SQL Injection.</li>
+<li>IDOR.</li>
+<li>Password ضعيفة.</li>
+<li>XSS داخل تطبيقك.</li>
+<li>Authorization خاطئة.</li>
+</ul>
+
+<p>
+هي Layer واحدة فقط.
+</p>
+
+<h2>27. CSRF — الفكرة</h2>
+
+<p>
+Cross-Site Request Forgery تستغل حقيقة أن Browser قد ترسل Credentials تلقائيًا مثل Cookies إلى Site مستهدف.
+</p>
+
+<p>
+يُخدع المستخدم ليرسل Request لم يقصدها.
+</p>
+
+<h2>28. لماذا ترتبط CSRF بالCookies أكثر؟</h2>
+
+<p>
+لأن Browser قد ترسل Cookie تلقائيًا.
+</p>
+
+<p>
+أما Bearer Token تُضاف يدويًا عادة إلى Header من JavaScript، فيختلف Threat Model.
+</p>
+
+<h2>29. SameSite Cookies</h2>
+
+<p>
+إذا استخدمت Cookies لاحقًا، خصائص مثل:
+</p>
+
+<pre><code>SameSite
+Secure
+HttpOnly</code></pre>
+
+<p>
+تصبح مهمة جدًا.
+</p>
+
+<h2>30. HttpOnly</h2>
+
+<p>
+Cookie بـHttpOnly لا تكون متاحة مباشرة لـJavaScript في Browser.
+</p>
+
+<p>
+هذا قد يقلل بعض مخاطر سرقة Token عبر XSS، لكنه يغير Architecture ويجعل CSRF موضوعًا يجب أخذه بجدية.
+</p>
+
+<h2>31. لا يوجد Storage مثالي للToken</h2>
+
+<div class="warning">
+لا تحفظ قاعدة سطحية مثل: «localStorage دائمًا خطأ» أو «HttpOnly Cookie دائمًا أفضل». الاختيار يعتمد على Architecture وThreat Model.
+</div>
+
+<h2>32. Error Disclosure</h2>
+
+<p>
+في Development نحتاج Traceback.
+</p>
+
+<p>
+لكن لا نريد في Production Response مثل:
+</p>
+
+<pre><code>sqlite3.OperationalError
+/path/to/server/database.py
+secret configuration details</code></pre>
+
+<h2>33. المستخدم يحتاج Error مفهومة</h2>
+
+<p>Frontend:</p>
+
+<pre><code>Something went wrong.
+Please try again.</code></pre>
+
+<p>
+أما التفاصيل التقنية فتذهب إلى Logs داخلية مناسبة.
+</p>
+
+<h2>34. Logs لا يجب أن تحتوي Secrets</h2>
+
+<p>لا تكتب:</p>
+
+<pre><code>print(password)
+print(access_token)
+print(jwt_secret)</code></pre>
+
+<h2>35. Logging مفيدة للأحداث</h2>
+
+<p>يمكن Logging مثل:</p>
+
+<pre><code>login failed for user id ...
+request returned 500
+database operation failed
+</code></pre>
+
+<p>
+لكن مع أقل معلومات حساسة ممكنة.
+</p>
+
+<h2>36. Security Misconfiguration</h2>
+
+<p>
+حتى لو Code جيدة، إعدادات سيئة قد تجعل التطبيق ضعيفًا.
+</p>
+
+<p>مثل:</p>
+
+<ul>
+<li>Debug Mode في Production.</li>
+<li>Origins مفتوحة بلا حاجة.</li>
+<li>Default passwords.</li>
+<li>Permissions أوسع من اللازم.</li>
+<li>Services غير مستخدمة ومفتوحة.</li>
+</ul>
+
+<h2>37. Principle of Least Privilege</h2>
+
+<p>
+لا تعطِ Process أو User أو Token أكثر مما تحتاج.
+</p>
+
+<div class="flow">
+Need X
+→ grant X
+→ not X + Y + Z
+</div>
+
+<h2>38. Dependencies</h2>
+
+<p>
+كل Package خارجية:
+</p>
+
+<ul>
+<li>كود لا تملكه بالكامل.</li>
+<li>Updates تحتاج متابعة.</li>
+<li>قد تحتوي Vulnerability.</li>
+<li>قد تجلب Dependencies أخرى.</li>
+</ul>
+
+<h2>39. قلل Dependencies</h2>
+
+<p>
+لا تثبت:
+</p>
+
+<pre><code>package-a
+package-b
+package-c
+</code></pre>
+
+<p>
+فقط لأن AI اقترحتها.
+</p>
+
+<h2>40. Typosquatting</h2>
+
+<p>
+قد توجد Packages بأسماء قريبة من Packages مشهورة.
+</p>
+
+<div class="warning">
+راجع اسم Package من Documentation الرسمية أو Registry موثوقة قبل التثبيت، خصوصًا إذا ظهر الاسم لأول مرة من AI.
+</div>
+
+<h2>41. لا تعمل Upgrade شامل عشوائيًا</h2>
+
+<p>
+هذا:
+</p>
+
+<pre><code>upgrade everything</code></pre>
+
+<p>
+قد يكسر المشروع.
+</p>
+
+<p>
+الأفضل:
+</p>
+
+<ul>
+<li>اعرف لماذا تحدث Package.</li>
+<li>راجع Release Notes إذا التغيير كبير.</li>
+<li>اختبر.</li>
+<li>Commit منفصلة.</li>
+</ul>
+
+<h2>42. Rate Limiting — المفهوم</h2>
+
+<p>
+تحدد عدد Requests خلال مدة معينة.
+</p>
+
+<p>تفيد ضد:</p>
+
+<ul>
+<li>Brute-force Login.</li>
+<li>Spam.</li>
+<li>Abuse.</li>
+<li>ضغط غير ضروري على Service.</li>
+</ul>
+
+<h2>43. لا نبني Rate Limiter يدويًا الآن</h2>
+
+<p>
+لأن التطبيق ما زال تعليميًا.
+</p>
+
+<p>
+لكن عندما تنشر Login عامة، يجب التفكير في:
+</p>
+
+<pre><code>rate limit
+temporary lockout
+monitoring
+</code></pre>
+
+<h2>44. Rate Limiting ليست Authentication</h2>
+
+<p>
+حتى لو Request مسموحة عشر مرات فقط، ما زلت تحتاج Verify identity وPermissions.
+</p>
+
+<h2>45. Input Size Limits</h2>
+
+<p>
+لا تسمح Inputs بلا حدود.
+</p>
+
+<p>مثلاً Task title:</p>
+
+<pre><code>1 to 200 characters</code></pre>
+
+<p>
+يمكن Pydantic فرض Length.
+</p>
+
+<h2>46. Pydantic Field</h2>
+
+<pre><code>from pydantic import (
+    BaseModel,
+    Field
+)
+
+
+class TaskCreate(BaseModel):
+    title: str = Field(
+        min_length=1,
+        max_length=200
+    )</code></pre>
+
+<p>
+ثم ما زلنا نستطيع <code>strip()</code> للWhitespace.
+</p>
+
+<div class="note"><strong>Status Codes:</strong> قيمة <code>""</code> قد ترفضها Pydantic بـ422 قبل دخول Route، بينما Spaces قد تصل إلى Business Logic ثم تُرفض بعد <code>strip()</code> بـ400 في Contract الحالية. حدد السلوك واختبره بدل افتراض Code واحدة لكل Validation.</div>
+
+<h2>47. Validation يجب أن تكون Allow-oriented</h2>
+
+<p>
+بدل محاولة منع ألف حالة سيئة، حدد ما هو المقبول:
+</p>
+
+<pre><code>type
+length
+format
+range
+allowed values</code></pre>
+
+<h2>48. File Uploads لاحقًا</h2>
+
+<p>
+إذا أضفت Uploads، يجب مراجعة:
+</p>
+
+<ul>
+<li>File size.</li>
+<li>File type.</li>
+<li>File name.</li>
+<li>Storage path.</li>
+<li>Serving behavior.</li>
+</ul>
+
+<p>
+لا نضيف Uploads الآن.
+</p>
+
+<h2>49. Path Traversal — مفهوم</h2>
+
+<p>
+إذا سمحت للمستخدم بالتحكم في File Path:
+</p>
+
+<pre><code>../../secret.txt</code></pre>
+
+<p>
+قد يحاول الخروج من Folder المسموح بها.
+</p>
+
+<p>
+لهذا كانت Automation السابقة تعمل على Folder محددة وبـPath محسوبة بعناية.
+</p>
+
+<h2>50. لا تنفذ Commands من User Input</h2>
+
+<div class="danger">
+لا تبنِ Shell Command عبر دمج Input المستخدم ثم تنفذها. Command Injection خطر حقيقي.
+</div>
+
+<p>سيئ مفهوميًا:</p>
+
+<pre><code>os.system(
+    "some-command "
+    + user_input
+)</code></pre>
+
+<h2>51. لا تستخدم eval() على Input</h2>
+
+<pre><code>eval(user_input)</code></pre>
+
+<p>
+قد يسمح بتنفيذ Code.
+</p>
+
+<div class="danger">
+لا تستخدم <code>eval()</code> لمعالجة بيانات المستخدم.
+</div>
+
+<h2>52. Authentication Errors</h2>
+
+<p>
+رسالة عامة:
+</p>
+
+<pre><code>Incorrect username or password</code></pre>
+
+<p>
+أفضل من كشف:
+</p>
+
+<pre><code>Username exists
+Password wrong
+</code></pre>
+
+<h2>53. Account Enumeration</h2>
+
+<p>
+إذا كانت رسائل Login مختلفة جدًا، قد تساعد المهاجم على اكتشاف أسماء المستخدمين الموجودة.
+</p>
+
+<h2>54. Password Reset — لا نخترعها الآن</h2>
+
+<p>
+Password Reset Feature حساسة.
+</p>
+
+<p>
+تحتاج:
+</p>
+
+<ul>
+<li>Token قصيرة العمر.</li>
+<li>One-time use.</li>
+<li>Secure delivery.</li>
+<li>Audit.</li>
+</ul>
+
+<p>
+لن نبنيها بطريقة سطحية.
+</p>
+
+<h2>55. Security Headers — مفهوم</h2>
+
+<p>
+Headers مثل:
+</p>
+
+<pre><code>Content-Security-Policy
+X-Content-Type-Options
+Referrer-Policy
+</code></pre>
+
+<p>
+يمكن أن تضيف Defense in Depth.
+</p>
+
+<p>
+لكن كل Header يجب ضبطها حسب التطبيق.
+</p>
+
+<h2>56. CSP وXSS</h2>
+
+<p>
+CSP تساعد Browser على تقييد Scripts والموارد المسموحة.
+</p>
+
+<p>
+لكنها لا تعني أنك تستطيع استخدام:
+</p>
+
+<pre><code>dangerouslySetInnerHTML</code></pre>
+
+<p>
+بلا Sanitization.
+</p>
+
+<h2>57. HTTPS وMixed Content</h2>
+
+<p>
+إذا Frontend تعمل عبر:
+</p>
+
+<pre><code>https://</code></pre>
+
+<p>
+وتحاول استدعاء:
+</p>
+
+<pre><code>http://api...</code></pre>
+
+<p>
+قد تمنع Browser ذلك كـMixed Content.
+</p>
+
+<h2>58. Production Error Handling</h2>
+
+<p>
+القاعدة:
+</p>
+
+<div class="flow">
+User-facing error → minimal useful message
+<br>
+Internal log → technical details
+</div>
+
+<h2>59. لا ترجع Exception نفسها للمستخدم</h2>
+
+<p>سيئ:</p>
+
+<pre><code>except Exception as error:
+    return {
+        "error": str(error)
+    }</code></pre>
+
+<p>
+قد تكشف Paths أو SQL أو معلومات داخلية.
+</p>
+
+<h2>60. لا تستخدم except Exception حول التطبيق كله</h2>
+
+<p>
+Broad Catch قد يخفي Bugs.
+</p>
+
+<p>
+تعامل مع Errors المتوقعة، واترك غير المتوقعة تظهر في Logs المناسبة أثناء التطوير.
+</p>
+
+<h2>61. Backup ليست Security كاملة</h2>
+
+<p>
+Backup مهمة ضد فقد البيانات، لكنها لا تمنع اختراقها.
+</p>
+
+<p>
+Security + Backup موضوعان مختلفان.
+</p>
+
+<h2>62. Database File Permissions</h2>
+
+<p>
+في Production لا يجب أن يكون ملف Database متاحًا عبر Public Static Folder.
+</p>
+
+<p>
+مثلاً لا تضع:
+</p>
+
+<pre><code>tasks.db</code></pre>
+
+<p>
+داخل Folder يقدمها Web Server كملف قابل للتحميل.
+</p>
+
+<h2>63. Authorization يجب اختبارها سلبيًا</h2>
+
+<p>
+اختبار:
+</p>
+
+<pre><code>User A can access Task A</code></pre>
+
+<p>
+غير كافٍ.
+</p>
+
+<p>
+يجب أيضًا:
+</p>
+
+<pre><code>User B cannot access Task A</code></pre>
+
+<h2>64. Security Tests السلبية</h2>
+
+<p>اختبر:</p>
+
+<ul>
+<li>بدون Token.</li>
+<li>Token منتهية.</li>
+<li>Token معدلة.</li>
+<li>Resource لمستخدم آخر.</li>
+<li>Input فارغة.</li>
+<li>Input طويلة جدًا.</li>
+<li>Method غير صحيحة.</li>
+<li>Unexpected fields.</li>
+</ul>
+
+<h2>65. لا تحاول اختراق Production عشوائيًا</h2>
+
+<p>
+اختبر تطبيقك في Environment تملكها ومصرح لك بها.
+</p>
+
+<p>
+لا تجعل AI تنفذ اختبارات هجومية على خدمات لا تملك إذنًا صريحًا عليها.
+</p>
+
+<h2>66. Git Security Review</h2>
+
+<p>قبل Commit:</p>
+
+<pre><code>git status
+git diff</code></pre>
+
+<p>ابحث عن:</p>
+
+<pre><code>password
+secret
+token
+api_key
+private_key</code></pre>
+
+<h2>67. .gitignore</h2>
+
+<p>مثال:</p>
+
+<pre><code>.env
+.venv/
+node_modules/
+__pycache__/</code></pre>
+
+<p>
+لكن لا تعتمد على <code>.gitignore</code> إذا Secret تم Commit لها سابقًا.
+</p>
+
+<h2>68. Dependency Review مع AI</h2>
+
+<pre><code>Review the dependencies added by this diff.
+
+For each dependency:
+1. why is it needed?
+2. where is it imported?
+3. can standard library/current stack do it?
+4. is it security-sensitive?
+5. was it added only for convenience?
+
+Do not install or upgrade anything yet.</code></pre>
+
+<h2>69. Prompt Security Review عام</h2>
+
+<pre><code>Review this beginner full-stack app
+for security issues.
+
+Architecture:
+React → FastAPI → SQLite
+
+Check only:
+- authentication
+- authorization
+- secrets
+- SQL injection
+- XSS
+- CORS
+- input validation
+- error disclosure
+- logging
+- dependencies
+
+For each finding:
+- severity
+- exact file/function
+- why it matters
+- smallest fix
+
+Do not redesign the architecture.</code></pre>
+
+<h2>70. Prompt لمراجعة Secrets</h2>
+
+<pre><code>Search this diff conceptually for secrets.
+
+Look for:
+- JWT secret
+- passwords
+- tokens
+- API keys
+- private URLs containing credentials
+
+Do not repeat secret values in your answer.
+Redact them.</code></pre>
+
+<h2>71. Prompt لمراجعة XSS</h2>
+
+<pre><code>Review this React code for XSS risks.
+
+Check:
+- dangerouslySetInnerHTML
+- direct DOM HTML injection
+- untrusted URL handling
+- unsafe third-party HTML
+- whether normal JSX escaping is preserved
+
+Do not add a sanitizer library unless needed.</code></pre>
+
+<h2>72. Prompt لمراجعة SQL</h2>
+
+<pre><code>Review every SQL query.
+
+Check:
+1. user input is parameterized
+2. UPDATE/DELETE have WHERE
+3. ownership is enforced
+4. no dynamic SQL is built from raw input
+5. no sensitive columns are returned unnecessarily
+
+Do not convert to ORM.</code></pre>
+
+<h2>73. Prompt لمراجعة CORS</h2>
+
+<pre><code>Review my CORS configuration.
+
+Frontend origins:
+[paste]
+
+Check:
+- exact origins
+- credentials usage
+- allowed methods
+- allowed headers
+- unnecessary wildcards
+
+Explain whether CORS is being mistaken
+for authentication.</code></pre>
+
+<h2>74. Prompt قبل Production</h2>
+
+<pre><code>Create a security pre-deployment checklist
+for this exact app.
+
+Stack:
+- React
+- FastAPI
+- SQLite
+- JWT authentication
+
+Include:
+- HTTPS
+- secrets
+- debug mode
+- CORS
+- logs
+- database exposure
+- dependencies
+- backups
+- authentication
+- authorization
+- error handling
+
+Do not add infrastructure I do not use.</code></pre>
+
+<h2>75. تمرين سهل</h2>
+
+<div class="exercise">
+افحص مشروعك وابحث عن أي:
+<pre><code>password
+token
+secret
+api_key</code></pre>
+وتأكد أنها ليست Hard-coded.
+</div>
+
+<h2>76. تمرين XSS</h2>
+
+<div class="exercise">
+قارن بين:
+<pre><code>element.innerHTML = userInput</code></pre>
+و:
+<pre><code>element.textContent = userInput</code></pre>
+واشرح لماذا الثانية أنسب إذا كان المطلوب نصًا فقط.
+</div>
+
+<h2>77. تمرين SQL</h2>
+
+<div class="exercise">
+حوّل Query مبنية بدمج String إلى Parameterized Query باستخدام <code>?</code>.
+</div>
+
+<h2>78. تمرين CORS</h2>
+
+<div class="exercise">
+اكتب Origin الفعلية للFrontend والBackend عندك، ثم اشرح لماذا اختلاف Port يجعلها Origins مختلفة.
+</div>
+
+<h2>79. تمرين Error Handling</h2>
+
+<div class="exercise">
+لديك:
+<pre><code>return {
+  "error": str(error)
+}</code></pre>
+اقترح Response عامة للمستخدم وLog داخلية أكثر أمانًا.
+</div>
+
+<h2>80. تحدٍّ Security Review</h2>
+
+<div class="exercise">
+راجع MyTasks باستخدام هذه الفئات:
+<pre><code>Secrets
+Authentication
+Authorization
+Validation
+XSS
+SQL
+CORS
+Errors
+Logs
+Dependencies</code></pre>
+
+<p>
+أنشئ Table فيها:
+</p>
+
+<pre><code>Risk
+Location
+Evidence
+Fix
+Test</code></pre>
+</div>
+
+<h2>81. تحدٍّ Negative Tests</h2>
+
+<div class="exercise">
+اختبر:
+<ul>
+<li>بدون Token.</li>
+<li>Token منتهية.</li>
+<li>Task مستخدم آخر.</li>
+<li>Title فارغة.</li>
+<li>Title طويلة جدًا.</li>
+<li>Username مكررة.</li>
+<li>Request Method خاطئة.</li>
+</ul>
+وسجل Status Code المتوقعة والفعلية.
+</div>
+
+<h2>82. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>لماذا لا نثق في Frontend وحدها؟</li>
+<li>ما الفرق بين XSS وSQL Injection؟</li>
+<li>لماذا Parameterized Queries مهمة؟</li>
+<li>هل CORS تعتبر Authentication؟</li>
+<li>ما دور HTTPS؟</li>
+<li>ما معنى CSRF؟</li>
+<li>ما دور CSP؟</li>
+<li>لماذا لا نطبع Tokens في Logs؟</li>
+<li>لماذا تقل Dependencies كلما أمكن؟</li>
+<li>ما فائدة Negative Security Tests؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>لأن Client يمكن تعديلها أو تجاوزها وإرسال Requests مباشرة.</li>
+<li>XSS تستهدف تنفيذ Code في Browser، وSQL Injection تستهدف بنية SQL.</li>
+<li>تفصل القيم عن SQL Structure وتقلل خطر Injection.</li>
+<li>لا، هي Browser cross-origin policy فقط.</li>
+<li>حماية البيانات أثناء انتقالها.</li>
+<li>إجبار Browser على إرسال Request غير مقصودة باستغلال Credentials تلقائية مثل Cookies.</li>
+<li>تقييد ما يسمح للBrowser بتحميله وتشغيله كطبقة Defense in Depth.</li>
+<li>لأن Logs قد تُحفظ أو تُشارك وقد تكشف Session Credentials.</li>
+<li>لتقليل التعقيد وسطح الهجوم ومخاطر Supply Chain.</li>
+<li>إثبات أن العمليات الممنوعة تفشل فعلًا، وليس فقط أن العمليات المسموحة تعمل.</li>
+</ol>
+</details>
+
+<h2>83. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>نفذ Security Review كاملة لـMyTasks الحالية.</p>
+
+<p><strong>Backend:</strong></p>
+<ul>
+<li>Secrets من Environment فقط.</li>
+<li>Password Hashing صحيحة.</li>
+<li>JWT Expiration.</li>
+<li>Authorization حسب Owner.</li>
+<li>Parameterized SQL.</li>
+<li>Validation للـLength والقيم الفارغة.</li>
+<li>CORS Origins محددة.</li>
+<li>لا Stack Traces في Responses مقصودة.</li>
+</ul>
+
+<p><strong>Frontend:</strong></p>
+<ul>
+<li>لا Secret داخل VITE_.</li>
+<li>لا <code>dangerouslySetInnerHTML</code> بلا سبب.</li>
+<li>لا Credentials في Console.</li>
+<li>Errors للمستخدم مفهومة وغير كاشفة.</li>
+</ul>
+
+<p><strong>Git:</strong></p>
+<ul>
+<li>راجع <code>git diff</code>.</li>
+<li>راجع <code>.gitignore</code>.</li>
+<li>لا Secrets حقيقية في Repository.</li>
+</ul>
+
+<p>بعد المراجعة:</p>
+
+<pre><code>git add .
+git diff --staged
+git commit -m "Harden MyTasks security basics"</code></pre>
+</div>
+
+<h2>84. جسر إلى الدرس القادم</h2>
+
+<p>
+الآن أصبح التطبيق أوضح أمنيًا، لكن SQLite مناسبة أكثر للتعلم والتطبيقات الصغيرة.
+</p>
+
+<p>
+في الدرس القادم سننتقل إلى:
+</p>
+
+<pre><code>PostgreSQL
+Database Server
+Connection String
+Environment Variables
+Tables
+Users
+Tasks
+Relationships
+Migration concept
+</code></pre>
+
+<p>
+وسنفهم لماذا تستخدم تطبيقات Production غالبًا Database Server مستقلة.
+</p>
+
+<h2>85. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>Security</strong> → طبقات من القرارات، لا Feature واحدة.<br>
+<strong>Secrets</strong> → تبقى في Backend ولا تدخل Git أو Frontend.<br>
+<strong>XSS</strong> → تنفيذ Script غير موثوقة داخل Browser.<br>
+<strong>SQL Injection</strong> → إدخال غير آمن داخل SQL Structure.<br>
+<strong>CORS</strong> → Browser policy للـOrigins وليست Authentication.<br>
+<strong>HTTPS</strong> → حماية الاتصال أثناء النقل.<br>
+<strong>CSRF</strong> → استغلال Credentials ترسلها Browser تلقائيًا.<br>
+<strong>CSP</strong> → Defense in Depth للحد من Scripts والموارد غير المسموحة.<br>
+<strong>Least Privilege</strong> → أقل صلاحية لازمة فقط.<br>
+<strong>Rate Limiting</strong> → تقليل Abuse وعدد Requests.<br>
+<strong>Security Misconfiguration</strong> → إعدادات سيئة قد تضعف تطبيقًا صحيح الكود.<br>
+<strong>قاعدة Vibe Coding:</strong> عندما تقول AI «هذا آمن»، اطلب منها تحديد Threat، ومكان الحماية، وكيفية اختبار أن الهجوم أو الوصول غير المسموح يفشل.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-22">الدرس السابق: Permissions وAuthorization</a>
+<a class="nav-btn nav-next" href="#lesson-24">الدرس التالي: PostgreSQL</a>
+</div>
+</article>

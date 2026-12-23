@@ -1,0 +1,1241 @@
+<article class="lesson" id="lesson-16">
+<h1>الدرس السادس عشر: FastAPI من الصفر — بناء أول Backend حقيقية لـMyTasks</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> Python وFunctions وVirtual Environments وHTTP وAPIs وJSON وStatus Codes.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم دور FastAPI داخل Architecture التطبيق.</li>
+<li>إنشاء مشروع FastAPI داخل Virtual Environment.</li>
+<li>تشغيل Development Server بالطريقة الحديثة.</li>
+<li>فهم معنى <code>app = FastAPI()</code>.</li>
+<li>إنشاء Routes باستخدام <code>@app.get()</code> و<code>@app.post()</code>.</li>
+<li>استخدام Path Parameters.</li>
+<li>استقبال Request Body بواسطة Pydantic.</li>
+<li>فهم Validation التلقائية.</li>
+<li>إرجاع Status Codes مناسبة.</li>
+<li>استخدام <code>HTTPException</code> عند عدم العثور على Resource.</li>
+<li>بناء CRUD مبسطة لـMyTasks في الذاكرة.</li>
+<li>استعمال <code>/docs</code> لاختبار API يدويًا.</li>
+<li>تشخيص أخطاء FastAPI الأساسية.</li>
+</ul>
+</div>
+
+<h2>1. أين تقع FastAPI في Architecture؟</h2>
+
+<div class="flow">
+Frontend
+→ HTTP Request
+→ FastAPI Backend
+→ Business Logic
+→ Data
+→ JSON Response
+→ Frontend
+</div>
+
+<p>
+FastAPI هي Framework في Python لبناء Web APIs.
+هي لا تستبدل Database ولا Frontend.
+</p>
+
+<div class="checkpoint">
+في مشروعنا: FastAPI ستكون Backend التي تستقبل Requests وتطبق المنطق وتعيد Responses.
+</div>
+
+<h2>2. لماذا لا نبدأ بـDatabase اليوم؟</h2>
+
+<p>
+نريد فهم FastAPI أولًا بدون خلط عدة مفاهيم في الوقت نفسه.
+لذلك سنحفظ Tasks مؤقتًا داخل:
+</p>
+
+<pre><code>tasks = []</code></pre>
+
+<p>
+هذه البيانات ستختفي عند إعادة تشغيل Server.
+في الدرس القادم سنستبدلها بـSQLite.
+</p>
+
+<h2>3. بنية المشروع الأولى</h2>
+
+<pre><code>mytasks-api/
+├── .venv/
+├── main.py
+├── requirements.txt
+└── .gitignore</code></pre>
+
+<h2>4. إنشاء المشروع</h2>
+
+<pre><code>mkdir mytasks-api
+cd mytasks-api</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>python -m venv .venv</code></pre>
+
+<h2>5. تفعيل البيئة على Windows PowerShell</h2>
+
+<pre><code>.\.venv\Scripts\Activate.ps1</code></pre>
+
+<p>أو CMD:</p>
+
+<pre><code>.venv\Scripts\activate.bat</code></pre>
+
+<h2>6. تثبيت FastAPI</h2>
+
+<pre><code>python -m pip install "fastapi[standard]"</code></pre>
+
+<p>
+هذا يثبت FastAPI ومجموعة الأدوات القياسية اللازمة للتطوير والتشغيل المحلي.
+</p>
+
+<h2>7. احفظ Dependencies</h2>
+
+<pre><code>python -m pip freeze &gt; requirements.txt</code></pre>
+
+<h2>8. .gitignore</h2>
+
+<pre><code>.venv/
+__pycache__/
+.env</code></pre>
+
+<h2>9. أول main.py</h2>
+
+<pre><code>from fastapi import FastAPI
+
+
+app = FastAPI()
+
+
+@app.get("/")
+def root():
+    return {
+        "message": "MyTasks API is running"
+    }</code></pre>
+
+<h2>10. ماذا يعني import؟</h2>
+
+<pre><code>from fastapi import FastAPI</code></pre>
+
+<p>
+نستورد Class اسمها <code>FastAPI</code> من Package التي ثبتناها.
+</p>
+
+<h2>11. ما معنى app = FastAPI()؟</h2>
+
+<pre><code>app = FastAPI()</code></pre>
+
+<p>
+ننشئ Instance تمثل تطبيق API الخاص بنا.
+</p>
+
+<p>
+سنربط Routes بهذه <code>app</code>.
+</p>
+
+<h2>12. ما هذا السطر؟</h2>
+
+<pre><code>@app.get("/")</code></pre>
+
+<p>
+هذا Decorator.
+معناه المبسط:
+</p>
+
+<pre><code>عندما يصل GET Request إلى /
+شغّل Function الموجودة تحت هذا السطر</code></pre>
+
+<h2>13. Path Operation Function</h2>
+
+<pre><code>def root():
+    return {
+        "message": "MyTasks API is running"
+    }</code></pre>
+
+<p>
+هذه Function تنفذ عند وصول Request المناسبة.
+</p>
+
+<h2>14. تشغيل Development Server</h2>
+
+<p>داخل المجلد الذي يحتوي <code>main.py</code>:</p>
+
+<pre><code>fastapi dev main.py</code></pre>
+
+<p>
+سترى عنوانًا محليًا يشبه:
+</p>
+
+<pre><code>http://127.0.0.1:8000</code></pre>
+
+<h2>15. اختبر Root Endpoint</h2>
+
+<p>افتح في Browser:</p>
+
+<pre><code>http://127.0.0.1:8000/</code></pre>
+
+<p>المتوقع:</p>
+
+<pre><code>{
+  "message": "MyTasks API is running"
+}</code></pre>
+
+<h2>16. /docs — أداة قوية جدًا</h2>
+
+<p>افتح:</p>
+
+<pre><code>http://127.0.0.1:8000/docs</code></pre>
+
+<p>
+ستجد Interactive API Documentation.
+يمكنك منها تجربة Requests بدون بناء Frontend أولًا.
+</p>
+
+<div class="success">
+في مرحلة تطوير Backend، اختبر Endpoint في <code>/docs</code> قبل ربطها بـFrontend.
+</div>
+
+<h2>17. ReDoc</h2>
+
+<p>يوجد أيضًا:</p>
+
+<pre><code>http://127.0.0.1:8000/redoc</code></pre>
+
+<p>
+وهو شكل آخر لتوثيق API.
+</p>
+
+<h2>18. OpenAPI Schema</h2>
+
+<p>FastAPI تولد أيضًا:</p>
+
+<pre><code>http://127.0.0.1:8000/openapi.json</code></pre>
+
+<p>
+وهو وصف آلي لـAPI.
+</p>
+
+<h2>19. أول Endpoint للمهام</h2>
+
+<pre><code>tasks = []
+
+
+@app.get("/tasks")
+def get_tasks():
+    return tasks</code></pre>
+
+<p>
+إذا كانت List فارغة:
+</p>
+
+<pre><code>[]</code></pre>
+
+<h2>20. Data مؤقتة</h2>
+
+<p>نجرب أولًا:</p>
+
+<pre><code>tasks = [
+    {
+        "id": 1,
+        "title": "Learn FastAPI",
+        "done": False
+    }
+]</code></pre>
+
+<p>
+ثم:
+</p>
+
+<pre><code>GET /tasks</code></pre>
+
+<p>
+تعيد List كـJSON.
+</p>
+
+<h2>21. Path Parameter</h2>
+
+<p>نريد:</p>
+
+<pre><code>GET /tasks/1</code></pre>
+
+<p>نكتب:</p>
+
+<pre><code>@app.get("/tasks/{task_id}")
+def get_task(task_id: int):
+    return {
+        "task_id": task_id
+    }</code></pre>
+
+<h2>22. ماذا يعني task_id: int؟</h2>
+
+<pre><code>task_id: int</code></pre>
+
+<p>
+Type Hint تخبر FastAPI أن هذه القيمة يجب أن تكون Integer.
+</p>
+
+<p>
+إذا أرسلت:
+</p>
+
+<pre><code>/tasks/abc</code></pre>
+
+<p>
+ستفشل Validation تلقائيًا.
+</p>
+
+<h2>23. البحث عن Task</h2>
+
+<pre><code>def find_task(task_id):
+    for task in tasks:
+        if task["id"] == task_id:
+            return task
+
+    return None</code></pre>
+
+<h2>24. استعمال find_task في Route</h2>
+
+<pre><code>@app.get("/tasks/{task_id}")
+def get_task(task_id: int):
+    task = find_task(task_id)
+
+    if task is None:
+        return {
+            "error": "Task not found"
+        }
+
+    return task</code></pre>
+
+<p>
+لكن هذا يعيد غالبًا Status Code 200 حتى عند عدم وجود Task.
+نريد 404.
+</p>
+
+<h2>25. HTTPException</h2>
+
+<p>نستورد:</p>
+
+<pre><code>from fastapi import (
+    FastAPI,
+    HTTPException
+)</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>if task is None:
+    raise HTTPException(
+        status_code=404,
+        detail="Task not found"
+    )</code></pre>
+
+<h2>26. لماذا raise؟</h2>
+
+<p>
+عندما نرفع <code>HTTPException</code>، يتوقف تنفيذ Request الحالية وتعيد FastAPI Error Response مناسبة.
+</p>
+
+<h2>27. Route كاملة لجلب Task</h2>
+
+<pre><code>@app.get("/tasks/{task_id}")
+def get_task(task_id: int):
+    task = find_task(task_id)
+
+    if task is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    return task</code></pre>
+
+<h2>28. نحتاج POST لإنشاء Task</h2>
+
+<p>
+Client سترسل:
+</p>
+
+<pre><code>{
+  "title": "Learn SQLite"
+}</code></pre>
+
+<p>
+كيف نجعل FastAPI تفهم Body؟
+</p>
+
+<h2>29. Pydantic BaseModel</h2>
+
+<p>نستورد:</p>
+
+<pre><code>from pydantic import BaseModel</code></pre>
+
+<p>ثم ننشئ Model:</p>
+
+<pre><code>class TaskCreate(BaseModel):
+    title: str</code></pre>
+
+<h2>30. ما فائدة TaskCreate؟</h2>
+
+<p>
+هي Schema للبيانات الداخلة.
+</p>
+
+<p>
+FastAPI ستقرأ JSON وتتحقق من أن:
+</p>
+
+<pre><code>title</code></pre>
+
+<p>
+موجودة ونوعها مناسب.
+</p>
+
+<h2>31. POST Route</h2>
+
+<pre><code>@app.post("/tasks", status_code=201)
+def create_task(data: TaskCreate):
+    new_task = {
+        "id": len(tasks) + 1,
+        "title": data.title,
+        "done": False
+    }
+
+    tasks.append(new_task)
+
+    return new_task</code></pre>
+
+<h2>32. ماذا يحدث هنا؟</h2>
+
+<div class="flow">
+POST JSON
+→ Pydantic validates
+→ data.title
+→ create dictionary
+→ append to tasks
+→ return JSON
+</div>
+
+<h2>33. جرّب في /docs</h2>
+
+<p>
+افتح POST /tasks ثم:
+</p>
+
+<pre><code>Try it out</code></pre>
+
+<p>وأرسل:</p>
+
+<pre><code>{
+  "title": "Learn SQLite"
+}</code></pre>
+
+<p>
+المفترض أن ترى Response بـ201.
+</p>
+
+<h2>34. ماذا لو لم أرسل title؟</h2>
+
+<p>مثال:</p>
+
+<pre><code>{}</code></pre>
+
+<p>
+FastAPI + Pydantic ستعيد Validation Error تلقائيًا.
+</p>
+
+<div class="checkpoint">
+هذا يوضح قوة Type Hints وPydantic: جزء من Validation يأتي من تعريف البيانات نفسه.
+</div>
+
+<h2>35. لكن ماذا عن title فارغة؟</h2>
+
+<p>
+هذا JSON يحتوي String صحيحة من ناحية النوع:
+</p>
+
+<pre><code>{
+  "title": ""
+}</code></pre>
+
+<p>
+لكن منطقيًا لا نريد Task بلا عنوان.
+</p>
+
+<h2>36. Validation Business بسيطة</h2>
+
+<pre><code>@app.post("/tasks", status_code=201)
+def create_task(data: TaskCreate):
+    title = data.title.strip()
+
+    if not title:
+        raise HTTPException(
+            status_code=400,
+            detail="Title cannot be empty"
+        )
+
+    new_task = {
+        "id": len(tasks) + 1,
+        "title": title,
+        "done": False
+    }
+
+    tasks.append(new_task)
+
+    return new_task</code></pre>
+
+<h2>37. Type Validation مقابل Business Validation</h2>
+
+<table>
+<tr><th>النوع</th><th>مثال</th></tr>
+<tr><td>Type/Data Validation</td><td>title يجب أن تكون String</td></tr>
+<tr><td>Business Validation</td><td>title لا يجب أن تكون فارغة</td></tr>
+</table>
+
+<h2>38. PUT لتحديث Task</h2>
+
+<p>ننشئ Model:</p>
+
+<pre><code>class TaskUpdate(BaseModel):
+    title: str
+    done: bool</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>@app.put("/tasks/{task_id}")
+def update_task(
+    task_id: int,
+    data: TaskUpdate
+):
+    task = find_task(task_id)
+
+    if task is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    task["title"] = data.title.strip()
+    task["done"] = data.done
+
+    return task</code></pre>
+
+<h2>39. Validation إضافية في Update</h2>
+
+<pre><code>title = data.title.strip()
+
+if not title:
+    raise HTTPException(
+        status_code=400,
+        detail="Title cannot be empty"
+    )</code></pre>
+
+<p>
+ثم نحدّث القيمة.
+</p>
+
+<h2>40. DELETE</h2>
+
+<pre><code>@app.delete("/tasks/{task_id}")
+def delete_task(task_id: int):
+    task = find_task(task_id)
+
+    if task is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    tasks.remove(task)
+
+    return {
+        "message": "Task deleted"
+    }</code></pre>
+
+<h2>41. CRUD التي بنيناها</h2>
+
+<table>
+<tr><th>Method</th><th>Endpoint</th><th>الوظيفة</th></tr>
+<tr><td>GET</td><td><code>/tasks</code></td><td>جلب الجميع</td></tr>
+<tr><td>GET</td><td><code>/tasks/{id}</code></td><td>جلب واحدة</td></tr>
+<tr><td>POST</td><td><code>/tasks</code></td><td>إنشاء</td></tr>
+<tr><td>PUT</td><td><code>/tasks/{id}</code></td><td>تحديث</td></tr>
+<tr><td>DELETE</td><td><code>/tasks/{id}</code></td><td>حذف</td></tr>
+</table>
+
+<h2>42. النسخة الكاملة لـmain.py</h2>
+
+<pre><code>from fastapi import (
+    FastAPI,
+    HTTPException
+)
+from pydantic import BaseModel
+
+
+app = FastAPI()
+
+
+tasks = [
+    {
+        "id": 1,
+        "title": "Learn FastAPI",
+        "done": False
+    }
+]
+
+
+class TaskCreate(BaseModel):
+    title: str
+
+
+class TaskUpdate(BaseModel):
+    title: str
+    done: bool
+
+
+def find_task(task_id):
+    for task in tasks:
+        if task["id"] == task_id:
+            return task
+
+    return None
+
+
+@app.get("/")
+def root():
+    return {
+        "message": "MyTasks API is running"
+    }
+
+
+@app.get("/tasks")
+def get_tasks():
+    return tasks
+
+
+@app.get("/tasks/{task_id}")
+def get_task(task_id: int):
+    task = find_task(task_id)
+
+    if task is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    return task
+
+
+@app.post("/tasks", status_code=201)
+def create_task(data: TaskCreate):
+    title = data.title.strip()
+
+    if not title:
+        raise HTTPException(
+            status_code=400,
+            detail="Title cannot be empty"
+        )
+
+    new_task = {
+        "id": len(tasks) + 1,
+        "title": title,
+        "done": False
+    }
+
+    tasks.append(new_task)
+
+    return new_task
+
+
+@app.put("/tasks/{task_id}")
+def update_task(
+    task_id: int,
+    data: TaskUpdate
+):
+    task = find_task(task_id)
+
+    if task is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    title = data.title.strip()
+
+    if not title:
+        raise HTTPException(
+            status_code=400,
+            detail="Title cannot be empty"
+        )
+
+    task["title"] = title
+    task["done"] = data.done
+
+    return task
+
+
+@app.delete("/tasks/{task_id}")
+def delete_task(task_id: int):
+    task = find_task(task_id)
+
+    if task is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    tasks.remove(task)
+
+    return {
+        "message": "Task deleted"
+    }</code></pre>
+
+<h2>43. مشكلة id = len(tasks) + 1</h2>
+
+<p>
+هذه طريقة تعليمية بسيطة لكنها ليست مثالية.
+</p>
+
+<p>
+مثلاً:
+</p>
+
+<pre><code>tasks ids:
+1
+2
+3</code></pre>
+
+<p>
+إذا حذفت 2، يصبح طول List = 2.
+المهمة الجديدة قد تأخذ id = 3 الموجودة أصلًا.
+</p>
+
+<div class="warning">
+هذه مشكلة حقيقية في تصميم ID. سنترك مسؤولية IDs إلى Database عندما نصل إلى SQLite.
+</div>
+
+<h2>44. لماذا لم نصلحها بتعقيد أكبر الآن؟</h2>
+
+<p>
+لأن هدف الدرس هو FastAPI، وليس بناء ID Generator احترافي في الذاكرة.
+</p>
+
+<p>
+يمكن مؤقتًا استعمال:
+</p>
+
+<pre><code>next_id = max(
+    [task["id"] for task in tasks],
+    default=0
+) + 1</code></pre>
+
+<p>
+لكن Database ستكون الحل الطبيعي لاحقًا.
+</p>
+
+<h2>45. def أم async def؟</h2>
+
+<p>
+سترى في FastAPI:
+</p>
+
+<pre><code>def get_tasks():
+    ...</code></pre>
+
+<p>وأيضًا:</p>
+
+<pre><code>async def get_tasks():
+    ...</code></pre>
+
+<p>
+FastAPI تدعم الاثنين.
+في هذه المرحلة سنستخدم <code>def</code> كي لا نخلط موضوع Async مع الأساسيات.
+</p>
+
+<div class="note">
+سنشرح <code>async/await</code> عندما نحتاجها فعليًا، لا كزينة.
+</div>
+
+<h2>46. Decorators ليست سحرًا</h2>
+
+<p>
+هذا:
+</p>
+
+<pre><code>@app.get("/tasks")</code></pre>
+
+<p>
+يربط Method + Path بـFunction.
+</p>
+
+<div class="flow">
+GET + /tasks → get_tasks()
+</div>
+
+<h2>47. FastAPI تعيد Dictionary كـJSON</h2>
+
+<p>أنت تكتب:</p>
+
+<pre><code>return {
+    "message": "Hello"
+}</code></pre>
+
+<p>
+والClient تحصل على JSON Response.
+</p>
+
+<h2>48. ماذا يحدث عند تعديل main.py أثناء dev؟</h2>
+
+<p>
+Development Server تراقب التغييرات وتعيد التحميل تلقائيًا في الوضع التطويري.
+</p>
+
+<p>
+لذلك لا تحتاج إيقافها وتشغيلها بعد كل سطر غالبًا.
+</p>
+
+<h2>49. إيقاف Server</h2>
+
+<pre><code>Ctrl + C</code></pre>
+
+<h2>50. Debugging: fastapi غير معروف</h2>
+
+<p>
+إذا:
+</p>
+
+<pre><code>fastapi is not recognized</code></pre>
+
+<p>افحص:</p>
+
+<pre><code>python -m pip show fastapi
+python -m pip --version</code></pre>
+
+<p>
+وتأكد أن <code>.venv</code> مفعلة.
+</p>
+
+<h2>51. Debugging: Could not import main</h2>
+
+<p>
+افحص:
+</p>
+
+<ul>
+<li>هل أنت في Folder الصحيحة؟</li>
+<li>هل الملف اسمه <code>main.py</code>؟</li>
+<li>هل فيه Syntax Error؟</li>
+<li>هل <code>app = FastAPI()</code> موجودة؟</li>
+</ul>
+
+<h2>52. Debugging: 404 على Endpoint</h2>
+
+<p>
+إذا:
+</p>
+
+<pre><code>GET /task</code></pre>
+
+<p>
+لكن الكود:
+</p>
+
+<pre><code>@app.get("/tasks")</code></pre>
+
+<p>
+فالمشكلة Path.
+</p>
+
+<h2>53. Debugging: 405 Method Not Allowed</h2>
+
+<p>
+إذا Endpoint تعرف:
+</p>
+
+<pre><code>@app.get("/tasks")</code></pre>
+
+<p>
+وأرسلت:
+</p>
+
+<pre><code>POST /tasks</code></pre>
+
+<p>
+بدون POST Route مناسبة، قد تحصل على 405.
+</p>
+
+<h2>54. Debugging: Validation Error</h2>
+
+<p>
+إذا TaskCreate تتوقع:
+</p>
+
+<pre><code>{
+  "title": "..."
+}</code></pre>
+
+<p>وأرسلت:</p>
+
+<pre><code>{
+  "name": "..."
+}</code></pre>
+
+<p>
+افتح Response في <code>/docs</code> واقرأ تفاصيل Validation بدل التخمين.
+</p>
+
+<h2>55. Debugging: 500</h2>
+
+<p>
+إذا ظهر 500، انظر إلى Terminal التي تشغل Server.
+</p>
+
+<p>
+هناك ستجد Traceback Python الحقيقية.
+</p>
+
+<div class="checkpoint">
+Browser تخبرك أن Server فشلت؛ Terminal غالبًا تخبرك لماذا.
+</div>
+
+<h2>56. لا تستخدم try/except حول كل Route</h2>
+
+<p>سيئ:</p>
+
+<pre><code>@app.get("/tasks")
+def get_tasks():
+    try:
+        return tasks
+    except:
+        return []</code></pre>
+
+<p>
+هذا يخفي Bugs.
+</p>
+
+<p>
+تعامل فقط مع Errors المتوقعة أو استخدم <code>HTTPException</code> حيث يلزم.
+</p>
+
+<h2>57. لا تثق في /docs وحدها</h2>
+
+<p>
+هي ممتازة للاختبار اليدوي، لكن لاحقًا سنضيف Tests آلية.
+</p>
+
+<p>
+الآن المطلوب أن تعرف:
+</p>
+
+<ul>
+<li>ماذا ترسل.</li>
+<li>ماذا تتوقع.</li>
+<li>ما Status Code.</li>
+</ul>
+
+<h2>58. Test Cases لـGET /tasks</h2>
+
+<pre><code>Request:
+GET /tasks
+
+Expected:
+200
+JSON array</code></pre>
+
+<h2>59. Test Cases لـGET /tasks/{id}</h2>
+
+<pre><code>Existing id:
+→ 200 + task
+
+Missing id:
+→ 404</code></pre>
+
+<h2>60. Test Cases لـPOST</h2>
+
+<pre><code>Valid title:
+→ 201
+
+Missing title:
+→ validation error
+
+Empty title:
+→ 400</code></pre>
+
+<h2>61. Test Cases لـPUT</h2>
+
+<pre><code>Existing id + valid data:
+→ updated task
+
+Missing id:
+→ 404
+
+Empty title:
+→ 400</code></pre>
+
+<h2>62. Test Cases لـDELETE</h2>
+
+<pre><code>Existing id:
+→ success message
+
+Missing id:
+→ 404</code></pre>
+
+<h2>63. لماذا API ما زالت غير جاهزة للإنتاج؟</h2>
+
+<ul>
+<li>البيانات في Memory.</li>
+<li>لا Authentication.</li>
+<li>لا Permissions.</li>
+<li>لا Automated Tests.</li>
+<li>لا Database.</li>
+<li>لا Production deployment.</li>
+</ul>
+
+<p>
+وهذا طبيعي؛ نحن نبني طبقة واحدة في كل مرة.
+</p>
+
+<h2>64. لا تطلب من AI إضافة كل شيء الآن</h2>
+
+<div class="warning">
+لا تقل: «أضف Database وJWT وDocker وReact وTests وDeployment». سنبني كل طبقة في وقتها حتى تفهم العلاقة بينها.
+</div>
+
+<h2>65. Prompt جيد لإضافة Route</h2>
+
+<pre><code>Context:
+I have a beginner FastAPI task API.
+Tasks are currently stored in a Python list.
+
+Goal:
+Add GET /tasks/{task_id}.
+
+Scope:
+- modify main.py only
+
+Constraints:
+- do not add a database
+- do not add dependencies
+- reuse the existing task list
+- return 404 with HTTPException if missing
+- keep code beginner-friendly
+
+Tests:
+1. existing id → 200
+2. missing id → 404
+3. non-integer id → validation error
+
+After coding:
+explain the request flow and changed lines.</code></pre>
+
+<h2>66. Prompt لمراجعة FastAPI Route</h2>
+
+<pre><code>Review this FastAPI route.
+
+Check:
+1. HTTP method
+2. path
+3. path parameter type
+4. request model
+5. status code
+6. validation
+7. HTTPException usage
+8. whether it changes unrelated behavior
+
+Do not refactor the whole app.</code></pre>
+
+<h2>67. Prompt Debugging</h2>
+
+<pre><code>My FastAPI endpoint fails.
+
+Command:
+fastapi dev main.py
+
+Request:
+[paste method + URL]
+
+Request body:
+[paste]
+
+Status code:
+[paste]
+
+Response:
+[paste]
+
+Server traceback:
+[paste]
+
+Expected:
+...
+
+Please:
+1. identify the failing layer
+2. explain the root cause
+3. suggest the smallest fix
+4. give one /docs test to verify it</code></pre>
+
+<h2>68. تمرين سهل</h2>
+
+<div class="exercise">
+أنشئ API تحتوي:
+<pre><code>GET /</code></pre>
+وتعيد:
+<pre><code>{
+  "message": "Hello API"
+}</code></pre>
+شغلها وافتح <code>/docs</code>.
+</div>
+
+<h2>69. تمرين GET</h2>
+
+<div class="exercise">
+أنشئ List تحتوي 3 Courses، ثم:
+<pre><code>GET /courses</code></pre>
+تعيد جميع Courses.
+</div>
+
+<h2>70. تمرين Path Parameter</h2>
+
+<div class="exercise">
+أنشئ:
+<pre><code>GET /courses/{course_id}</code></pre>
+إذا id موجودة أعد Course، وإلا أعد 404 باستخدام <code>HTTPException</code>.
+</div>
+
+<h2>71. تمرين POST</h2>
+
+<div class="exercise">
+أنشئ Pydantic Model:
+<pre><code>class CourseCreate(BaseModel):
+    title: str</code></pre>
+ثم:
+<pre><code>POST /courses</code></pre>
+لإنشاء Course جديدة.
+</div>
+
+<h2>72. تحدٍّ MyTasks</h2>
+
+<div class="exercise">
+ابنِ Routes الخمس:
+<pre><code>GET /tasks
+GET /tasks/{task_id}
+POST /tasks
+PUT /tasks/{task_id}
+DELETE /tasks/{task_id}</code></pre>
+
+<p>الشروط:</p>
+<ul>
+<li>List مؤقتة فقط.</li>
+<li>Pydantic للـRequest Body.</li>
+<li>404 عند عدم وجود Task.</li>
+<li>400 إذا كان title فارغًا.</li>
+<li>201 عند إنشاء Task.</li>
+<li>اختبر كل Route في <code>/docs</code>.</li>
+</ul>
+</div>
+
+<h2>73. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>ما دور FastAPI في Architecture؟</li>
+<li>ماذا تمثل <code>app = FastAPI()</code>؟</li>
+<li>ماذا يفعل <code>@app.get("/tasks")</code>؟</li>
+<li>ما فائدة Pydantic BaseModel؟</li>
+<li>ما الفرق بين Path Parameter وRequest Body؟</li>
+<li>متى نستخدم HTTPException؟</li>
+<li>لماذا <code>/docs</code> مفيدة؟</li>
+<li>لماذا البيانات تختفي بعد إعادة تشغيل Server؟</li>
+<li>ما المشكلة في <code>len(tasks) + 1</code> كـID؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>Backend Framework تستقبل HTTP Requests وتنفذ المنطق وتعيد Responses.</li>
+<li>Instance للتطبيق الذي نربط به Routes.</li>
+<li>يربط GET على /tasks بـFunction تحته.</li>
+<li>تعريف شكل البيانات والتحقق منها وتحويلها.</li>
+<li>Path تأتي من URL، وBody تأتي من محتوى Request.</li>
+<li>عندما نريد إرجاع HTTP Error مقصودة مثل 404.</li>
+<li>لاختبار وتوثيق Endpoints تفاعليًا.</li>
+<li>لأنها محفوظة داخل RAM في List فقط.</li>
+<li>الحذف قد يؤدي لاحقًا إلى تكرار ID موجودة.</li>
+</ol>
+</details>
+
+<h2>74. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>أنشئ مشروع:</p>
+
+<pre><code>mytasks-api/
+├── .venv/
+├── main.py
+├── requirements.txt
+└── .gitignore</code></pre>
+
+<p>نفذ CRUD كاملة بالذاكرة، ثم اختبر يدويًا:</p>
+
+<ol>
+<li>GET فارغة/موجودة.</li>
+<li>GET id صحيحة.</li>
+<li>GET id غير موجودة.</li>
+<li>POST صحيحة.</li>
+<li>POST title فارغة.</li>
+<li>PUT صحيحة.</li>
+<li>DELETE صحيحة.</li>
+<li>DELETE id غير موجودة.</li>
+</ol>
+
+<p>ثم:</p>
+
+<pre><code>git add .
+git commit -m "Build first MyTasks FastAPI CRUD"</code></pre>
+</div>
+
+<h2>75. جسر إلى الدرس القادم</h2>
+
+<p>
+لدينا الآن Backend تعمل، لكن كل Tasks تضيع عند إعادة تشغيل Server.
+الخطوة المنطقية التالية هي التخزين الدائم.
+</p>
+
+<p>
+في الدرس القادم سنتعلم:
+</p>
+
+<pre><code>SQLite
+SQL
+CREATE TABLE
+INSERT
+SELECT
+UPDATE
+DELETE
+Primary Key
+Parameterized Queries
+</code></pre>
+
+<p>
+ثم في الدرس الذي بعده سنربط SQLite بـFastAPI.
+</p>
+
+<h2>76. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>FastAPI</strong> → Framework لبناء APIs بـPython.<br>
+<strong>app</strong> → Instance للتطبيق.<br>
+<strong>Decorator</strong> → يربط Method + Path بـFunction.<br>
+<strong>Route</strong> → Endpoint داخل API.<br>
+<strong>Path Parameter</strong> → قيمة داخل URL.<br>
+<strong>Pydantic</strong> → تعريف وفحص Request Data.<br>
+<strong>HTTPException</strong> → إرجاع HTTP Errors مقصودة.<br>
+<strong>/docs</strong> → Interactive API Documentation.<br>
+<strong>OpenAPI</strong> → وصف معياري لـAPI.<br>
+<strong>In-memory list</strong> → تخزين مؤقت يختفي عند إعادة التشغيل.<br>
+<strong>قاعدة Vibe Coding:</strong> اختبر Route وحدها في /docs قبل ربط Frontend أو Database.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-15">الدرس السابق: APIs من الصفر</a>
+<a class="nav-btn nav-next" href="#lesson-17">الدرس التالي: SQLite وقواعد البيانات</a>
+</div>
+</article>

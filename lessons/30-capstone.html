@@ -1,0 +1,187 @@
+<article class="lesson" id="lesson-30">
+<h1>الدرس الثلاثون والأخير: Capstone مستقل — مشروع جديد من الفكرة إلى النشر</h1>
+<div class="objectives"><strong>هذا ليس Tutorial ثانية لـMyTasks.</strong> الدرس 27 جمع MyTasks كمرجع. هنا ستبني مشروعًا مختلفًا، وتثبت أن الفهم انتقل إلى مشكلة جديدة.</div>
+<h2>1. اختر مشروعًا واحدًا</h2>
+<table><tr><th>المشروع</th><th>Core Resource</th></tr><tr><td>Expense Tracker</td><td>expenses</td></tr><tr><td>Book Notes</td><td>notes</td></tr><tr><td>Lesson Planner</td><td>lessons</td></tr><tr><td>Personal Inventory</td><td>items</td></tr></table>
+<div class="warning">لا تنسخ MyTasks وتغير الاسم فقط. غيّر Data Model وBusiness Rules.</div>
+<h2>2. القيود التقنية</h2>
+<pre><code>Frontend: React + Vite
+Backend: FastAPI
+Database: PostgreSQL
+DB access: raw psycopg
+Auth: JWT
+Testing: pytest + TestClient
+Git: required
+Deployment: real public deployment</code></pre>
+<h2>3. Deliverable: Problem Statement</h2>
+<ul><li>من المستخدم؟</li><li>ما المشكلة؟</li><li>ما القيمة؟</li><li>ما خارج الإصدار الأول؟</li></ul>
+<h2>4. Deliverable: MVP</h2>
+<p>5–8 Features فقط. مثال Expense Tracker:</p>
+<pre><code>- register/login
+- create expense
+- category
+- amount
+- date
+- list own expenses
+- edit/delete own expense
+- monthly total</code></pre>
+<h2>5. Excluded Features</h2>
+<pre><code>Not in v1:
+- bank sync
+- OCR receipts
+- shared accounts
+- AI categorization
+- mobile app</code></pre>
+<h2>6. Acceptance Criteria</h2>
+<pre><code>Create expense:
+- authenticated user only
+- amount &gt; 0
+- valid date
+- persisted after restart
+- belongs to current user
+- expected status code</code></pre>
+<h2>7. Architecture</h2>
+<div class="flow">Browser → React → HTTP/JSON → FastAPI → PostgreSQL</div>
+<h2>8. Data Model</h2>
+<p>صمم Tables قبل SQL. مثال:</p>
+<pre><code>users
+- id
+- username
+- password_hash
+
+expenses
+- id
+- amount
+- category
+- spent_on
+- note
+- user_id</code></pre>
+<h2>9. هل تحتاج Migration؟</h2>
+<p>إذا بدأت Capstone بDatabase جديدة وصممت Schema للـMVP قبل التنفيذ، لا تحتاج Migration فقط لإضافة Fields الأولى. Migration تصبح ضرورية عندما تتغير Schema بعد وجود بيانات يجب الحفاظ عليها.</p>
+<div class="checkpoint">لا تضف Columns يدويًا في Production بلا Migration Versioned.</div>
+<h2>10. API Contract</h2>
+<pre><code>method
+path
+auth?
+request
+response
+status codes</code></pre>
+<h2>11. Gate 1 — لا Coding قبل التصميم</h2>
+<div class="checklist"><ul><li>Problem واضحة.</li><li>MVP صغيرة.</li><li>Excluded Features.</li><li>Acceptance Criteria.</li><li>Data Model.</li><li>API Contract.</li></ul></div>
+<h2>12. Milestone A — Backend Skeleton</h2>
+<pre><code>app/main.py
+app/config.py
+app/database.py
+app/auth.py
+app/dependencies.py
+app/routers/
+app/schemas/</code></pre>
+<p>Health Endpoint تعمل قبل Business Features.</p>
+<h2>13. Milestone B — Authentication</h2>
+<pre><code>register
+token
+users/me</code></pre>
+<p>اكتب Tests ثم انتقل.</p>
+<h2>14. Milestone C — Core Resource</h2>
+<pre><code>POST
+GET list
+GET by id
+PUT
+DELETE</code></pre>
+<h2>15. Ownership Gate</h2>
+<pre><code>User A creates resource
+User B cannot read it
+User B cannot update it
+User B cannot delete it</code></pre>
+<h2>16. Milestone D — React Authentication</h2>
+<div class="flow">Register → Login → Token → Current User → Protected Requests → 401 → Login</div>
+<h2>17. Milestone E — Complete UI</h2>
+<ul><li>Create Form.</li><li>List.</li><li>Edit.</li><li>Delete.</li><li>Loading.</li><li>Empty State.</li><li>Error State.</li></ul>
+<h2>18. Gate 2 — Complete CRUD</h2>
+<div class="checklist"><ul><li>Create من Browser.</li><li>Read بعد Reload.</li><li>Edit من Browser.</li><li>Delete من Browser.</li><li>Ownership سليمة.</li></ul></div>
+<h2>19. Testing</h2>
+<pre><code>auth success/failure
+validation
+CRUD
+not found
+cross-user read
+cross-user update
+cross-user delete</code></pre>
+<h2>20. Security Review</h2>
+<ul><li>Secrets.</li><li>Password hashing.</li><li>JWT expiration.</li><li>Parameterized SQL.</li><li>Ownership.</li><li>XSS surface.</li><li>CORS.</li><li>Error disclosure.</li><li>Logs.</li></ul>
+<h2>21. Gate 3 — Tests وBuild</h2>
+<pre><code>python -m pytest -v
+npm run build</code></pre>
+<h2>22. Deployment فعلي</h2>
+<p>طبق مختبر الدرس 28 أو منصة أخرى. في النهاية يجب أن تملك:</p>
+<pre><code>public frontend URL
+public backend URL
+remote PostgreSQL
+HTTPS
+production environment variables</code></pre>
+<h2>23. Smoke Test</h2>
+<ol><li>Register.</li><li>Login.</li><li>Create.</li><li>Edit.</li><li>Reload/Persistence.</li><li>Delete.</li><li>Network بدون Errors غير متوقعة.</li></ol>
+<h2>24. README</h2>
+<ul><li>Problem/MVP.</li><li>Architecture.</li><li>Local setup.</li><li>Environment variable names بدون Secrets.</li><li>Run commands.</li><li>Test command.</li><li>Deployment URLs.</li></ul>
+<h2>25. Decision Log</h2>
+<pre><code>Decision
+Reason
+Trade-off
+When to revisit</code></pre>
+<h2>26. Handoff</h2>
+<pre><code>Current version:
+...
+What works:
+...
+Known issues:
+...
+Tests:
+...
+Deployment:
+...
+Next feature:
+...</code></pre>
+<h2>27. AI Workflow في Capstone</h2>
+<div class="flow">Inspect → Plan → Acceptance/Test → Small Patch → Diff → Run → Commit</div>
+<h2>28. Prompt التخرج</h2>
+<pre><code>Context:
+I am building my capstone.
+React → FastAPI → PostgreSQL.
+
+Current milestone:
+[one milestone]
+
+Project decisions:
+[paste]
+
+Acceptance criteria:
+[paste]
+
+Before coding:
+inspect relevant files
+and propose a minimal plan.
+
+Stop if:
+- migration required
+- new dependency required
+- API contract changes
+- destructive command required
+
+After coding:
+show files changed,
+tests actually run,
+and unresolved risks.</code></pre>
+<h2>29. Rubric — 100 نقطة</h2>
+<table><tr><th>المجال</th><th>النقاط</th></tr><tr><td>Problem + Scope + Acceptance</td><td>10</td></tr><tr><td>Architecture</td><td>10</td></tr><tr><td>Database + SQL</td><td>15</td></tr><tr><td>Authentication + Authorization</td><td>15</td></tr><tr><td>Frontend Complete CRUD + UX</td><td>15</td></tr><tr><td>Automated Tests</td><td>15</td></tr><tr><td>Security</td><td>10</td></tr><tr><td>Deployment + README</td><td>10</td></tr></table>
+<h2>30. النجاح الحقيقي</h2>
+<ul><li>تشرح Data Flow دون AI.</li><li>تحدد طبقة Bug المحتملة.</li><li>تراجع Diff.</li><li>تختبر Permission سلبية.</li><li>تشغل Tests.</li><li>تنشر نسخة تعمل.</li><li>تعرف ما لا تعرفه وتبحث عنه بوعي.</li></ul>
+<h2>31. بعد Release 1</h2>
+<p>أضف Feature واحدة فقط مثل Filter أو Sorting أو Dashboard صغير، وطبق Workflow الدرس 29 كاملة.</p>
+<h2>32. خطة 30 يومًا</h2>
+<table><tr><th>الأسبوع</th><th>الهدف</th></tr><tr><td>1</td><td>Problem، Architecture، Backend، Auth.</td></tr><tr><td>2</td><td>CRUD وFrontend Integration.</td></tr><tr><td>3</td><td>Tests، Security، Refactor الضرورية.</td></tr><tr><td>4</td><td>Deploy، README، Feature واحدة.</td></tr></table>
+<h2>33. الاختبار الذاتي النهائي</h2>
+<ol class="quiz"><li>هل تشرح Client → API → DB → Response؟</li><li>هل تفرق React State عن Database؟</li><li>هل Owner تأتي من Current User؟</li><li>هل تعرف لماذا SQL Parameters مهمة؟</li><li>هل تفسر 401/403/404/422/500؟</li><li>هل تكتب Regression Test؟</li><li>هل تعرف ماذا تفعل قبل Command مدمرة؟</li><li>هل تضبط CORS وEnvironment للنشر؟</li><li>هل تراجع git diff؟</li><li>هل توقف AI عند التعقيد غير الضروري؟</li></ol>
+<h2>34. الخلاصة الكبرى</h2>
+<div class="summary"><strong>تعلمت البرمجة</strong> بما يكفي لفهم ما تفعله الأدوات.<br><strong>تعلمت Full‑Stack</strong> كمسار Data بين UI وAPI وDatabase.<br><strong>تعلمت Security</strong> كحدود ثقة وصلاحيات.<br><strong>تعلمت Testing</strong> كشبكة أمان.<br><strong>تعلمت Git</strong> كذاكرة ومراجعة.<br><strong>تعلمت Deployment</strong> نظريًا وعمليًا.<br><strong>تعلمت Vibe Coding</strong> كقيادة AI: Context + Scope + Review + Tests.<br><br><strong>القاعدة الأخيرة:</strong> افهم قبل أن تطلب، حدّد قبل أن تعدّل، راجع قبل أن تثق، اختبر قبل أن تنشر.</div>
+<div class="lesson-nav"><a class="nav-btn nav-next" href="#lesson-29">الدرس السابق: Coding Agent Workflow</a><span class="nav-btn nav-disabled">نهاية الدورة — 30 / 30</span></div>
+</article>

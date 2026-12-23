@@ -1,0 +1,1052 @@
+<article class="lesson" id="lesson-3">
+<h1>الدرس الثالث: JavaScript — جعل الواجهة تتفاعل فعليًا</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> فهم HTML وCSS وبنية واجهة MyTasks من الدرس الثاني.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم دور JavaScript داخل Frontend.</li>
+<li>ربط ملف JavaScript بصفحة HTML.</li>
+<li>استخدام Variables وFunctions بشكل أساسي.</li>
+<li>الوصول إلى عناصر الصفحة عبر DOM.</li>
+<li>التعامل مع Events مثل click وsubmit وinput.</li>
+<li>قراءة قيمة Input وإضافة مهمة إلى الصفحة.</li>
+<li>حذف مهمة من الواجهة.</li>
+<li>فهم الفرق بين بيانات الواجهة وبيانات Database.</li>
+<li>استخدام Console وDevTools لتشخيص الأخطاء.</li>
+<li>مراجعة كود JavaScript الذي يقترحه AI وعدم قبوله بشكل أعمى.</li>
+</ul>
+</div>
+
+<h2>1. لماذا نحتاج JavaScript؟</h2>
+<p>
+في الدرس السابق بنينا واجهة MyTasks باستخدام HTML وCSS.
+كانت الصفحة تبدو جيدة، لكن زر <strong>Add Task</strong> لا يفعل شيئًا.
+</p>
+
+<p>
+هنا يأتي دور <strong>JavaScript</strong>: إضافة السلوك والتفاعل.
+</p>
+
+<div class="flow">
+HTML → Structure
+&nbsp; | &nbsp;
+CSS → Style
+&nbsp; | &nbsp;
+JavaScript → Behavior
+</div>
+
+<h2>2. ما هي JavaScript؟</h2>
+<p>
+JavaScript لغة برمجة تعمل داخل المتصفح، وتسمح لنا بتغيير محتوى الصفحة والاستجابة لأفعال المستخدم.
+</p>
+
+<p>أمثلة على ما يمكنها فعله:</p>
+<ul>
+<li>الاستجابة للضغط على زر.</li>
+<li>قراءة النص الذي كتبه المستخدم.</li>
+<li>إضافة عنصر جديد إلى الصفحة.</li>
+<li>حذف عنصر.</li>
+<li>إظهار رسالة خطأ.</li>
+<li>إرسال Request إلى Backend لاحقًا.</li>
+</ul>
+
+<h2>3. ربط JavaScript بالصفحة</h2>
+<p>
+أنشئ ملفًا جديدًا:
+</p>
+
+<pre><code>script.js</code></pre>
+
+<p>
+ثم أضف قبل إغلاق <code>&lt;/body&gt;</code>:
+</p>
+
+<pre><code>&lt;script src="script.js"&gt;&lt;/script&gt;</code></pre>
+
+<p>
+تصبح نهاية الصفحة:
+</p>
+
+<pre><code>  &lt;script src="script.js"&gt;&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+
+<div class="checkpoint">
+وضع script في نهاية body مفيد للمبتدئ لأنه يسمح بتحميل عناصر HTML قبل تشغيل JavaScript التي ستبحث عنها.
+</div>
+
+<h2>4. أول سطر JavaScript</h2>
+
+<pre><code>console.log("JavaScript is working")</code></pre>
+
+<p>
+افتح الصفحة، ثم:
+</p>
+
+<pre><code>F12 → Console</code></pre>
+
+<p>
+إذا ظهر:
+</p>
+
+<pre><code>JavaScript is working</code></pre>
+
+<p>
+فهذا يعني أن الملف مرتبط بشكل صحيح.
+</p>
+
+<h2>5. Console ليست للمستخدم النهائي</h2>
+<p>
+Console أداة للمطور، وليست واجهة للمستخدم.
+نستعملها لفحص القيم وتشخيص المشاكل أثناء التطوير.
+</p>
+
+<pre><code>console.log("Hello")
+console.log(10)
+console.log(true)</code></pre>
+
+<h2>6. Variables — تخزين قيم داخل البرنامج</h2>
+
+<p>سنبدأ بـ <code>const</code> و<code>let</code>.</p>
+
+<pre><code>const appName = "MyTasks"
+let taskCount = 0</code></pre>
+
+<p>
+الفرق المبسط:
+</p>
+
+<table>
+<tr><th>الكلمة</th><th>متى نستخدمها؟</th></tr>
+<tr><td><code>const</code></td><td>عندما لا نريد إعادة إسناد قيمة جديدة للمتغير.</td></tr>
+<tr><td><code>let</code></td><td>عندما نتوقع أن تتغير القيمة لاحقًا.</td></tr>
+</table>
+
+<p>مثال:</p>
+
+<pre><code>let taskCount = 0
+
+taskCount = taskCount + 1
+
+console.log(taskCount)</code></pre>
+
+<h2>7. أنواع قيم أساسية</h2>
+
+<pre><code>const title = "Learn JavaScript"   // String
+const priority = 2                 // Number
+const done = false                 // Boolean</code></pre>
+
+<p>
+هذه الأنواع ستظهر كثيرًا في المشاريع.
+</p>
+
+<h2>8. Functions — تجميع خطوات لها وظيفة واحدة</h2>
+
+<pre><code>function sayHello() {
+  console.log("Hello")
+}
+
+sayHello()</code></pre>
+
+<p>
+Function تسمح لنا بتسمية مجموعة تعليمات وإعادة استخدامها.
+</p>
+
+<h3>Function تستقبل قيمة</h3>
+
+<pre><code>function greet(name) {
+  console.log("Hello " + name)
+}
+
+greet("Sara")</code></pre>
+
+<p>
+<code>name</code> هنا تسمى Parameter.
+</p>
+
+<h2>9. DOM — كيف ترى JavaScript صفحة HTML؟</h2>
+
+<p>
+المتصفح يحول HTML إلى بنية تسمى:
+</p>
+
+<pre><code>DOM = Document Object Model</code></pre>
+
+<p>
+JavaScript تتعامل مع الصفحة عبر DOM.
+</p>
+
+<div class="flow">
+HTML file → Browser → DOM → JavaScript reads/changes elements
+</div>
+
+<h2>10. الوصول إلى عنصر بالـid</h2>
+
+<p>لدينا في HTML:</p>
+
+<pre><code>&lt;input id="task-title" type="text"&gt;</code></pre>
+
+<p>في JavaScript:</p>
+
+<pre><code>const taskInput = document.getElementById("task-title")</code></pre>
+
+<p>
+الآن المتغير <code>taskInput</code> يشير إلى عنصر Input نفسه.
+</p>
+
+<h2>11. الوصول بعنصر باستخدام querySelector</h2>
+
+<p>
+يمكن أيضًا استخدام:
+</p>
+
+<pre><code>const taskInput = document.querySelector("#task-title")
+const form = document.querySelector(".task-form")</code></pre>
+
+<p>
+<code>querySelector</code> يستخدم CSS Selector.
+</p>
+
+<h2>12. قراءة قيمة Input</h2>
+
+<pre><code>const title = taskInput.value</code></pre>
+
+<p>
+إذا كتب المستخدم:
+</p>
+
+<pre><code>Learn JavaScript</code></pre>
+
+<p>
+فستكون قيمة:
+</p>
+
+<pre><code>taskInput.value</code></pre>
+
+<p>
+هي النص نفسه.
+</p>
+
+<h2>13. Event — شيء حدث في الواجهة</h2>
+
+<p>أمثلة Events:</p>
+
+<ul>
+<li><code>click</code> → ضغط.</li>
+<li><code>submit</code> → إرسال Form.</li>
+<li><code>input</code> → تغيير داخل Input.</li>
+<li><code>change</code> → تغير قيمة عنصر.</li>
+</ul>
+
+<h2>14. addEventListener</h2>
+
+<pre><code>const button = document.querySelector("button")
+
+button.addEventListener("click", function () {
+  console.log("Button clicked")
+})</code></pre>
+
+<p>
+المعنى:
+عندما يحدث Click على الزر، نفذ Function.
+</p>
+
+<h2>15. لماذا نستخدم submit مع Form بدل click فقط؟</h2>
+
+<p>
+لأن Form يمكن إرسالها أيضًا بالضغط على Enter.
+لذلك الأفضل أن نستمع إلى Event اسمها:
+</p>
+
+<pre><code>submit</code></pre>
+
+<p>مثال:</p>
+
+<pre><code>const form = document.querySelector(".task-form")
+
+form.addEventListener("submit", function (event) {
+  console.log("Form submitted")
+})</code></pre>
+
+<h2>16. preventDefault()</h2>
+
+<p>
+Form في HTML لها سلوك افتراضي قد يعيد تحميل الصفحة.
+نريد إيقاف ذلك:
+</p>
+
+<pre><code>form.addEventListener("submit", function (event) {
+  event.preventDefault()
+
+  console.log("Form submitted")
+})</code></pre>
+
+<div class="checkpoint">
+<strong>event.preventDefault()</strong> لا يعني «أوقف Event»، بل يمنع السلوك الافتراضي للمتصفح المرتبط بها.
+</div>
+
+<h2>17. أول إضافة Task فعلية</h2>
+
+<p>سنحتاج:</p>
+
+<pre><code>const form = document.querySelector(".task-form")
+const taskInput = document.querySelector("#task-title")
+const taskList = document.querySelector(".task-list")</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>form.addEventListener("submit", function (event) {
+  event.preventDefault()
+
+  const title = taskInput.value
+
+  console.log(title)
+})</code></pre>
+
+<p>
+الآن عند الضغط Add Task، ستظهر قيمة Input في Console.
+</p>
+
+<h2>18. التحقق من Input فارغة</h2>
+
+<p>
+لا نريد إضافة مهمة فارغة.
+</p>
+
+<pre><code>if (title.trim() === "") {
+  return
+}</code></pre>
+
+<p>
+<code>trim()</code> تزيل المسافات من البداية والنهاية.
+</p>
+
+<p>مثال:</p>
+
+<pre><code>"   ".trim()</code></pre>
+
+<p>تصبح:</p>
+
+<pre><code>""</code></pre>
+
+<h2>19. إنشاء عنصر جديد</h2>
+
+<pre><code>const li = document.createElement("li")</code></pre>
+
+<p>ثم نضيف Class:</p>
+
+<pre><code>li.className = "task-item"</code></pre>
+
+<p>ونضيف النص:</p>
+
+<pre><code>li.textContent = title</code></pre>
+
+<p>ثم نضيف العنصر إلى القائمة:</p>
+
+<pre><code>taskList.appendChild(li)</code></pre>
+
+<h2>20. النسخة الأولى من Add Task</h2>
+
+<pre><code>form.addEventListener("submit", function (event) {
+  event.preventDefault()
+
+  const title = taskInput.value.trim()
+
+  if (title === "") {
+    return
+  }
+
+  const li = document.createElement("li")
+
+  li.className = "task-item"
+  li.textContent = title
+
+  taskList.appendChild(li)
+
+  taskInput.value = ""
+})</code></pre>
+
+<div class="success">
+الآن أصبحت الصفحة تتفاعل فعليًا: المستخدم يكتب مهمة، يضغط Add، فتظهر المهمة في الصفحة.
+</div>
+
+<h2>21. لكننا فقدنا زر Delete</h2>
+
+<p>
+إذا وضعنا <code>textContent</code> مباشرة على li، فلن يكون لدينا Button.
+لذلك سنبني عناصر داخل li.
+</p>
+
+<pre><code>const taskText = document.createElement("span")
+taskText.textContent = title
+
+const deleteButton = document.createElement("button")
+deleteButton.type = "button"
+deleteButton.textContent = "Delete"</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>li.appendChild(taskText)
+li.appendChild(deleteButton)</code></pre>
+
+<h2>22. حذف Task</h2>
+
+<pre><code>deleteButton.addEventListener("click", function () {
+  li.remove()
+})</code></pre>
+
+<p>
+هذا يجعل زر Delete يحذف العنصر المرتبط به.
+</p>
+
+<h2>23. الكود الكامل للنسخة التفاعلية الأولى</h2>
+
+<pre><code>const form = document.querySelector(".task-form")
+const taskInput = document.querySelector("#task-title")
+const taskList = document.querySelector(".task-list")
+
+
+form.addEventListener("submit", function (event) {
+  event.preventDefault()
+
+  const title = taskInput.value.trim()
+
+  if (title === "") {
+    return
+  }
+
+  const li = document.createElement("li")
+  li.className = "task-item"
+
+  const taskText = document.createElement("span")
+  taskText.textContent = title
+
+  const deleteButton = document.createElement("button")
+  deleteButton.type = "button"
+  deleteButton.textContent = "Delete"
+
+  deleteButton.addEventListener("click", function () {
+    li.remove()
+  })
+
+  li.appendChild(taskText)
+  li.appendChild(deleteButton)
+
+  taskList.appendChild(li)
+
+  taskInput.value = ""
+})</code></pre>
+
+<h2>24. لماذا هذا الكود مهم؟</h2>
+
+<p>
+لأنه يجمع عدة مفاهيم حقيقية:
+</p>
+
+<ul>
+<li>DOM Selection.</li>
+<li>Variables.</li>
+<li>Events.</li>
+<li>Functions.</li>
+<li>Input Validation.</li>
+<li>DOM Creation.</li>
+<li>DOM Update.</li>
+</ul>
+
+<h2>25. مشكلة في المهام الموجودة مسبقًا</h2>
+
+<p>
+المهمتان المكتوبتان يدويًا في HTML لا يملكان Event Listener لزر Delete إلا إذا كتبناها بطريقة مناسبة.
+</p>
+
+<p>
+لهذا من الأفضل في تطبيق ديناميكي أن تكون المهام ناتجة من JavaScript بدل كتابة كل Task يدويًا في HTML.
+</p>
+
+<h2>26. الانتقال إلى Array</h2>
+
+<p>
+سنخزن المهام في Array:
+</p>
+
+<pre><code>let tasks = []</code></pre>
+
+<p>ثم كل Task تكون Object:</p>
+
+<pre><code>{
+  id: 1,
+  title: "Learn JavaScript",
+  done: false
+}</code></pre>
+
+<h2>27. ما هي Array؟</h2>
+
+<pre><code>const tasks = [
+  "Learn HTML",
+  "Learn CSS",
+  "Learn JavaScript"
+]</code></pre>
+
+<p>
+Array تخزن مجموعة قيم.
+</p>
+
+<h2>28. ما هو Object؟</h2>
+
+<pre><code>const task = {
+  id: 1,
+  title: "Learn JavaScript",
+  done: false
+}</code></pre>
+
+<p>
+Object تجمع بيانات مرتبطة بشيء واحد.
+</p>
+
+<h2>29. إنشاء Task Object</h2>
+
+<pre><code>const newTask = {
+  id: Date.now(),
+  title: title,
+  done: false
+}</code></pre>
+
+<p>
+استخدمنا <code>Date.now()</code> فقط لتوليد id بسيط في هذه المرحلة التعليمية.
+</p>
+
+<h2>30. إضافة Task إلى Array</h2>
+
+<pre><code>tasks.push(newTask)</code></pre>
+
+<p>
+<code>push()</code> تضيف عنصرًا إلى نهاية Array.
+</p>
+
+<h2>31. لماذا نخزن البيانات في Array؟</h2>
+
+<p>
+لأننا نريد فصل:
+</p>
+
+<div class="flow">
+Data → Rendering → UI
+</div>
+
+<p>
+بدل أن تصبح الصفحة نفسها هي مصدر الحقيقة الوحيد.
+</p>
+
+<h2>32. Function لرسم المهام</h2>
+
+<pre><code>function renderTasks() {
+  taskList.innerHTML = ""
+
+  tasks.forEach(function (task) {
+    const li = document.createElement("li")
+
+    li.className = "task-item"
+
+    const text = document.createElement("span")
+    text.textContent = task.title
+
+    li.appendChild(text)
+
+    taskList.appendChild(li)
+  })
+}</code></pre>
+
+<h2>33. ما هي forEach؟</h2>
+
+<p>
+تمر على كل عنصر داخل Array وتنفذ Function عليه.
+</p>
+
+<pre><code>tasks.forEach(function (task) {
+  console.log(task.title)
+})</code></pre>
+
+<div class="note">
+لا تحتاج إلى حفظ Syntax الآن. المهم أن تفهم أن البرنامج يمر على كل Task ويرسمها في الصفحة.
+</div>
+
+<h2>34. فصل الوظائف</h2>
+
+<p>
+بدل وضع كل شيء في Event Listener واحدة، من الأفضل إنشاء Functions واضحة.
+</p>
+
+<pre><code>function addTask(title) {
+  const newTask = {
+    id: Date.now(),
+    title: title,
+    done: false
+  }
+
+  tasks.push(newTask)
+
+  renderTasks()
+}</code></pre>
+
+<h2>35. Function للحذف</h2>
+
+<pre><code>function deleteTask(taskId) {
+  tasks = tasks.filter(function (task) {
+    return task.id !== taskId
+  })
+
+  renderTasks()
+}</code></pre>
+
+<p>
+<code>filter()</code> تنشئ Array جديدة تحتوي فقط على العناصر التي تحقق الشرط.
+</p>
+
+<h2>36. renderTasks مع Delete</h2>
+
+<pre><code>function renderTasks() {
+  taskList.innerHTML = ""
+
+  tasks.forEach(function (task) {
+    const li = document.createElement("li")
+    li.className = "task-item"
+
+    const text = document.createElement("span")
+    text.textContent = task.title
+
+    const deleteButton = document.createElement("button")
+    deleteButton.type = "button"
+    deleteButton.textContent = "Delete"
+
+    deleteButton.addEventListener("click", function () {
+      deleteTask(task.id)
+    })
+
+    li.appendChild(text)
+    li.appendChild(deleteButton)
+
+    taskList.appendChild(li)
+  })
+}</code></pre>
+
+<h2>37. النسخة المنظمة من script.js</h2>
+
+<pre><code>const form = document.querySelector(".task-form")
+const taskInput = document.querySelector("#task-title")
+const taskList = document.querySelector(".task-list")
+
+let tasks = []
+
+
+function addTask(title) {
+  const newTask = {
+    id: Date.now(),
+    title: title,
+    done: false
+  }
+
+  tasks.push(newTask)
+
+  renderTasks()
+}
+
+
+function deleteTask(taskId) {
+  tasks = tasks.filter(function (task) {
+    return task.id !== taskId
+  })
+
+  renderTasks()
+}
+
+
+function renderTasks() {
+  taskList.innerHTML = ""
+
+  tasks.forEach(function (task) {
+    const li = document.createElement("li")
+    li.className = "task-item"
+
+    const text = document.createElement("span")
+    text.textContent = task.title
+
+    const deleteButton = document.createElement("button")
+    deleteButton.type = "button"
+    deleteButton.textContent = "Delete"
+
+    deleteButton.addEventListener("click", function () {
+      deleteTask(task.id)
+    })
+
+    li.appendChild(text)
+    li.appendChild(deleteButton)
+
+    taskList.appendChild(li)
+  })
+}
+
+
+form.addEventListener("submit", function (event) {
+  event.preventDefault()
+
+  const title = taskInput.value.trim()
+
+  if (title === "") {
+    return
+  }
+
+  addTask(title)
+
+  taskInput.value = ""
+})</code></pre>
+
+<h2>38. تنظيف HTML القديمة</h2>
+
+<p>
+بما أن JavaScript أصبحت مسؤولة عن رسم المهام، اجعل Task List فارغة:
+</p>
+
+<pre><code>&lt;ul class="task-list"&gt;&lt;/ul&gt;</code></pre>
+
+<p>
+لا تترك مهام ثابتة داخل HTML ثم تحاول إدارتها بشكل ديناميكي.
+</p>
+
+<h2>39. مشكلة مهمة: البيانات تختفي عند Refresh</h2>
+
+<p>
+أضف مهام ثم اضغط Refresh.
+ستختفي.
+</p>
+
+<p>
+لماذا؟
+لأن Array موجودة فقط في ذاكرة الصفحة.
+</p>
+
+<div class="flow">
+JavaScript Array = Temporary Memory
+</div>
+
+<p>
+فيما بعد سنستخدم:
+</p>
+
+<div class="flow">
+React → FastAPI → Database
+</div>
+
+<div class="checkpoint">
+هذه نقطة مهمة جدًا: ظهور البيانات في الصفحة لا يعني أنها محفوظة بشكل دائم.
+</div>
+
+<h2>40. Debugging: script.js لا تعمل</h2>
+
+<p>افحص:</p>
+
+<ol>
+<li>هل اسم الملف <code>script.js</code>؟</li>
+<li>هل <code>src="script.js"</code> صحيح؟</li>
+<li>افتح Console.</li>
+<li>ابحث عن أخطاء باللون الأحمر.</li>
+<li>أضف <code>console.log("loaded")</code> في أول الملف.</li>
+</ol>
+
+<h2>41. خطأ null</h2>
+
+<p>قد ترى:</p>
+
+<pre><code>Cannot read properties of null</code></pre>
+
+<p>
+غالبًا يعني أن JavaScript بحثت عن عنصر لم تجده.
+</p>
+
+<p>مثال:</p>
+
+<pre><code>document.querySelector("#task-title")</code></pre>
+
+<p>
+لكن HTML تحتوي:
+</p>
+
+<pre><code>id="task-name"</code></pre>
+
+<p>
+إذن Selector لا يطابق العنصر.
+</p>
+
+<h2>42. Debugging باستخدام console.log</h2>
+
+<pre><code>console.log(taskInput)
+console.log(taskInput.value)
+console.log(tasks)</code></pre>
+
+<p>
+استخدمها لفهم القيم في كل مرحلة بدل التخمين.
+</p>
+
+<h2>43. خطأ شائع: استدعاء Function بدل تمرير Callback</h2>
+<p>إذا كانت Function لا تحتاج Argument خاصة بك، مررها مباشرة:</p>
+<pre><code>button.addEventListener("click", handleClick)</code></pre>
+<p>أما <code>handleClick()</code> فتستدعى فورًا. وإذا كانت Function تحتاج id مثل <code>deleteTask(id)</code> فاستخدم Wrapper:</p>
+<pre><code>button.addEventListener(
+  "click",
+  () =&gt; deleteTask(task.id)
+)</code></pre>
+<div class="checkpoint">الـArrow Function هنا Callback. هذا الشكل سيتكرر كثيرًا في React.</div>
+
+<h2>44. خطأ شائع: تعديل DOM دون تحديث البيانات</h2>
+
+<p>
+لو حذفت عنصرًا من الصفحة فقط:
+</p>
+
+<pre><code>li.remove()</code></pre>
+
+<p>
+لكن لديك Array اسمها <code>tasks</code>، فقد يصبح UI مختلفًا عن Data.
+</p>
+
+<p>
+في النسخة المنظمة نحذف من Array ثم نعيد Render.
+</p>
+
+<div class="flow">
+Update Data → renderTasks() → Update UI
+</div>
+
+<h2>45. Security مبكرة: textContent أفضل من innerHTML للنص العادي</h2>
+
+<p>
+لإظهار نص المستخدم، نستخدم:
+</p>
+
+<pre><code>text.textContent = task.title</code></pre>
+
+<p>
+ولا نحتاج:
+</p>
+
+<pre><code>text.innerHTML = task.title</code></pre>
+
+<div class="warning">
+إدخال HTML من المستخدم باستخدام innerHTML قد يفتح بابًا لمشاكل XSS. سنتوسع في Security لاحقًا.
+</div>
+
+
+<h2>محطة ضرورية قبل React: JavaScript الحديثة</h2>
+<p>React ستستعمل صيغًا لم تظهر كثيرًا بعد. تعلّمها الآن حتى لا تبدو React كأنها لغة جديدة.</p>
+<h3>Arrow Functions</h3><pre><code>function add(a, b) {
+  return a + b
+}
+
+const add2 = (a, b) =&gt; a + b</code></pre>
+<h3>Template Literals</h3><pre><code>`Hello ${username}`
+`/tasks/${task.id}`</code></pre>
+<h3>Destructuring</h3><pre><code>const task = {
+  id: 1,
+  title: "Learn React",
+  done: false
+}
+
+const {
+  title,
+  done
+} = task</code></pre>
+<h3>Spread</h3><pre><code>const updatedTask = {
+  ...task,
+  done: true
+}
+
+const newTasks = [
+  ...tasks,
+  newTask
+]</code></pre>
+<h3>map وfilter</h3><pre><code>const titles = tasks.map(
+  (task) =&gt; task.title
+)
+
+const remaining = tasks.filter(
+  (task) =&gt; task.id !== taskId
+)</code></pre>
+<h3>import/export</h3><pre><code>export function add(a, b) {
+  return a + b
+}
+
+import { add } from "./math.js"</code></pre>
+<div class="exercise">حوّل Function إلى Arrow Function، واستعمل Destructuring وSpread وmap أو filter مرة واحدة قبل الانتقال إلى React.</div>
+<div class="success">إذا فهمت هذه الصيغ، ستفهم معظم Syntax الحديثة التي تظهر في الدروس 19–21.</div>
+
+
+<h2>46. ما علاقة هذا بـVibe Coding؟</h2>
+
+<div class="ai">
+AI يستطيع كتابة هذا الكود بسرعة، لكن دورك هو فهم:
+<ul>
+<li>ما العناصر التي يتم اختيارها من DOM؟</li>
+<li>ما Event المستخدمة؟</li>
+<li>أين تخزن البيانات؟</li>
+<li>من يغير Array؟</li>
+<li>من يعيد Render؟</li>
+<li>هل تم التحقق من Input؟</li>
+</ul>
+</div>
+
+<h2>47. Prompt جيد لإضافة ميزة صغيرة</h2>
+
+<pre><code>I have a beginner HTML/CSS/JavaScript task app.
+
+Current features:
+- Add task
+- Delete task
+- Tasks are stored in a JavaScript array
+
+Add only one feature:
+Mark a task as completed.
+
+Constraints:
+- Do not add libraries.
+- Do not rewrite the whole app.
+- Keep the current functions.
+- Explain which function changes.
+- Explain how the task object's done property changes.
+- Show the smallest code changes.
+- Give me 3 manual tests.</code></pre>
+
+<h2>48. Prompt جيد للـDebugging</h2>
+
+<pre><code>My Add Task button does not work.
+
+HTML:
+[paste the relevant form]
+
+JavaScript:
+[paste the relevant code]
+
+Browser Console error:
+[paste the full error]
+
+Please:
+1. Identify the exact cause.
+2. Explain it simply.
+3. Suggest the smallest fix.
+4. Do not rewrite unrelated files.</code></pre>
+
+<h2>49. متى ترفض اقتراح AI؟</h2>
+
+<div class="warning">
+إذا اقترح AI React أو Redux أو Backend فقط لإضافة Task بسيطة في هذا الدرس، فالحل معقد أكثر من حاجتنا. اطلب Plain JavaScript فقط.
+</div>
+
+<h2>50. تمرين سهل</h2>
+
+<div class="exercise">
+أضف رسالة في Console عند إنشاء Task:
+<pre><code>Task created</code></pre>
+ثم اطبع أيضًا عنوان المهمة.
+</div>
+
+<h2>51. تمرين متوسط</h2>
+
+<div class="exercise">
+أضف Paragraph أسفل Form لعرض رسالة:
+<pre><code>Please enter a task</code></pre>
+إذا كانت Input فارغة بدل الاكتفاء بـreturn.
+</div>
+
+<h2>52. تحدٍّ</h2>
+
+<div class="exercise">
+أضف خاصية <code>done</code> للمهمة، وزرًا اسمه Complete. عند الضغط عليه:
+<ul>
+<li>غيّر done من false إلى true.</li>
+<li>أعد Render.</li>
+<li>أضف Class اسمها <code>completed</code> للمهمة المكتملة.</li>
+</ul>
+ثم في CSS اجعل النص المكتمل مشطوبًا.
+</div>
+
+<h2>53. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>ما دور JavaScript مقارنة بـHTML وCSS؟</li>
+<li>ما هو DOM؟</li>
+<li>ما الفرق بين <code>click</code> و<code>submit</code>؟</li>
+<li>لماذا نستخدم <code>event.preventDefault()</code>؟</li>
+<li>ماذا تفعل <code>taskInput.value</code>؟</li>
+<li>لماذا تختفي Tasks عند Refresh؟</li>
+<li>لماذا نفضل <code>textContent</code> للنص الذي أدخله المستخدم؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>JavaScript تضيف السلوك والتفاعل.</li>
+<li>تمثيل الصفحة داخل المتصفح الذي تستطيع JavaScript قراءته وتغييره.</li>
+<li>click مرتبط بالضغط على عنصر، وsubmit بإرسال Form.</li>
+<li>لمنع السلوك الافتراضي للForm مثل إعادة تحميل الصفحة.</li>
+<li>تعيد القيمة الحالية داخل Input.</li>
+<li>لأنها مخزنة في Array داخل ذاكرة الصفحة فقط.</li>
+<li>لأنه يعامل القيمة كنص بدل تفسيرها كـHTML.</li>
+</ol>
+</details>
+
+<h2>54. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>أنشئ نسخة MyTasks تعمل بهذه الشروط:</p>
+<ul>
+<li>HTML وCSS من الدرس الثاني.</li>
+<li>script.js منفصل.</li>
+<li>إضافة Task.</li>
+<li>منع Task فارغة.</li>
+<li>حذف Task.</li>
+<li>Array واحدة مصدر البيانات.</li>
+<li>Function منفصلة للإضافة.</li>
+<li>Function منفصلة للحذف.</li>
+<li>Function منفصلة للرسم.</li>
+</ul>
+
+<p>
+بعد أن تعمل، افتح Console وافحص Array بعد كل إضافة وحذف.
+</p>
+</div>
+
+<h2>55. جسر إلى الدرس القادم</h2>
+
+<p>
+الآن لدينا مشروع يحتوي على ثلاثة ملفات:
+</p>
+
+<pre><code>mytasks/
+├── index.html
+├── style.css
+└── script.js</code></pre>
+
+<p>
+في الدرس القادم سنتعلم كيف ندير هذه الملفات والمجلدات من <strong>Terminal</strong> بدل الاعتماد فقط على النقر داخل File Explorer.
+</p>
+
+<h2>56. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>JavaScript</strong> → تضيف Behavior للواجهة.<br>
+<strong>DOM</strong> → تمثيل الصفحة الذي تتعامل معه JavaScript.<br>
+<strong>Variable</strong> → تخزن قيمة.<br>
+<strong>Function</strong> → تجمع منطقًا له وظيفة واضحة.<br>
+<strong>Event</strong> → حدث مثل click أو submit.<br>
+<strong>Event Listener</strong> → ينتظر Event وينفذ Function.<br>
+<strong>Array</strong> → مجموعة قيم.<br>
+<strong>Object</strong> → بيانات مرتبطة بشيء واحد.<br>
+<strong>renderTasks()</strong> → تحول Data إلى UI.<br>
+<strong>Console</strong> → أداة أساسية للـDebugging.<br>
+<strong>textContent</strong> → طريقة آمنة نسبيًا لعرض نص عادي.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-2">الدرس السابق: HTML وCSS</a>
+<a class="nav-btn nav-next" href="#lesson-4">الدرس التالي: Terminal</a>
+</div>
+</article>

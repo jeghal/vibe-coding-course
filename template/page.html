@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f3d63">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vibe Coding">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap">
+<title>{{TITLE}}</title>
+<meta name="claude:search" content="{{SEARCH}}">
+<style>
+{{STYLE}}</style>
+</head>
+<body>
+
+<header class="topbar">
+<div class="topbar-inner">
+<div class="brand">{{TITLE}}</div>
+<div class="tb-actions">
+<span class="progress-mini" id="progText">0 من {{COUNT}}</span>
+<button class="tb-btn" id="btnFont" aria-label="حجم الخط">أ±</button>
+<button class="tb-btn" id="btnTheme" aria-label="الوضع الليلي">🌙</button>
+<button class="tb-btn" id="btnMenu" aria-label="فهرس الدورة" aria-expanded="false">☰</button>
+</div>
+</div>
+<div class="readbar"><span id="readFill"></span></div>
+</header>
+
+<div class="layout">
+<aside class="sidebar" id="sidebar" aria-label="فهرس الدورة">
+<div class="sb-head"><h2>فهرس الدورة</h2><button class="tb-btn sb-close" id="btnClose" aria-label="إغلاق">✕</button></div>
+<input type="search" id="sbSearch" placeholder="ابحث في كل الدروس…" aria-label="بحث في الدروس">
+<div id="sbResults"></div>
+{{SIDEBAR}}
+</aside>
+<div class="scrim" id="scrim"></div>
+
+<main class="main">
+{{HERO}}
+
+{{LESSONS}}
+
+<div class="footer">{{TITLE}} — يُحفظ تقدّمك تلقائيًا على هذا الجهاز</div>
+</main>
+</div>
+
+<nav class="bnav" aria-label="التنقل بين الدروس">
+<button id="bPrev">→ السابق</button><button class="mid" id="bMenu2">الفهرس</button><button id="bNext">التالي ←</button>
+</nav>
+<div class="toast" id="toast"></div>
+<script>
+{{SCRIPT}}</script>
+</body>
+</html>

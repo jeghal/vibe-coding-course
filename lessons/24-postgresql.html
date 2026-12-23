@@ -1,0 +1,1606 @@
+<article class="lesson" id="lesson-24">
+<h1>الدرس الرابع والعشرون: PostgreSQL — الانتقال من Database داخل ملف إلى Database Server</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> SQLite وSQL وFastAPI وAuthentication وAuthorization وEnvironment Variables.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم الفرق بين SQLite وPostgreSQL.</li>
+<li>فهم معنى Database Server وDatabase Client.</li>
+<li>الاتصال بـPostgreSQL من Terminal ومن Python.</li>
+<li>إنشاء Database وUser مخصص للتطبيق.</li>
+<li>فهم Connection String.</li>
+<li>حفظ <code>DATABASE_URL</code> خارج الكود.</li>
+<li>استخدام Psycopg 3 بدل <code>sqlite3</code>.</li>
+<li>استخدام <code>dict_row</code>.</li>
+<li>فهم الفرق بين <code>?</code> و<code>%s</code> في Parameterized Queries.</li>
+<li>استخدام PostgreSQL Boolean الحقيقي.</li>
+<li>استخدام Identity Columns بدل توليد IDs يدويًا.</li>
+<li>استخدام <code>RETURNING</code>.</li>
+<li>فهم Transactions وCommit وRollback.</li>
+<li>إنشاء علاقات بين Users وTasks.</li>
+<li>فهم مفهوم Migration دون إدخال ORM بعد.</li>
+<li>تحويل MyTasks تدريجيًا من SQLite إلى PostgreSQL.</li>
+</ul>
+</div>
+
+<h2>1. لماذا ننتقل من SQLite؟</h2>
+
+<p>
+SQLite ممتازة للتعلم والتطبيقات المحلية والصغيرة، لكنها تحفظ Database داخل File واحدة:
+</p>
+
+<pre><code>tasks.db</code></pre>
+
+<p>
+PostgreSQL تعمل عادة كـDatabase Server مستقلة:
+</p>
+
+<div class="flow">
+FastAPI
+→ Network / local socket
+→ PostgreSQL Server
+→ Databases
+→ Tables
+</div>
+
+<h2>2. SQLite مقابل PostgreSQL</h2>
+
+<table>
+<tr><th>SQLite</th><th>PostgreSQL</th></tr>
+<tr><td>Database داخل File</td><td>Database Server مستقلة</td></tr>
+<tr><td>إعداد بسيط جدًا</td><td>تحتاج Service وUser وDatabase</td></tr>
+<tr><td>ممتازة محليًا</td><td>مناسبة جدًا لتطبيقات Production متعددة المستخدمين</td></tr>
+<tr><td>Concurrency محدودة أكثر</td><td>مصممة لتعاملات متزامنة قوية</td></tr>
+<tr><td>أنواع أبسط</td><td>أنواع وقيود وميزات أغنى</td></tr>
+</table>
+
+<div class="checkpoint">
+الهدف ليس أن PostgreSQL «أفضل دائمًا»، بل أنها مناسبة أكثر عندما يصبح التطبيق Server حقيقية متعددة المستخدمين.
+</div>
+
+<h2>3. Database Server</h2>
+
+<p>
+PostgreSQL Process تعمل في الخلفية.
+</p>
+
+<p>
+تطبيقك لا يفتح File مباشرة، بل يتصل بالخادم:
+</p>
+
+<pre><code>host
+port
+database
+username
+password</code></pre>
+
+<h2>4. Database Client</h2>
+
+<p>
+يمكنك التعامل مع PostgreSQL من:
+</p>
+
+<ul>
+<li><code>psql</code> في Terminal.</li>
+<li>pgAdmin.</li>
+<li>Python عبر Psycopg.</li>
+<li>أدوات إدارة Databases أخرى.</li>
+</ul>
+
+<h2>5. تحقق من PostgreSQL</h2>
+
+<pre><code>psql --version</code></pre>
+
+<p>
+إذا لم يعمل الأمر، فقد لا تكون أدوات PostgreSQL مثبتة أو ليست في PATH.
+</p>
+
+<h2>6. الاتصال كAdministrator محليًا</h2>
+
+<p>
+حسب إعداد جهازك، يمكن استعمال User إداري مثل:
+</p>
+
+<pre><code>psql -U postgres</code></pre>
+
+<p>
+قد يطلب Password.
+</p>
+
+<div class="warning">
+لا تفترض أن اسم المستخدم أو طريقة Authentication متطابقة على كل جهاز؛ اتبع الإعداد الذي أنشأته أثناء تثبيت PostgreSQL.
+</div>
+
+<h2>7. لا تجعل تطبيقك يستخدم Superuser</h2>
+
+<div class="danger">
+لا تستخدم حساب PostgreSQL الإداري العام داخل تطبيق Production. أنشئ User مخصصة للتطبيق بأقل صلاحيات لازمة.
+</div>
+
+<h2>8. إنشاء User للتطبيق</h2>
+
+<p>داخل psql بحساب إداري:</p>
+
+<pre><code>CREATE USER mytasks_user
+WITH PASSWORD 'CHANGE_THIS_PASSWORD';</code></pre>
+
+<p>
+هذا Example فقط. استخدم Password قوية ولا تضعها في Git.
+</p>
+
+<h2>9. إنشاء Database يملكها التطبيق</h2>
+
+<pre><code>CREATE DATABASE mytasks
+OWNER mytasks_user;</code></pre>
+
+<p>
+الآن لدينا:
+</p>
+
+<pre><code>database = mytasks
+owner = mytasks_user</code></pre>
+
+<h2>10. الخروج من psql</h2>
+
+<pre><code>\q</code></pre>
+
+<h2>11. اختبار الاتصال بحساب التطبيق</h2>
+
+<pre><code>psql \
+  -h localhost \
+  -U mytasks_user \
+  -d mytasks</code></pre>
+
+<p>
+في Windows CMD يمكن كتابتها في سطر واحد:
+</p>
+
+<pre><code>psql -h localhost -U mytasks_user -d mytasks</code></pre>
+
+<h2>12. Default Port</h2>
+
+<p>
+PostgreSQL تستخدم غالبًا:
+</p>
+
+<pre><code>5432</code></pre>
+
+<p>
+لكن Port يمكن تغييرها، لذلك لا تفترضها إذا كان إعداد جهازك مختلفًا.
+</p>
+
+<h2>13. أول Query</h2>
+
+<pre><code>SELECT current_database();</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>SELECT current_user;</code></pre>
+
+<p>
+هذه طريقة بسيطة للتأكد أنك داخل Database وUser الصحيحتين.
+</p>
+
+<h2>14. Connection String</h2>
+
+<p>
+شكل شائع:
+</p>
+
+<pre><code>postgresql://USERNAME:PASSWORD@HOST:PORT/DATABASE</code></pre>
+
+<p>مثال تعليمي:</p>
+
+<pre><code>postgresql://mytasks_user:YOUR_PASSWORD@localhost:5432/mytasks</code></pre>
+
+<h2>15. لا تضع Connection String الحقيقية في الكود</h2>
+
+<p>سيئ:</p>
+
+<pre><code>DATABASE_URL = "postgresql://user:real-password@..."</code></pre>
+
+<p>أفضل:</p>
+
+<pre><code>DATABASE_URL = os.getenv("DATABASE_URL")</code></pre>
+
+<h2>16. Environment Variable</h2>
+
+<p>PowerShell — Session الحالية:</p>
+
+<pre><code>$env:DATABASE_URL="postgresql://mytasks_user:YOUR_PASSWORD@localhost:5432/mytasks"</code></pre>
+
+<p>CMD:</p>
+
+<pre><code>set DATABASE_URL=postgresql://mytasks_user:YOUR_PASSWORD@localhost:5432/mytasks</code></pre>
+
+<p>
+لا تنشر القيمة الحقيقية.
+</p>
+
+<h2>17. Password فيها رموز خاصة</h2>
+
+<p>
+Connection URI قد تحتاج Encoding لبعض الرموز الخاصة.
+</p>
+
+<p>
+إذا واجهت مشكلة، لا تغيّر Password إلى كلمة ضعيفة؛ استخدم Connection Parameters أو URI encoded بشكل صحيح.
+</p>
+
+<h2>18. Psycopg 3</h2>
+
+<p>
+في مشروع Python حديث سنستخدم:
+</p>
+
+<pre><code>psycopg</code></pre>
+
+<p>
+وهو الجيل الحالي من PostgreSQL adapter لـPython.
+</p>
+
+<h2>19. التثبيت</h2>
+
+<p>داخل Virtual Environment:</p>
+
+<pre><code>python -m pip install "psycopg[binary]"</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>python -m pip freeze &gt; requirements.txt</code></pre>
+
+<div class="note">
+اسم Package هو <code>psycopg</code> وليس <code>psycopg3</code>.
+</div>
+
+<h2>20. أول اتصال من Python</h2>
+
+<pre><code>import os
+import psycopg
+
+
+DATABASE_URL = os.getenv("DATABASE_URL")
+
+if not DATABASE_URL:
+    raise RuntimeError(
+        "DATABASE_URL is not set"
+    )
+
+
+with psycopg.connect(
+    DATABASE_URL
+) as connection:
+    row = connection.execute(
+        "SELECT current_database()"
+    ).fetchone()
+
+    print(row)</code></pre>
+
+<h2>21. with psycopg.connect()</h2>
+
+<p>
+في Psycopg 3، Connection Context Manager تساعدنا على:
+</p>
+
+<ul>
+<li>إغلاق Connection عند الخروج.</li>
+<li>Commit عند النجاح إذا كانت Transaction مفتوحة.</li>
+<li>Rollback عند Exception.</li>
+</ul>
+
+<div class="checkpoint">
+هذا يجعل Transaction Boundary أوضح من فتح Connection ونسيان commit أو close.
+</div>
+
+<h2>22. dict_row</h2>
+
+<p>بدل Tuple:</p>
+
+<pre><code>(1, "Learn PostgreSQL", False)</code></pre>
+
+<p>
+يمكن استعمال:
+</p>
+
+<pre><code>from psycopg.rows import (
+    dict_row
+)</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>psycopg.connect(
+    DATABASE_URL,
+    row_factory=dict_row
+)</code></pre>
+
+<p>
+فتصبح Row:
+</p>
+
+<pre><code>{
+  "id": 1,
+  "title": "Learn PostgreSQL",
+  "done": False
+}</code></pre>
+
+<h2>23. get_connection()</h2>
+
+<pre><code>import os
+
+import psycopg
+from psycopg.rows import (
+    dict_row
+)
+
+
+DATABASE_URL = os.getenv("DATABASE_URL")
+
+if not DATABASE_URL:
+    raise RuntimeError(
+        "DATABASE_URL is not set"
+    )
+
+
+def get_connection():
+    return psycopg.connect(
+        DATABASE_URL,
+        row_factory=dict_row
+    )</code></pre>
+
+<h2>24. أهم فرق في Parameters</h2>
+
+<p>
+في SQLite استخدمنا:
+</p>
+
+<pre><code>WHERE id = ?</code></pre>
+
+<p>
+في Psycopg نستخدم:
+</p>
+
+<pre><code>WHERE id = %s</code></pre>
+
+<h2>25. لا تستخدم f-string لبناء SQL</h2>
+
+<p>سيئ:</p>
+
+<pre><code>query = f"""
+SELECT *
+FROM users
+WHERE username = '{username}'
+"""</code></pre>
+
+<p>صحيح:</p>
+
+<pre><code>connection.execute(
+    """
+    SELECT *
+    FROM users
+    WHERE username = %s
+    """,
+    (username,)
+)</code></pre>
+
+<h2>26. %s ليست String Formatting عادية</h2>
+
+<p>
+لا تستعمل:
+</p>
+
+<pre><code>query % value</code></pre>
+
+<p>
+أو:
+</p>
+
+<pre><code>f"...{value}..."</code></pre>
+
+<p>
+مرر Parameters كوسيط منفصل إلى <code>execute()</code>.
+</p>
+
+<h2>27. PostgreSQL Boolean</h2>
+
+<p>
+في SQLite استخدمنا غالبًا:
+</p>
+
+<pre><code>0 / 1</code></pre>
+
+<p>
+في PostgreSQL يمكننا استخدام:
+</p>
+
+<pre><code>BOOLEAN</code></pre>
+
+<p>
+مباشرة:
+</p>
+
+<pre><code>FALSE
+TRUE</code></pre>
+
+<h2>28. Identity Column</h2>
+
+<p>
+بدل توليد ID يدويًا:
+</p>
+
+<pre><code>id INTEGER
+GENERATED BY DEFAULT AS IDENTITY
+PRIMARY KEY</code></pre>
+
+<p>
+PostgreSQL تتولى إنشاء IDs.
+</p>
+
+<h2>29. users Table</h2>
+
+<pre><code>CREATE TABLE IF NOT EXISTS users (
+    id INTEGER
+        GENERATED BY DEFAULT
+        AS IDENTITY
+        PRIMARY KEY,
+
+    username VARCHAR(50)
+        NOT NULL
+        UNIQUE,
+
+    password_hash TEXT
+        NOT NULL
+);</code></pre>
+
+<h2>30. tasks Table</h2>
+
+<pre><code>CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER
+        GENERATED BY DEFAULT
+        AS IDENTITY
+        PRIMARY KEY,
+
+    title VARCHAR(200)
+        NOT NULL,
+
+    done BOOLEAN
+        NOT NULL
+        DEFAULT FALSE,
+
+    user_id INTEGER
+        NOT NULL,
+
+    CONSTRAINT fk_tasks_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE
+);</code></pre>
+
+<h2>31. ماذا يفعل Foreign Key؟</h2>
+
+<div class="flow">
+tasks.user_id
+→ users.id
+</div>
+
+<p>
+Database تمنع ربط Task بـUser غير موجودة.
+</p>
+
+<h2>32. ON DELETE CASCADE</h2>
+
+<p>
+يعني:
+</p>
+
+<pre><code>delete user
+→ delete their tasks automatically</code></pre>
+
+<div class="warning">
+CASCADE قرار Business مهم. لا تضفه تلقائيًا في كل Relationship؛ افهم أثر حذف Parent أولًا.
+</div>
+
+<h2>33. create_tables()</h2>
+
+<pre><code>def create_tables():
+    with get_connection() as connection:
+        connection.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER
+                GENERATED BY DEFAULT
+                AS IDENTITY
+                PRIMARY KEY,
+            username VARCHAR(50)
+                NOT NULL
+                UNIQUE,
+            password_hash TEXT
+                NOT NULL
+        )
+        """)
+
+        connection.execute("""
+        CREATE TABLE IF NOT EXISTS tasks (
+            id INTEGER
+                GENERATED BY DEFAULT
+                AS IDENTITY
+                PRIMARY KEY,
+            title VARCHAR(200)
+                NOT NULL,
+            done BOOLEAN
+                NOT NULL
+                DEFAULT FALSE,
+            user_id INTEGER
+                NOT NULL,
+            CONSTRAINT fk_tasks_user
+                FOREIGN KEY (user_id)
+                REFERENCES users(id)
+                ON DELETE CASCADE
+        )
+        """)</code></pre>
+
+<p>
+عند نجاح Block، Transaction يتم Commit لها.
+</p>
+
+<h2>34. إذا فشلت Query الثانية؟</h2>
+
+<p>
+Context Manager تنفذ Rollback للTransaction.
+</p>
+
+<p>
+وهذا أفضل من حفظ نصف Setup فقط.
+</p>
+
+<h2>35. Transaction</h2>
+
+<p>
+Transaction مجموعة عمليات تعتبر وحدة منطقية.
+</p>
+
+<div class="flow">
+BEGIN
+→ operation 1
+→ operation 2
+→ COMMIT
+</div>
+
+<p>
+وعند خطأ:
+</p>
+
+<div class="flow">
+BEGIN
+→ operation 1
+→ ERROR
+→ ROLLBACK
+</div>
+
+<h2>36. لماذا Transactions مهمة؟</h2>
+
+<p>
+مثال:
+</p>
+
+<pre><code>create order
+decrease stock
+record payment</code></pre>
+
+<p>
+قد نريد أن تنجح المجموعة كلها أو تفشل كلها.
+</p>
+
+<h2>37. SELECT من PostgreSQL</h2>
+
+<pre><code>def get_user_by_username(
+    username
+):
+    with get_connection() as connection:
+        row = connection.execute(
+            """
+            SELECT
+                id,
+                username,
+                password_hash
+            FROM users
+            WHERE username = %s
+            """,
+            (username,)
+        ).fetchone()
+
+    return row</code></pre>
+
+<p>
+بفضل <code>dict_row</code>، النتيجة Dictionary أو <code>None</code>.
+</p>
+
+<h2>38. INSERT + RETURNING</h2>
+
+<p>
+ميزة مهمة في PostgreSQL:
+</p>
+
+<pre><code>RETURNING</code></pre>
+
+<p>
+يمكن أن تعيد Row المنشأة مباشرة.
+</p>
+
+<h2>39. create_user()</h2>
+
+<pre><code>def create_user(
+    username,
+    password_hash
+):
+    with get_connection() as connection:
+        row = connection.execute(
+            """
+            INSERT INTO users (
+                username,
+                password_hash
+            )
+            VALUES (%s, %s)
+            RETURNING
+                id,
+                username
+            """,
+            (
+                username,
+                password_hash
+            )
+        ).fetchone()
+
+    return row</code></pre>
+
+<h2>40. لماذا RETURNING مفيدة؟</h2>
+
+<p>
+لا نحتاج:
+</p>
+
+<pre><code>INSERT
+→ find last id
+→ SELECT again
+</code></pre>
+
+<p>
+PostgreSQL تعيد البيانات المطلوبة في نفس Statement.
+</p>
+
+<h2>41. create_task()</h2>
+
+<pre><code>def create_task(
+    title,
+    user_id
+):
+    with get_connection() as connection:
+        row = connection.execute(
+            """
+            INSERT INTO tasks (
+                title,
+                done,
+                user_id
+            )
+            VALUES (%s, FALSE, %s)
+            RETURNING
+                id,
+                title,
+                done
+            """,
+            (
+                title,
+                user_id
+            )
+        ).fetchone()
+
+    return row</code></pre>
+
+<h2>42. get_tasks()</h2>
+
+<pre><code>def get_tasks(user_id):
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT
+                id,
+                title,
+                done
+            FROM tasks
+            WHERE user_id = %s
+            ORDER BY id
+            """,
+            (user_id,)
+        ).fetchall()
+
+    return rows</code></pre>
+
+<h2>43. get_task()</h2>
+
+<pre><code>def get_task(
+    task_id,
+    user_id
+):
+    with get_connection() as connection:
+        row = connection.execute(
+            """
+            SELECT
+                id,
+                title,
+                done
+            FROM tasks
+            WHERE id = %s
+              AND user_id = %s
+            """,
+            (
+                task_id,
+                user_id
+            )
+        ).fetchone()
+
+    return row</code></pre>
+
+<h2>44. update_task() مع RETURNING</h2>
+
+<pre><code>def update_task(
+    task_id,
+    user_id,
+    title,
+    done
+):
+    with get_connection() as connection:
+        row = connection.execute(
+            """
+            UPDATE tasks
+            SET
+                title = %s,
+                done = %s
+            WHERE id = %s
+              AND user_id = %s
+            RETURNING
+                id,
+                title,
+                done
+            """,
+            (
+                title,
+                done,
+                task_id,
+                user_id
+            )
+        ).fetchone()
+
+    return row</code></pre>
+
+<p>
+إذا لم تتطابق أي Row:
+</p>
+
+<pre><code>None</code></pre>
+
+<p>
+وتحولها FastAPI إلى 404 كما تعلمنا.
+</p>
+
+<h2>45. delete_task() مع RETURNING</h2>
+
+<pre><code>def delete_task(
+    task_id,
+    user_id
+):
+    with get_connection() as connection:
+        row = connection.execute(
+            """
+            DELETE FROM tasks
+            WHERE id = %s
+              AND user_id = %s
+            RETURNING id
+            """,
+            (
+                task_id,
+                user_id
+            )
+        ).fetchone()
+
+    return row is not None</code></pre>
+
+<h2>46. لماذا RETURNING أفضل هنا؟</h2>
+
+<p>
+نعرف مباشرة هل حُذفت Row بالفعل.
+</p>
+
+<h2>47. database.py — الهيكل الجديد</h2>
+
+<pre><code>import os
+
+import psycopg
+from psycopg.rows import dict_row
+
+
+DATABASE_URL = os.getenv("DATABASE_URL")
+
+if not DATABASE_URL:
+    raise RuntimeError(
+        "DATABASE_URL is not set"
+    )
+
+
+def get_connection():
+    return psycopg.connect(
+        DATABASE_URL,
+        row_factory=dict_row
+    )
+
+
+def create_tables():
+    ...
+
+
+def create_user(
+    username,
+    password_hash
+):
+    ...
+
+
+def get_user_by_username(
+    username
+):
+    ...
+
+
+def create_task(
+    title,
+    user_id
+):
+    ...
+
+
+def get_tasks(user_id):
+    ...
+
+
+def get_task(
+    task_id,
+    user_id
+):
+    ...
+
+
+def update_task(
+    task_id,
+    user_id,
+    title,
+    done
+):
+    ...
+
+
+def delete_task(
+    task_id,
+    user_id
+):
+    ...</code></pre>
+
+<h2>48. main.py لا تحتاج معرفة PostgreSQL</h2>
+
+<p>
+الـRoutes يمكن أن تبقى تقريبًا كما هي:
+</p>
+
+<pre><code>database.create_task(...)
+database.get_tasks(...)
+database.update_task(...)</code></pre>
+
+<div class="success">
+هذا يوضح فائدة Data Layer: غيّرنا SQLite إلى PostgreSQL دون إعادة تصميم كل HTTP Layer.
+</div>
+
+<h2>49. ما الذي تغير فعليًا؟</h2>
+
+<table>
+<tr><th>SQLite</th><th>PostgreSQL</th></tr>
+<tr><td><code>sqlite3</code></td><td><code>psycopg</code></td></tr>
+<tr><td>File path</td><td>Connection URL</td></tr>
+<tr><td><code>?</code></td><td><code>%s</code></td></tr>
+<tr><td>0 / 1</td><td>BOOLEAN</td></tr>
+<tr><td>lastrowid</td><td>RETURNING</td></tr>
+<tr><td>File DB</td><td>Database Server</td></tr>
+</table>
+
+<h2>50. لا تنقل tasks.db إلى PostgreSQL بالنسخ</h2>
+
+<p>
+PostgreSQL ليست File format نفسها.
+</p>
+
+<p>
+نقل البيانات الحقيقي يحتاج Migration/Data Import.
+</p>
+
+<h2>51. Migration — المفهوم</h2>
+
+<p>
+Migration هي تغيير Versioned في Schema:
+</p>
+
+<pre><code>v1 → create users
+v2 → create tasks
+v3 → add created_at
+v4 → add index
+</code></pre>
+
+<p>
+في هذا الدرس نكتفي بالمفهوم ولا ندخل Migration Framework بعد.
+</p>
+
+<h2>52. لماذا CREATE TABLE IF NOT EXISTS ليست Migration كاملة؟</h2>
+
+<p>
+إذا Table موجودة ثم أردت إضافة Column:
+</p>
+
+<pre><code>CREATE TABLE IF NOT EXISTS</code></pre>
+
+<p>
+لن تعدّل Table الموجودة تلقائيًا.
+</p>
+
+<div class="checkpoint">
+إنشاء Schema لأول مرة شيء، وتطوير Schema عبر الزمن شيء آخر.
+</div>
+
+<h2>Migration عملية بدون ORM — SQL Versioned</h2>
+<p>بما أن مشروعنا يستعمل Raw SQL، يمكن تنظيم تغييرات Schema في Files مرقمة بدل تعديل Production يدويًا:</p>
+<pre><code>backend/
+└── migrations/
+    ├── 001_initial.sql
+    └── 002_add_task_priority.sql</code></pre>
+<p>مثال <code>002_add_task_priority.sql</code>:</p>
+<pre><code>ALTER TABLE tasks
+ADD COLUMN priority VARCHAR(10)
+NOT NULL DEFAULT 'normal';
+
+ALTER TABLE tasks
+ADD CONSTRAINT tasks_priority_check
+CHECK (
+    priority IN (
+        'low',
+        'normal',
+        'high'
+    )
+);</code></pre>
+<p>اختبر Migration أولًا على Development/Test Database:</p>
+<pre><code>psql "YOUR_DATABASE_URL" -f migrations/002_add_task_priority.sql</code></pre>
+<div class="flow">Schema change → new numbered migration → test → backup if data matters → apply once → record deployed version</div>
+<div class="danger">لا تعِد تشغيل Migration غير مصممة للتكرار بلا فهم، ولا تعدل Migration قديمة طُبقت على Production؛ أنشئ Version جديدة.</div>
+<div class="note">في مشروع أكبر يمكن استعمال Migration Tool متخصصة. هنا نتعلم المبدأ أولًا لأننا نستعمل Raw SQL.</div>
+
+<h2>53. Development Database</h2>
+
+<p>
+استخدم Database مخصصة للتطوير.
+</p>
+
+<pre><code>mytasks_dev</code></pre>
+
+<p>
+ولا تختبر حذف Tables على Production.
+</p>
+
+<h2>54. Test Database</h2>
+
+<p>
+لاحقًا يمكن إنشاء:
+</p>
+
+<pre><code>mytasks_test</code></pre>
+
+<p>
+حتى لا تفسد بيانات Development أثناء Tests.
+</p>
+
+<h2>55. لا تضع Production Credentials على جهاز مشترك</h2>
+
+<p>
+استخدم Environment Secrets مخصصة لكل Environment.
+</p>
+
+<div class="flow">
+Development
+≠ Testing
+≠ Production
+</div>
+
+<h2>56. PostgreSQL Roles</h2>
+
+<p>
+PostgreSQL تستخدم Roles لإدارة Login وPrivileges.
+</p>
+
+<p>
+User التطبيق يجب أن تملك فقط ما تحتاجه داخل Database التطبيق.
+</p>
+
+<h2>57. لا تستخدم postgres داخل DATABASE_URL للتطبيق</h2>
+
+<div class="danger">
+حساب Administrator قوي أكثر مما يحتاجه تطبيق Web عادي.
+</div>
+
+<h2>58. Constraints في Database</h2>
+
+<p>
+استمر في:
+</p>
+
+<pre><code>NOT NULL
+UNIQUE
+FOREIGN KEY
+PRIMARY KEY</code></pre>
+
+<p>
+Validation في Python لا تلغي أهمية Database Constraints.
+</p>
+
+<h2>59. Unique Username</h2>
+
+<p>
+حتى لو FastAPI تفحص:
+</p>
+
+<pre><code>get_user_by_username()</code></pre>
+
+<p>
+Database نفسها يجب أن تحتوي:
+</p>
+
+<pre><code>UNIQUE</code></pre>
+
+<p>
+لأن Requests متزامنة قد تصل في الوقت نفسه.
+</p>
+
+<h2>60. Exception عند UNIQUE violation</h2>
+
+<p>
+في Production يجب التعامل مع Database Integrity Errors المناسبة بدل الاعتماد فقط على pre-check.
+</p>
+
+<p>
+سنغطي Error Handling الأعمق مع Testing والتنظيم الاحترافي.
+</p>
+
+
+<h2>معالجة UNIQUE violation في Psycopg فعليًا</h2>
+<pre><code>from psycopg.errors import (
+    UniqueViolation
+)
+
+
+try:
+    user = database.create_user(
+        username,
+        password_hash
+    )
+except UniqueViolation:
+    raise HTTPException(
+        status_code=409,
+        detail=(
+            "Username already exists"
+        )
+    )</code></pre>
+<div class="note">المكان الدقيق يعتمد على Transaction وحدود Layers، لكن الفكرة لم تعد نظرية: Integrity Error المتوقعة تتحول إلى HTTP Response مفهومة.</div>
+
+<h2>61. Index — الفكرة</h2>
+
+<p>
+Index تساعد Database على إيجاد Rows بسرعة في بعض Queries.
+</p>
+
+<p>
+مثلاً:
+</p>
+
+<pre><code>WHERE user_id = %s
+ORDER BY id</code></pre>
+
+<p>
+قد تستفيد لاحقًا من Index مناسبة عندما تكبر البيانات.
+</p>
+
+<h2>62. لا تضف Index لكل Column</h2>
+
+<div class="warning">
+Indexes تسرّع بعض القراءات لكنها تستهلك مساحة وتزيد تكلفة الكتابة. أضفها بناءً على Queries الفعلية، لا تلقائيًا.
+</div>
+
+<h2>63. Connection Pool — المفهوم</h2>
+
+<p>
+فتح Connection جديدة لكل Request يمكن أن يصبح مكلفًا عند الحمل العالي.
+</p>
+
+<p>
+Connection Pool تحتفظ بمجموعة Connections يعاد استخدامها.
+</p>
+
+<div class="note">
+Psycopg لديها Pool منفصلة يمكن استعمالها، لكننا لن ندخلها الآن حتى نفهم الاتصال الأساسي أولًا.
+</div>
+
+<h2>64. لماذا لا نضيف Pool الآن؟</h2>
+
+<p>
+لأن هدفنا:
+</p>
+
+<div class="flow">
+FastAPI
+→ PostgreSQL
+→ SQL
+→ Transactions
+</div>
+
+<p>
+وليس Performance Tuning بعد.
+</p>
+
+<h2>65. Async PostgreSQL؟</h2>
+
+<p>
+Psycopg تدعم Async أيضًا.
+</p>
+
+<p>
+لكن تطبيقنا التعليمي يستخدم Routes بسيطة وCode synchronous.
+</p>
+
+<p>
+لن نضيف Async Database لمجرد أنها تبدو أكثر احترافًا.
+</p>
+
+<h2>66. Debugging: connection refused</h2>
+
+<p>افحص:</p>
+
+<ul>
+<li>هل PostgreSQL Service تعمل؟</li>
+<li>هل Host صحيح؟</li>
+<li>هل Port صحيح؟</li>
+<li>هل Server تستمع للاتصال المطلوب؟</li>
+</ul>
+
+<h2>67. Debugging: password authentication failed</h2>
+
+<p>افحص:</p>
+
+<ul>
+<li>Username.</li>
+<li>Password.</li>
+<li>Database URL.</li>
+<li>هل تتصل بالـServer الصحيحة؟</li>
+</ul>
+
+<p>
+لا تطبع Password في Logs.
+</p>
+
+<h2>68. Debugging: database does not exist</h2>
+
+<p>
+تأكد من:
+</p>
+
+<pre><code>database name</code></pre>
+
+<p>
+داخل <code>DATABASE_URL</code>.
+</p>
+
+<h2>69. Debugging: relation does not exist</h2>
+
+<p>
+PostgreSQL قد تقول:
+</p>
+
+<pre><code>relation "tasks" does not exist</code></pre>
+
+<p>افحص:</p>
+
+<ul>
+<li>هل نفذت create_tables؟</li>
+<li>هل أنت داخل Database الصحيحة؟</li>
+<li>هل Table في Schema متوقعة؟</li>
+</ul>
+
+<h2>70. Debugging: Placeholder Error</h2>
+
+<p>
+إذا نقلت Query من SQLite كما هي:
+</p>
+
+<pre><code>WHERE id = ?</code></pre>
+
+<p>
+لن تعمل كما تتوقع مع Psycopg.
+</p>
+
+<p>
+استعمل:
+</p>
+
+<pre><code>WHERE id = %s</code></pre>
+
+<h2>71. Debugging Transaction failed</h2>
+
+<p>
+إذا Statement فشلت داخل Transaction، يجب أن تنتهي Transaction بـRollback قبل متابعة العمل على نفس Connection.
+</p>
+
+<p>
+Context Manager تتولى ذلك في Pattern الذي نستعمله.
+</p>
+
+<h2>72. Debugging عبر psql</h2>
+
+<p>
+إذا لا تعرف هل المشكلة FastAPI أم Database:
+</p>
+
+<pre><code>psql -h localhost -U mytasks_user -d mytasks</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>SELECT id, username
+FROM users;</code></pre>
+
+<p>
+إذا Query تعمل في psql فالاتصال وSchema موجودان، وننتقل لفحص Python.
+</p>
+
+<h2>73. \dt</h2>
+
+<p>داخل psql:</p>
+
+<pre><code>\dt</code></pre>
+
+<p>
+تعرض Tables في Search Path الحالي.
+</p>
+
+<h2>74. \d tasks</h2>
+
+<pre><code>\d tasks</code></pre>
+
+<p>
+تعرض Columns وConstraints ومعلومات Table.
+</p>
+
+<h2>75. لا تشغّل DELETE عشوائيًا في psql</h2>
+
+<div class="danger">
+Terminal Database قوية. راجع <code>WHERE</code> قبل UPDATE أو DELETE، واستعمل Development Database للتجارب.
+</div>
+
+<h2>76. Test الانتقال من SQLite</h2>
+
+<p>
+اختبر Contract نفسها:
+</p>
+
+<table>
+<tr><th>Endpoint</th><th>المتوقع</th></tr>
+<tr><td>Register</td><td>201</td></tr>
+<tr><td>Login</td><td>Token</td></tr>
+<tr><td>GET /tasks</td><td>Tasks المستخدم</td></tr>
+<tr><td>POST /tasks</td><td>201 + Task</td></tr>
+<tr><td>PUT /tasks/{id}</td><td>Updated Task</td></tr>
+<tr><td>DELETE /tasks/{id}</td><td>Success</td></tr>
+<tr><td>Cross-user access</td><td>Fails</td></tr>
+</table>
+
+<h2>77. API Contract يجب ألا تتغير</h2>
+
+<p>
+Frontend React لا يجب أن تعرف هل Backend تستخدم:
+</p>
+
+<pre><code>SQLite
+or
+PostgreSQL</code></pre>
+
+<p>
+إذا بقيت API Contract نفسها.
+</p>
+
+<div class="success">
+هذه قوة الفصل بين Client وBackend وData Layer.
+</div>
+
+<h2>78. Prompt جيد للانتقال من SQLite</h2>
+
+<pre><code>Context:
+I have a working FastAPI app
+using raw sqlite3 in database.py.
+
+Goal:
+Migrate the data layer to PostgreSQL
+using Psycopg 3.
+
+Constraints:
+- keep FastAPI routes unchanged
+- no ORM
+- use DATABASE_URL from environment
+- use psycopg[binary]
+- use dict_row
+- use %s parameters
+- never build SQL with f-strings
+- keep ownership checks
+- preserve API response fields
+- use transactions safely
+
+Before coding:
+list every SQLite-specific line
+that must change.</code></pre>
+
+<h2>79. Prompt لمراجعة PostgreSQL Security</h2>
+
+<pre><code>Review my PostgreSQL connection code.
+
+Check:
+1. credentials are not hard-coded
+2. app does not use a superuser
+3. parameters use %s correctly
+4. no SQL string interpolation
+5. connections close correctly
+6. transactions commit/rollback safely
+7. ownership filters remain in queries
+
+Do not add an ORM.</code></pre>
+
+<h2>80. Prompt لمراجعة Schema</h2>
+
+<pre><code>Review this PostgreSQL schema.
+
+Check:
+- primary keys
+- NOT NULL
+- UNIQUE username
+- BOOLEAN done
+- foreign key tasks.user_id
+- delete behavior
+- field lengths
+- whether any constraint is missing
+
+Do not add indexes unless you can
+justify them from an actual query.</code></pre>
+
+<h2>81. Prompt Debugging</h2>
+
+<pre><code>My FastAPI app cannot use PostgreSQL.
+
+DATABASE_URL:
+[redacted - do not include password]
+
+Error:
+[paste traceback]
+
+psql test:
+[works / fails]
+
+Relevant connection code:
+[paste]
+
+Please separate the diagnosis into:
+1. PostgreSQL server
+2. credentials
+3. database name
+4. Python driver
+5. SQL/schema
+
+Give one check at a time.</code></pre>
+
+<h2>82. تمرين سهل</h2>
+
+<div class="exercise">
+اتصل بـPostgreSQL من <code>psql</code> ثم نفذ:
+<pre><code>SELECT current_database();
+SELECT current_user;</code></pre>
+وتأكد أنك داخل User وDatabase التطبيق.
+</div>
+
+<h2>83. تمرين Python</h2>
+
+<div class="exercise">
+أنشئ Script صغيرة تتصل عبر <code>DATABASE_URL</code> وتنفذ:
+<pre><code>SELECT current_database()</code></pre>
+باستخدام <code>with psycopg.connect(...)</code>.
+</div>
+
+<h2>84. تمرين Parameters</h2>
+
+<div class="exercise">
+حوّل:
+<pre><code>SELECT *
+FROM tasks
+WHERE id = ?</code></pre>
+من SQLite إلى Psycopg بشكل صحيح، مع تمرير القيمة منفصلة.
+</div>
+
+<h2>85. تمرين RETURNING</h2>
+
+<div class="exercise">
+أنشئ Task بواسطة:
+<pre><code>INSERT ... RETURNING
+    id,
+    title,
+    done</code></pre>
+واطبع Dictionary الناتجة.
+</div>
+
+<h2>86. تحدٍّ</h2>
+
+<div class="exercise">
+حوّل <code>database.py</code> كاملة من SQLite إلى PostgreSQL مع الإبقاء على:
+<ul>
+<li>نفس أسماء Functions.</li>
+<li>نفس API Contract.</li>
+<li>Authentication.</li>
+<li>Ownership.</li>
+<li>Parameterized Queries.</li>
+</ul>
+</div>
+
+<h2>87. تحدٍّ Transactions</h2>
+
+<div class="exercise">
+أنشئ تجربة Development فقط:
+<ol>
+<li>ابدأ Transaction.</li>
+<li>أضف Row.</li>
+<li>ارمِ Exception متعمدة قبل نهاية Block.</li>
+<li>تأكد أن Row لم تُحفظ بسبب Rollback.</li>
+</ol>
+</div>
+
+<h2>88. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>ما الفرق الأساسي بين SQLite وPostgreSQL؟</li>
+<li>ما هي Connection String؟</li>
+<li>لماذا DATABASE_URL لا توضع في الكود؟</li>
+<li>ما Package الحالية التي نستخدمها في Python؟</li>
+<li>ما Placeholder في Psycopg؟</li>
+<li>ما فائدة dict_row؟</li>
+<li>ما فائدة RETURNING؟</li>
+<li>ما وظيفة Transaction؟</li>
+<li>ما الفرق بين COMMIT وROLLBACK؟</li>
+<li>لماذا لا يستخدم التطبيق PostgreSQL Superuser؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>SQLite File Database، أما PostgreSQL Database Server مستقلة.</li>
+<li>بيانات الاتصال مثل host وport وdatabase وuser وpassword.</li>
+<li>لأنها تحتوي Credentials ويجب أن تبقى في Environment/Secrets.</li>
+<li>Psycopg 3 عبر Package اسمها <code>psycopg</code>.</li>
+<li><code>%s</code> مع القيم كParameters منفصلة.</li>
+<li>إرجاع Rows كDictionaries بأسماء Columns.</li>
+<li>إرجاع بيانات Row بعد INSERT/UPDATE/DELETE مباشرة.</li>
+<li>جمع عدة عمليات كوحدة نجاح أو فشل.</li>
+<li>COMMIT تثبت التغييرات، ROLLBACK تلغي Transaction غير المكتملة.</li>
+<li>لأن Least Privilege أفضل ويقلل أثر أي اختراق للتطبيق.</li>
+</ol>
+</details>
+
+<h2>89. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>حوّل MyTasks Backend الحالية إلى PostgreSQL.</p>
+
+<p><strong>الإعداد:</strong></p>
+<ul>
+<li>Database: <code>mytasks</code>.</li>
+<li>User خاصة بالتطبيق.</li>
+<li><code>DATABASE_URL</code> في Environment.</li>
+<li><code>psycopg[binary]</code>.</li>
+</ul>
+
+<p><strong>Schema:</strong></p>
+<ul>
+<li>users.</li>
+<li>tasks.</li>
+<li>Identity Primary Keys.</li>
+<li>UNIQUE username.</li>
+<li>BOOLEAN done.</li>
+<li>Foreign Key user_id.</li>
+</ul>
+
+<p><strong>Code:</strong></p>
+<ul>
+<li>نفس Data Layer Functions.</li>
+<li><code>%s</code> Parameters.</li>
+<li><code>dict_row</code>.</li>
+<li><code>RETURNING</code>.</li>
+<li>Transactions آمنة.</li>
+<li>لا Credentials في Git.</li>
+</ul>
+
+<p><strong>Regression Tests:</strong></p>
+<ul>
+<li>Register.</li>
+<li>Login.</li>
+<li>Current User.</li>
+<li>CRUD كاملة.</li>
+<li>Persistence.</li>
+<li>Cross-user access.</li>
+</ul>
+
+<p>بعد النجاح:</p>
+
+<pre><code>git add .
+git diff --staged
+git commit -m "Migrate MyTasks database to PostgreSQL"</code></pre>
+</div>
+
+<h2>90. جسر إلى الدرس القادم</h2>
+
+<p>
+أصبح لدينا الآن Stack قوية:
+</p>
+
+<div class="flow">
+React
+→ FastAPI
+→ PostgreSQL
+</div>
+
+<p>
+لكن مع نمو المشروع ستصبح الملفات والمسؤوليات أكثر تعقيدًا.
+</p>
+
+<p>
+في الدرس القادم سننظم التطبيق كـFull-Stack Project:
+</p>
+
+<pre><code>frontend/
+backend/
+routers/
+models/
+schemas/
+services?
+database/
+config/
+clear boundaries
+</code></pre>
+
+<p>
+وسنتعلم كيف ننظم المشروع دون الوقوع في Overengineering.
+</p>
+
+<h2>91. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>PostgreSQL</strong> → Database Server علائقية قوية.<br>
+<strong>Psycopg 3</strong> → PostgreSQL Adapter الحديثة لـPython.<br>
+<strong>DATABASE_URL</strong> → Connection Configuration خارج الكود.<br>
+<strong>dict_row</strong> → Rows كDictionaries.<br>
+<strong>%s</strong> → Placeholder المستخدمة مع Psycopg Parameters.<br>
+<strong>IDENTITY</strong> → IDs تولدها Database.<br>
+<strong>BOOLEAN</strong> → نوع منطقي حقيقي.<br>
+<strong>RETURNING</strong> → إرجاع Rows المعدلة مباشرة.<br>
+<strong>Transaction</strong> → مجموعة عمليات كوحدة واحدة.<br>
+<strong>COMMIT</strong> → تثبيت التغييرات.<br>
+<strong>ROLLBACK</strong> → إلغاء Transaction عند الفشل.<br>
+<strong>Foreign Key</strong> → علاقة بين Tables مع Integrity.<br>
+<strong>Migration</strong> → تغيير Versioned في Schema عبر الزمن.<br>
+<strong>قاعدة Vibe Coding:</strong> لا تقبل انتقالًا آليًا من SQLite إلى PostgreSQL إذا غيّر API Contract أو أزال Ownership أو أدخل Credentials داخل الكود أو استبدل Parameters بString interpolation.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-23">الدرس السابق: Security Fundamentals</a>
+<a class="nav-btn nav-next" href="#lesson-25">الدرس التالي: تنظيم مشروع Full-Stack</a>
+</div>
+</article>

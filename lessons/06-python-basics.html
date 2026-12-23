@@ -1,0 +1,398 @@
+<article class="lesson" id="lesson-6">
+<h1>الدرس السادس: أساسيات Python — Variables وStrings وNumbers وLists وDictionaries</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> تعرف الآن كيف تدير مشروعًا من Terminal وتحفظ نسخه باستخدام Git.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>تشغيل أول ملف Python من Terminal.</li>
+<li>فهم Variables وكيف تُسند القيم.</li>
+<li>التعامل مع Strings وNumbers وBooleans.</li>
+<li>استعمال <code>type()</code> لفحص نوع القيمة.</li>
+<li>إنشاء Lists وتعديلها والوصول إلى عناصرها.</li>
+<li>إنشاء Dictionaries لتمثيل كائنات حقيقية.</li>
+<li>فهم الفرق بين List وDictionary.</li>
+<li>تمثيل Task داخل Python بطريقة ستفيدنا لاحقًا في Backend وAPIs.</li>
+<li>قراءة أخطاء أساسية ناتجة عن خلط الأنواع.</li>
+<li>مراجعة كود Python الذي يقترحه AI بدل حفظه دون فهم.</li>
+</ul>
+</div>
+
+<h2>1. لماذا Python؟</h2>
+<p>Python لغة مناسبة للمبتدئين، وتستخدم في Backend وAutomation وData Processing وAI وAPIs وScripts.</p>
+<p>في هذه الدورة سنستخدمها لاحقًا مع <strong>FastAPI</strong> لبناء Backend حقيقي.</p>
+<div class="checkpoint"><strong>هدفنا:</strong> فهم كيف تخزن البيانات وكيف تتحرك داخل البرنامج، لا حفظ Syntax فقط.</div>
+
+<h2>2. إنشاء أول ملف Python</h2>
+<p>أنشئ مجلدًا باسم <code>python-basics</code> ثم ملفًا باسم <code>main.py</code> واكتب:</p>
+<pre><code>print("Hello Python")</code></pre>
+
+<h2>3. تشغيل الملف</h2>
+<pre><code>python main.py</code></pre>
+<p>أو على بعض أجهزة Windows:</p>
+<pre><code>py main.py</code></pre>
+
+<h2>4. print()</h2>
+<pre><code>print("Hello")
+print(10)
+print(True)</code></pre>
+<p><code>print()</code> تعرض قيمًا في Terminal، وسنستخدمها كثيرًا في التعلم والـDebugging.</p>
+
+<h2>5. ما هي Variable؟</h2>
+<pre><code>name = "Sara"</code></pre>
+<ul>
+<li><code>name</code> → اسم Variable.</li>
+<li><code>=</code> → Assignment.</li>
+<li><code>"Sara"</code> → القيمة.</li>
+</ul>
+<div class="warning"><code>=</code> تعني إسناد قيمة، وليست مقارنة.</div>
+
+<h2>6. أمثلة Variables</h2>
+<pre><code>name = "Omar"
+age = 18
+score = 15.5
+is_student = True</code></pre>
+
+<h2>7. الأنواع الأساسية</h2>
+<table>
+<tr><th>النوع</th><th>Python</th><th>مثال</th></tr>
+<tr><td>نص</td><td>str</td><td><code>"Hello"</code></td></tr>
+<tr><td>عدد صحيح</td><td>int</td><td><code>25</code></td></tr>
+<tr><td>عدد عشري</td><td>float</td><td><code>12.5</code></td></tr>
+<tr><td>منطقي</td><td>bool</td><td><code>True / False</code></td></tr>
+</table>
+
+<h2>8. فحص النوع باستخدام type()</h2>
+<pre><code>name = "Sara"
+age = 20
+
+print(type(name))
+print(type(age))</code></pre>
+
+<h2>9. Strings</h2>
+<pre><code>title = "Learn Python"
+city = 'Fes'</code></pre>
+
+<h2>10. دمج Strings</h2>
+<pre><code>first_name = "Sara"
+last_name = "Ali"
+
+full_name = first_name + " " + last_name
+
+print(full_name)</code></pre>
+
+<h2>11. f-strings</h2>
+<pre><code>name = "Sara"
+age = 20
+
+message = f"My name is {name} and I am {age} years old."
+
+print(message)</code></pre>
+<div class="success">f-string من أكثر الأساليب التي ستراها في Python الحديثة.</div>
+
+<h2>12. Numbers</h2>
+<pre><code>a = 10
+b = 3
+
+print(a + b)
+print(a - b)
+print(a * b)
+print(a / b)</code></pre>
+
+<h2>13. عمليات إضافية</h2>
+<pre><code>print(10 // 3)  # Floor division
+print(10 % 3)   # Remainder
+print(2 ** 3)   # Power</code></pre>
+
+<h2>14. Booleans</h2>
+<pre><code>is_done = False
+is_admin = True</code></pre>
+<p>في Python نكتب <code>True</code> و<code>False</code> بحرف كبير في البداية.</p>
+
+<h2>15. أسماء Variables جيدة</h2>
+<pre><code>task_title = "Learn Python"
+user_age = 25
+is_completed = False</code></pre>
+<p>وهذا الأسلوب يسمى <code>snake_case</code>.</p>
+
+<h2>16. input()</h2>
+<pre><code>name = input("Enter your name: ")
+
+print(name)</code></pre>
+<div class="warning"><code>input()</code> تعيد String دائمًا، حتى لو كتب المستخدم رقمًا.</div>
+
+<h2>17. التحويل بين الأنواع</h2>
+<pre><code>age = int(input("Enter your age: "))
+
+next_age = age + 1
+
+print(next_age)</code></pre>
+<p>تحويلات شائعة:</p>
+<pre><code>int("10")
+float("12.5")
+str(25)</code></pre>
+
+<h2>18. Lists</h2>
+<pre><code>tasks = [
+    "Learn HTML",
+    "Learn CSS",
+    "Learn JavaScript"
+]</code></pre>
+<p>List تحفظ مجموعة مرتبة من القيم.</p>
+
+<h2>19. Index يبدأ من 0</h2>
+<pre><code>tasks = ["HTML", "CSS", "JavaScript"]
+
+print(tasks[0])
+print(tasks[1])
+print(tasks[2])</code></pre>
+
+<h2>20. تعديل List</h2>
+<pre><code>tasks[1] = "Advanced CSS"
+tasks.append("Python")</code></pre>
+
+<h2>21. حذف عناصر</h2>
+<pre><code>tasks.remove("CSS")
+removed = tasks.pop(1)</code></pre>
+
+<h2>22. طول List</h2>
+<pre><code>print(len(tasks))</code></pre>
+
+<h2>23. Dictionaries</h2>
+<pre><code>task = {
+    "id": 1,
+    "title": "Learn Python",
+    "done": False
+}</code></pre>
+<p>Dictionary تخزن بيانات على شكل Key / Value.</p>
+
+<h2>24. قراءة وتعديل Dictionary</h2>
+<pre><code>print(task["title"])
+
+task["done"] = True
+task["priority"] = 2</code></pre>
+
+<h2>25. List أم Dictionary؟</h2>
+<table>
+<tr><th>الحالة</th><th>الأنسب</th></tr>
+<tr><td>مجموعة مهام</td><td>List</td></tr>
+<tr><td>بيانات مهمة واحدة</td><td>Dictionary</td></tr>
+<tr><td>مجموعة أسماء</td><td>List</td></tr>
+<tr><td>بيانات مستخدم</td><td>Dictionary</td></tr>
+</table>
+
+<h2>26. List of Dictionaries</h2>
+<pre><code>tasks = [
+    {
+        "id": 1,
+        "title": "Learn Python",
+        "done": False
+    },
+    {
+        "id": 2,
+        "title": "Build API",
+        "done": True
+    }
+]</code></pre>
+
+<h2>27. الوصول إلى بيانات مركبة</h2>
+<pre><code>print(tasks[0]["title"])
+print(tasks[1]["done"])</code></pre>
+
+<h2>28. لماذا هذا مهم لـAPIs؟</h2>
+<div class="flow">JSON Object ↔ Python Dictionary<br>JSON Array ↔ Python List</div>
+<p>هذه العلاقة ستصبح مهمة جدًا عندما نبني APIs.</p>
+
+<h2>29. مثال مستخدم</h2>
+<pre><code>user = {
+    "id": 10,
+    "name": "Sara",
+    "email": "sara@example.com",
+    "active": True
+}</code></pre>
+
+<h2>30. MyTasks في Python</h2>
+<pre><code>tasks = []
+
+task = {
+    "id": 1,
+    "title": "Learn Python",
+    "done": False
+}
+
+tasks.append(task)
+
+print(tasks)</code></pre>
+
+<h2>31. تغيير حالة مهمة</h2>
+<pre><code>tasks[0]["done"] = True</code></pre>
+
+<h2>32. Debugging: TypeError</h2>
+<pre><code>age = "20"
+
+print(age + 1)</code></pre>
+<p>المشكلة: محاولة جمع String مع Integer.</p>
+<p>الحل:</p>
+<pre><code>age = int(age)
+
+print(age + 1)</code></pre>
+
+<h2>33. Debugging: IndexError</h2>
+<pre><code>tasks = ["A", "B"]
+
+print(tasks[5])</code></pre>
+<p>لا يوجد عنصر بهذا Index.</p>
+
+<h2>34. Debugging: KeyError</h2>
+<pre><code>task = {
+    "title": "Learn Python"
+}
+
+print(task["done"])</code></pre>
+<p>لا يوجد Key باسم <code>done</code>.</p>
+
+<h2>35. get() في Dictionary</h2>
+<pre><code>done = task.get("done", False)</code></pre>
+<p>إذا لم يوجد Key، ترجع القيمة الافتراضية.</p>
+<div class="checkpoint">لا تستخدم <code>get()</code> لإخفاء مشكلة حقيقية في البيانات دون فهمها.</div>
+
+<h2>36. Comments</h2>
+<pre><code># Temporary in-memory storage until we add a database
+tasks = []</code></pre>
+<p>التعليق الجيد يشرح السبب أو السياق، لا يكرر ما يقوله السطر بوضوح.</p>
+
+<h2>37. ما علاقة هذا بـVibe Coding؟</h2>
+<div class="ai">
+عندما يعطيك AI كود Python، اسأل:
+<ul>
+<li>ما Variables الأساسية؟</li>
+<li>ما نوع كل Variable؟</li>
+<li>هل هذه List أم Dictionary؟</li>
+<li>ما شكل البيانات داخلها؟</li>
+<li>هل يوجد تحويل بين String وNumber؟</li>
+</ul>
+</div>
+
+<h2>38. Prompt جيد لشرح كود Python</h2>
+<pre><code>I am a beginner learning Python.
+
+Explain this code without rewriting it.
+
+For each variable:
+- tell me its name,
+- its current type,
+- what data it stores,
+- whether it changes,
+- and why this data structure was chosen.
+
+Then explain the code step by step.</code></pre>
+
+<h2>39. Prompt لإنشاء بيانات واضحة</h2>
+<pre><code>Create a simple Python representation for a task management app.
+
+Requirements:
+- Use a list of dictionaries.
+- Each task must have id, title, and done.
+- Add 3 example tasks.
+- Do not use classes yet.
+- Explain why list + dictionary is appropriate.</code></pre>
+
+<h2>40. متى ترفض اقتراح AI؟</h2>
+<div class="warning">
+إذا كنت تتعلم Lists وDictionaries فقط واقترح AI Classes أو ORM أو Pydantic بدون حاجة، اطلب أبسط بنية مناسبة لهذا الدرس.
+</div>
+
+<h2>41. تمرين سهل</h2>
+<div class="exercise">
+أنشئ Variables تمثل اسمك وعمرك ودرجة من 20 وقيمة Boolean، ثم اطبع نوع كل Variable باستخدام <code>type()</code>.
+</div>
+
+<h2>42. تمرين Lists</h2>
+<div class="exercise">
+أنشئ List تحتوي HTML وCSS وJavaScript وPython، ثم اطبع أول عنصر، غيّر CSS، أضف FastAPI، واطبع عدد العناصر.
+</div>
+
+<h2>43. تمرين Dictionary</h2>
+<div class="exercise">
+أنشئ:
+<pre><code>student = {
+    "name": "...",
+    "score": ...,
+    "passed": ...
+}</code></pre>
+ثم اطبع name، غيّر score، أضف city، واطبع Dictionary كاملة.
+</div>
+
+<h2>44. تحدٍّ MyTasks</h2>
+<div class="exercise">
+أنشئ List اسمها <code>tasks</code> تحتوي على 3 Dictionaries. كل Task يجب أن تحتوي:
+<pre><code>id
+title
+done
+priority</code></pre>
+ثم اطبع عنوان المهمة الثانية، غيّر done للأولى إلى True، أضف رابعة بـappend، واطبع عدد المهام.
+</div>
+
+<h2>45. اختبار ذاتي</h2>
+<ol class="quiz">
+<li>ما الفرق بين String وInteger؟</li>
+<li>ماذا تعيد <code>input()</code>؟</li>
+<li>ما Index أول عنصر في List؟</li>
+<li>متى تكون Dictionary أنسب من List؟</li>
+<li>ما وظيفة <code>append()</code>؟</li>
+<li>ما معنى <code>tasks[0]["title"]</code>؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>String نص، Integer عدد صحيح.</li>
+<li>String.</li>
+<li>0.</li>
+<li>عندما نريد تمثيل شيء له خصائص بأسماء واضحة.</li>
+<li>تضيف عنصرًا إلى نهاية List.</li>
+<li>الوصول إلى أول Task ثم قراءة قيمة Key اسمها title.</li>
+</ol>
+</details>
+
+<h2>46. مهمة المشروع</h2>
+<div class="exercise">
+<p>أنشئ ملفًا باسم:</p>
+<pre><code>tasks_data.py</code></pre>
+<p>واكتب داخله List اسمها <code>tasks</code> تحتوي على 3 Tasks كـDictionaries، ثم اطبع List كاملة، عنوان أول Task، وغيّر حالة Task واحدة إلى True.</p>
+<p>بعد نجاحها:</p>
+<pre><code>git add .
+git commit -m "Practice Python data structures"</code></pre>
+</div>
+
+<h2>47. جسر إلى الدرس القادم</h2>
+<p>
+الآن تعرف كيف تخزن البيانات، لكن البرنامج لا يتخذ قرارات ولا يكرر العمليات بعد.
+في الدرس القادم سنتعلم:
+</p>
+<pre><code>if
+elif
+else
+for
+while</code></pre>
+
+<h2>48. خلاصة الدرس</h2>
+<div class="summary">
+<strong>Variable</strong> → اسم مرتبط بقيمة.<br>
+<strong>str</strong> → نص.<br>
+<strong>int</strong> → عدد صحيح.<br>
+<strong>float</strong> → عدد عشري.<br>
+<strong>bool</strong> → True أو False.<br>
+<strong>type()</strong> → فحص نوع القيمة.<br>
+<strong>List</strong> → مجموعة مرتبة من العناصر.<br>
+<strong>Dictionary</strong> → Key / Value.<br>
+<strong>append()</strong> → إضافة عنصر إلى List.<br>
+<strong>List of Dictionaries</strong> → بنية مهمة لبيانات التطبيقات.<br>
+<strong>قاعدة Vibe Coding:</strong> افهم شكل البيانات قبل أن تفهم بقية الكود.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-5">الدرس السابق: Git وGitHub</a>
+<a class="nav-btn nav-next" href="#lesson-7">الدرس التالي: Conditions وLoops</a>
+</div>
+</article>

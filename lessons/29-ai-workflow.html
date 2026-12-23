@@ -1,0 +1,193 @@
+<article class="lesson" id="lesson-29">
+<h1>الدرس التاسع والعشرون: Coding Agent Workflow — العمل الفعلي على Repository</h1>
+<div class="objectives"><strong>هذا الدرس لا يعيد درس Prompts.</strong> الدرس 13 علّمك صياغة الطلب. هنا نتعلم إدارة Agent تستطيع قراءة Repository وتعديل Files وتشغيل Commands.<br><br><strong>الهدف:</strong> Inspect → Plan → Stop Conditions → Small Patch → Diff → Tests → Commit.</div>
+<h2>1. Chat AI مقابل Coding Agent</h2>
+<table><tr><th>Chat</th><th>Agent</th></tr><tr><td>تشرح لها Code ترسله</td><td>قد تقرأ Repository مباشرة</td></tr><tr><td>تعطيك نصًا/Code</td><td>قد تطبق Patch وتشغل Commands</td></tr><tr><td>قدرة تنفيذ أقل</td><td>قدرة أكبر، لذلك Controls أقوى</td></tr></table>
+<p>قد تستخدم Codex أو Claude Code أو Agent داخل IDE؛ Workflow أهم من اسم المنتج.</p>
+<h2>2. ابدأ من Repository نظيفة</h2>
+<pre><code>git status</code></pre>
+<p>إذا لديك تغييرات مهمة:</p><pre><code>git add .
+git commit -m "Checkpoint before agent task"</code></pre>
+<h2>3. Inspect فقط</h2>
+<pre><code>Inspect this repository.
+Do not edit files.
+Do not install packages.
+Do not run destructive commands.
+
+Find:
+- entry points
+- frontend/backend boundaries
+- database layer
+- auth flow
+- tests
+- files relevant to this task
+
+Task:
+Add task priority.</code></pre>
+<p>إذا فهمت Agent Architecture خطأ، صحح السياق قبل Apply.</p>
+<h2>4. Plan مرتبطة بالFiles</h2>
+<pre><code>Propose the smallest plan.
+
+For each step:
+- exact file
+- responsibility changed
+- test that proves it
+- migration needed? yes/no
+- dependency needed? yes/no
+
+Do not edit yet.</code></pre>
+<h2>5. Stop Conditions</h2>
+<pre><code>Stop and report if:
+- a migration is required
+- a new dependency is required
+- API contract must change
+- more than 5 files must change
+- a destructive command is required
+- tests fail before your change</code></pre>
+<div class="checkpoint">Stop Conditions تمنع Agent من تحويل مهمة صغيرة إلى قرار Architecture كبير دون علمك.</div>
+<h2>6. Apply خطوة واحدة فقط</h2>
+<pre><code>Apply only step 1.
+No unrelated refactor.
+No file renaming.
+No unrelated formatting.
+
+After applying:
+- list files changed
+- summarize the diff</code></pre>
+<h2>7. الدليل الحقيقي: Git</h2>
+<pre><code>git status
+git diff</code></pre>
+<table><tr><th>Expected</th><th>Suspicious</th><th>Unrelated</th></tr><tr><td>ضروري ومذكور في Plan</td><td>ربما ضروري لكنه غير مفسر</td><td>لا يخدم الهدف</td></tr></table>
+<h2>8. النتيجة الحقيقية: Tests</h2>
+<pre><code>python -m pytest -v
+npm run build</code></pre>
+<div class="warning"><code>tests should pass</code> ليست نتيجة. نريد Command شُغلت وResult فعلية.</div>
+<h2>9. Bug Workflow</h2>
+<div class="flow">Reproduce → Failing Test → Minimal Fix → Test Passes → Full Suite → Diff Review</div>
+<pre><code>Bug:
+User B can delete User A's task.
+
+Do not fix it first.
+Write a regression test.
+Run it and confirm it fails.
+Then propose the smallest fix.</code></pre>
+<h2>10. Refactor ليست Feature</h2>
+<pre><code>Goal:
+Move task routes to a router.
+
+Preserve:
+- URLs
+- methods
+- status codes
+- responses
+- auth behavior
+
+No feature changes.</code></pre>
+<p>Feature وRefactor في Commits منفصلة.</p>
+<h2>11. Dependencies تحتاج Permission</h2>
+<pre><code>Do not install a package
+without explaining:
+- why current stack is insufficient
+- exact package
+- where it will be imported
+- what it adds</code></pre>
+<h2>12. Commands تحتاج تصنيف خطر</h2>
+<table><tr><th>منخفضة</th><th>تحتاج انتباهًا</th><th>خطرة</th></tr><tr><td>git status</td><td>pip install</td><td>rm -rf</td></tr><tr><td>git diff</td><td>Migration</td><td>DROP TABLE</td></tr><tr><td>قراءة File</td><td>Deploy</td><td>git reset --hard</td></tr></table>
+<pre><code>Explain this command first.
+Do not execute it.
+Tell me:
+- what it changes
+- what can be lost
+- rollback
+- safer alternative
+- dry-run if available</code></pre>
+<h2>13. Context عملي</h2>
+<pre><code>repository tree
+relevant files
+error/traceback
+git diff
+tests
+project constraints</code></pre>
+<p>لا ترسل Repository كاملة إذا المشكلة في Function واحدة.</p>
+<h2>14. Project Rules</h2>
+<pre><code>Project decisions:
+- React + Vite
+- FastAPI
+- raw psycopg
+- no ORM
+- PostgreSQL is source of truth
+- ownership enforced in SQL
+- no Redux
+- no secrets in repo</code></pre>
+<p>ضع القرارات في README أو ملف تعليمات تقرؤه Agent.</p>
+<h2>15. Read before edit</h2>
+<pre><code>Read the current file first.
+Explain the existing functions.
+Then update your plan.</code></pre>
+<h2>16. Architecture Drift Review</h2>
+<pre><code>Inspect for architectural drift.
+Report only:
+- SQL outside data layer
+- HTTP logic inside DB layer
+- duplicated API calls
+- duplicated state
+- secrets in source
+- missing ownership checks
+- tests bypassing integration
+
+Do not refactor yet.</code></pre>
+<h2>17. Security Gate</h2>
+<pre><code>Review only the security impact
+of this diff.
+
+Separate:
+- must fix
+- optional hardening
+
+Do not redesign unrelated code.</code></pre>
+<h2>18. Performance Gate</h2>
+<p>أعط Evidence، لا تقل Optimize everything:</p>
+<pre><code>Endpoint: GET /tasks
+Observed: 2.4s
+Rows: ~10000
+Relevant query: ...
+
+Find the bottleneck first.</code></pre>
+<div class="flow">Measure → identify → change → measure again</div>
+<h2>19. عندما تنحرف Agent</h2>
+<pre><code>Stop.
+Return to the original goal:
+[goal]
+
+List only the minimum files
+required for that goal.</code></pre>
+<h2>20. Handoff</h2>
+<pre><code>Summarize the repository state.
+Include:
+- goal completed
+- files changed
+- tests actually run
+- known issues
+- decisions
+- next step
+- commands to continue
+
+Do not include secrets.</code></pre>
+<h2>21. Decision Log</h2>
+<pre><code>Decision:
+Use raw psycopg, no ORM.
+
+Reason:
+Learn SQL directly.
+
+Revisit when:
+Data model becomes complex enough.</code></pre>
+<h2>22. مختبر Agent كامل</h2>
+<div class="exercise"><ol><li>Checkpoint Commit.</li><li>Inspect فقط.</li><li>Plan فقط.</li><li>Stop Conditions.</li><li>Test/Acceptance.</li><li>Small Patch.</li><li>git diff.</li><li>Tests + Build.</li><li>Manual check.</li><li>Commit.</li><li>Handoff.</li></ol></div>
+<h2>23. اختبار ذاتي</h2>
+<ol class="quiz"><li>ما الفرق بين Inspect وApply؟</li><li>ما هي Stop Condition؟</li><li>لماذا git diff بعد Agent؟</li><li>لماذا Regression Test قبل Fix؟</li><li>متى تتوقف قبل Dependency جديدة؟</li><li>لماذا نفصل Refactor عن Feature؟</li><li>ما فائدة Project Rules؟</li><li>ماذا تفعل إذا ظهرت Unrelated Changes؟</li><li>ما الفرق بين توقع نجاح Tests ونتيجة فعلية؟</li><li>ما فائدة Handoff؟</li></ol>
+<details class="details"><summary><strong>إظهار الأجوبة</strong></summary><ol><li>Inspect تفهم دون تعديل، Apply تغير Files.</li><li>شرط توقف قبل قرار كبير أو خطر.</li><li>لأنه الدليل الفعلي على التغييرات.</li><li>لإثبات Bug ومنع عودتها.</li><li>إذا لم تُبرر الحاجة أو Stack الحالية تكفي.</li><li>لتقليل المتغيرات ومعرفة سبب Regression.</li><li>لتثبيت قرارات Architecture وحدود المشروع.</li><li>أوقف العمل وقلّص Scope أو أزلها.</li><li>الأولى ادعاء، الثانية Command وResult.</li><li>للمتابعة لاحقًا دون إعادة اكتشاف الحالة.</li></ol></details>
+<h2>24. خلاصة الدرس</h2>
+<div class="summary"><strong>الدرس 13</strong> = Prompting.<br><strong>الدرس 29</strong> = Agent Execution Workflow.<br><strong>القاعدة:</strong> كلما زادت قدرة AI على تنفيذ أفعال، زادت أهمية Git وTests وStop Conditions.</div>
+<div class="lesson-nav"><a class="nav-btn nav-next" href="#lesson-28">الدرس السابق: Deployment</a><a class="nav-btn nav-next" href="#lesson-30">الدرس التالي: Capstone مستقل</a></div>
+</article>

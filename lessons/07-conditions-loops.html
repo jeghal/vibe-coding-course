@@ -1,0 +1,862 @@
+<article class="lesson" id="lesson-7">
+<h1>الدرس السابع: Conditions وLoops في Python — القرارات والتكرار</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> Variables وStrings وNumbers وBooleans وLists وDictionaries.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>كتابة شروط باستخدام <code>if</code> و<code>elif</code> و<code>else</code>.</li>
+<li>استعمال معاملات المقارنة مثل <code>==</code> و<code>!=</code> و<code>&gt;</code> و<code>&lt;</code>.</li>
+<li>فهم الفرق بين <code>=</code> و<code>==</code>.</li>
+<li>دمج الشروط باستخدام <code>and</code> و<code>or</code> و<code>not</code>.</li>
+<li>فهم أهمية Indentation في Python.</li>
+<li>التكرار على Lists باستخدام <code>for</code>.</li>
+<li>استخدام <code>range()</code>.</li>
+<li>فهم <code>while</code> ومتى قد تتحول إلى Infinite Loop.</li>
+<li>استعمال <code>break</code> و<code>continue</code>.</li>
+<li>تطبيق الشروط والحلقات على بيانات MyTasks.</li>
+<li>تشخيص أخطاء منطقية شائعة في الشروط والحلقات.</li>
+</ul>
+</div>
+
+<h2>1. لماذا نحتاج Conditions؟</h2>
+
+<p>
+حتى الآن، Python تنفذ التعليمات بالترتيب فقط.
+لكن البرامج الحقيقية تحتاج قرارات:
+</p>
+
+<ul>
+<li>إذا كانت المهمة مكتملة، اعرض Completed.</li>
+<li>إذا كانت كلمة المرور خاطئة، ارفض الدخول.</li>
+<li>إذا كان Score أكبر من 10، اعتبر الطالب ناجحًا.</li>
+<li>إذا كانت List فارغة، اعرض رسالة.</li>
+</ul>
+
+<div class="flow">Data → Condition → Decision → Action</div>
+
+<h2>2. أول if</h2>
+
+<pre><code>score = 15
+
+if score >= 10:
+    print("Passed")</code></pre>
+
+<p>
+إذا كان الشرط صحيحًا، ينفذ Python السطر المزيح إلى الداخل.
+</p>
+
+<h2>3. Indentation مهمة جدًا</h2>
+
+<p>هذا صحيح:</p>
+
+<pre><code>if score >= 10:
+    print("Passed")</code></pre>
+
+<p>وهذا خطأ:</p>
+
+<pre><code>if score >= 10:
+print("Passed")</code></pre>
+
+<div class="warning">
+في Python، المسافات البادئة ليست شكلًا تجميليًا فقط؛ هي جزء من بنية اللغة.
+</div>
+
+<h2>4. معاملات المقارنة</h2>
+
+<table>
+<tr><th>المعامل</th><th>المعنى</th></tr>
+<tr><td><code>==</code></td><td>يساوي</td></tr>
+<tr><td><code>!=</code></td><td>لا يساوي</td></tr>
+<tr><td><code>&gt;</code></td><td>أكبر من</td></tr>
+<tr><td><code>&lt;</code></td><td>أصغر من</td></tr>
+<tr><td><code>&gt;=</code></td><td>أكبر من أو يساوي</td></tr>
+<tr><td><code>&lt;=</code></td><td>أصغر من أو يساوي</td></tr>
+</table>
+
+<h2>5. الفرق بين = و ==</h2>
+
+<p>الإسناد:</p>
+
+<pre><code>score = 15</code></pre>
+
+<p>المقارنة:</p>
+
+<pre><code>score == 15</code></pre>
+
+<p>
+الأولى تضع قيمة داخل Variable.
+الثانية تسأل: هل القيمتان متساويتان؟
+</p>
+
+<h2>6. if مع else</h2>
+
+<pre><code>score = 8
+
+if score >= 10:
+    print("Passed")
+else:
+    print("Failed")</code></pre>
+
+<p>
+إذا كان الشرط False، ينفذ <code>else</code>.
+</p>
+
+<h2>7. elif</h2>
+
+<p>
+عندما نحتاج أكثر من احتمال:
+</p>
+
+<pre><code>score = 14
+
+if score >= 16:
+    print("Excellent")
+elif score >= 10:
+    print("Passed")
+else:
+    print("Failed")</code></pre>
+
+<h2>8. ترتيب الشروط مهم</h2>
+
+<p>
+هذا الترتيب جيد:
+</p>
+
+<pre><code>if score >= 16:
+    print("Excellent")
+elif score >= 10:
+    print("Passed")
+else:
+    print("Failed")</code></pre>
+
+<p>
+أما لو بدأت بـ:
+</p>
+
+<pre><code>if score >= 10:
+    print("Passed")
+elif score >= 16:
+    print("Excellent")</code></pre>
+
+<p>
+فدرجة 18 ستحقق أول شرط، ولن يصل البرنامج إلى الثاني.
+</p>
+
+<div class="checkpoint">
+منطق الشروط لا يعتمد فقط على الشرط، بل أيضًا على ترتيبها.
+</div>
+
+<h2>9. Boolean داخل if</h2>
+
+<pre><code>done = True
+
+if done:
+    print("Task completed")</code></pre>
+
+<p>
+لا تحتاج دائمًا إلى:
+</p>
+
+<pre><code>if done == True:</code></pre>
+
+<p>
+النسخة الأولى أبسط وأكثر شيوعًا.
+</p>
+
+<h2>10. not</h2>
+
+<pre><code>done = False
+
+if not done:
+    print("Task still pending")</code></pre>
+
+<p>
+<code>not</code> تعكس Boolean.
+</p>
+
+<h2>11. and</h2>
+
+<p>
+يجب أن يكون الشرطان True:
+</p>
+
+<pre><code>age = 20
+has_id = True
+
+if age >= 18 and has_id:
+    print("Access allowed")</code></pre>
+
+<h2>12. or</h2>
+
+<p>
+يكفي أن يكون أحد الشرطين True:
+</p>
+
+<pre><code>is_admin = False
+is_owner = True
+
+if is_admin or is_owner:
+    print("Can edit")</code></pre>
+
+<h2>13. مثال على MyTasks</h2>
+
+<pre><code>task = {
+    "title": "Learn Python",
+    "done": False
+}
+
+if task["done"]:
+    print("Completed")
+else:
+    print("Pending")</code></pre>
+
+<h2>14. شرط على Priority</h2>
+
+<pre><code>priority = 3
+
+if priority >= 3:
+    print("High priority")
+else:
+    print("Normal priority")</code></pre>
+
+<h2>15. ماذا لو كانت List فارغة؟</h2>
+
+<pre><code>tasks = []
+
+if len(tasks) == 0:
+    print("No tasks")</code></pre>
+
+<p>
+يمكن أيضًا كتابة:
+</p>
+
+<pre><code>if not tasks:
+    print("No tasks")</code></pre>
+
+<div class="note">
+النسخة الثانية شائعة في Python، لكن افهم أولًا أن List فارغة تعتبر False في هذا السياق.
+</div>
+
+<h2>16. ما هي Loop؟</h2>
+
+<p>
+Loop تسمح بتكرار نفس المنطق على عدة عناصر.
+</p>
+
+<p>
+بدل:
+</p>
+
+<pre><code>print(tasks[0])
+print(tasks[1])
+print(tasks[2])</code></pre>
+
+<p>
+نستعمل Loop.
+</p>
+
+<h2>17. for Loop</h2>
+
+<pre><code>tasks = ["HTML", "CSS", "Python"]
+
+for task in tasks:
+    print(task)</code></pre>
+
+<p>النتيجة:</p>
+
+<pre><code>HTML
+CSS
+Python</code></pre>
+
+<h2>18. كيف نفهم for؟</h2>
+
+<div class="flow">
+خذ أول عنصر → نفذ الكود → خذ العنصر التالي → نفذ الكود → استمر حتى النهاية
+</div>
+
+<h2>19. for مع List of Dictionaries</h2>
+
+<pre><code>tasks = [
+    {"title": "HTML", "done": True},
+    {"title": "CSS", "done": False},
+    {"title": "Python", "done": False}
+]
+
+for task in tasks:
+    print(task["title"])</code></pre>
+
+<h2>20. دمج for + if</h2>
+
+<pre><code>for task in tasks:
+    if task["done"]:
+        print(task["title"], "- Completed")
+    else:
+        print(task["title"], "- Pending")</code></pre>
+
+<p>
+هنا بدأنا نكتب منطقًا يشبه تطبيقًا حقيقيًا.
+</p>
+
+<h2>21. عرض المهام غير المكتملة فقط</h2>
+
+<pre><code>for task in tasks:
+    if not task["done"]:
+        print(task["title"])</code></pre>
+
+<h2>22. عدّ المهام المكتملة</h2>
+
+<pre><code>completed_count = 0
+
+for task in tasks:
+    if task["done"]:
+        completed_count = completed_count + 1
+
+print(completed_count)</code></pre>
+
+<h2>23. صيغة مختصرة للزيادة</h2>
+
+<pre><code>completed_count += 1</code></pre>
+
+<p>
+تعني:
+</p>
+
+<pre><code>completed_count = completed_count + 1</code></pre>
+
+<h2>24. range()</h2>
+
+<pre><code>for number in range(5):
+    print(number)</code></pre>
+
+<p>النتيجة:</p>
+
+<pre><code>0
+1
+2
+3
+4</code></pre>
+
+<p>
+لاحظ أن 5 غير مشمولة.
+</p>
+
+<h2>25. range ببداية ونهاية</h2>
+
+<pre><code>for number in range(1, 6):
+    print(number)</code></pre>
+
+<p>النتيجة:</p>
+
+<pre><code>1
+2
+3
+4
+5</code></pre>
+
+<h2>26. range مع Step</h2>
+
+<pre><code>for number in range(0, 10, 2):
+    print(number)</code></pre>
+
+<p>النتيجة:</p>
+
+<pre><code>0
+2
+4
+6
+8</code></pre>
+
+<h2>27. while Loop</h2>
+
+<p>
+<code>while</code> تستمر طالما الشرط True:
+</p>
+
+<pre><code>count = 0
+
+while count < 3:
+    print(count)
+    count += 1</code></pre>
+
+<h2>28. Infinite Loop</h2>
+
+<p>هذا خطر:</p>
+
+<pre><code>count = 0
+
+while count < 3:
+    print(count)</code></pre>
+
+<p>
+لأن <code>count</code> لا تتغير، فيبقى الشرط True إلى ما لا نهاية.
+</p>
+
+<div class="danger">
+إذا علقت في Loop لا تنتهي داخل Terminal، استخدم غالبًا <code>Ctrl + C</code>.
+</div>
+
+<h2>29. متى أستخدم for ومتى while؟</h2>
+
+<table>
+<tr><th>الحالة</th><th>الأفضل غالبًا</th></tr>
+<tr><td>لدي List وأريد المرور على عناصرها</td><td>for</td></tr>
+<tr><td>أريد التكرار عددًا معلومًا</td><td>for + range</td></tr>
+<tr><td>أريد الاستمرار حتى يتحقق شرط</td><td>while</td></tr>
+</table>
+
+<h2>30. break</h2>
+
+<p>
+توقف Loop فورًا:
+</p>
+
+<pre><code>for number in range(10):
+    if number == 5:
+        break
+
+    print(number)</code></pre>
+
+<p>النتيجة:</p>
+
+<pre><code>0
+1
+2
+3
+4</code></pre>
+
+<h2>31. continue</h2>
+
+<p>
+تتجاوز الدورة الحالية فقط:
+</p>
+
+<pre><code>for number in range(5):
+    if number == 2:
+        continue
+
+    print(number)</code></pre>
+
+<p>النتيجة:</p>
+
+<pre><code>0
+1
+3
+4</code></pre>
+
+<h2>32. البحث عن Task حسب id</h2>
+
+<pre><code>task_id = 2
+
+for task in tasks:
+    if task["id"] == task_id:
+        print(task)
+        break</code></pre>
+
+<p>
+<code>break</code> مفيدة لأننا وجدنا ما نبحث عنه ولا نحتاج متابعة Loop.
+</p>
+
+<h2>33. تحديث Task</h2>
+
+<pre><code>task_id = 2
+
+for task in tasks:
+    if task["id"] == task_id:
+        task["done"] = True
+        break</code></pre>
+
+<p>
+هذا قريب جدًا من منطق سنستخدمه لاحقًا في Backend.
+</p>
+
+<h2>34. حذف Task بطريقة آمنة للمبتدئ</h2>
+
+<p>
+لا تغيّر List أثناء المرور عليها إذا لم تكن متأكدًا من النتيجة.
+طريقة واضحة:
+</p>
+
+<pre><code>task_id = 2
+new_tasks = []
+
+for task in tasks:
+    if task["id"] != task_id:
+        new_tasks.append(task)
+
+tasks = new_tasks</code></pre>
+
+<p>
+لاحقًا سنستخدم أدوات أقصر، لكن هذا المثال يوضح المنطق بوضوح.
+</p>
+
+<h2>35. Nested Conditions</h2>
+
+<pre><code>if user_active:
+    if is_admin:
+        print("Admin access")
+    else:
+        print("User access")
+else:
+    print("Account disabled")</code></pre>
+
+<p>
+لكن لا تفرط في التداخل؛ الكود العميق يصبح صعب القراءة.
+</p>
+
+<h2>36. تبسيط شرط مركب</h2>
+
+<p>بدل:</p>
+
+<pre><code>if user_active:
+    if is_admin:
+        print("Access")</code></pre>
+
+<p>يمكن أحيانًا كتابة:</p>
+
+<pre><code>if user_active and is_admin:
+    print("Access")</code></pre>
+
+<h2>37. Debugging: IndentationError</h2>
+
+<p>مثال:</p>
+
+<pre><code>if score >= 10:
+print("Passed")</code></pre>
+
+<p>
+Python ستعترض لأن السطر داخل if يجب أن يكون مزاحًا للداخل.
+</p>
+
+<h2>38. Debugging: = بدل ==</h2>
+
+<p>
+هذا غير صحيح داخل المقارنة:
+</p>
+
+<pre><code>if score = 10:</code></pre>
+
+<p>الصحيح:</p>
+
+<pre><code>if score == 10:</code></pre>
+
+<h2>39. Debugging: شرط يعمل دائمًا</h2>
+
+<p>مثال منطقي خاطئ:</p>
+
+<pre><code>if score >= 0:
+    print("Passed")</code></pre>
+
+<p>
+هذا ليس Syntax Error. البرنامج يعمل، لكن المنطق خاطئ.
+</p>
+
+<div class="checkpoint">
+هناك فرق بين <strong>Syntax Error</strong> و<strong>Logical Bug</strong>. الأخطر أن Logical Bug قد لا يعطي أي Error.
+</div>
+
+<h2>40. Debugging باستخدام print()</h2>
+
+<pre><code>print("score =", score)
+
+if score >= 10:
+    print("condition is true")</code></pre>
+
+<p>
+استخدم print مؤقتًا لمعرفة القيم التي يتعامل معها البرنامج.
+</p>
+
+<h2>41. Debugging داخل Loop</h2>
+
+<pre><code>for task in tasks:
+    print("checking:", task)
+
+    if task["done"]:
+        print("completed:", task["title"])</code></pre>
+
+<p>
+هذا يساعدك على رؤية ما يحدث في كل دورة.
+</p>
+
+<h2>42. خطأ شائع: تعديل Variable الخطأ</h2>
+
+<pre><code>count = 0
+
+for task in tasks:
+    if task["done"]:
+        counter += 1</code></pre>
+
+<p>
+استخدمنا <code>counter</code> بدل <code>count</code>.
+سيظهر خطأ لأن Variable غير معرفة.
+</p>
+
+<h2>43. خطأ شائع: while لا تغير الشرط</h2>
+
+<pre><code>attempts = 0
+
+while attempts < 3:
+    print("Try again")</code></pre>
+
+<p>
+لا يوجد تعديل لـ<code>attempts</code>، لذلك Loop لا تنتهي.
+</p>
+
+<h2>44. مثال تطبيقي: إحصائيات MyTasks</h2>
+
+<pre><code>tasks = [
+    {"id": 1, "title": "HTML", "done": True},
+    {"id": 2, "title": "CSS", "done": False},
+    {"id": 3, "title": "Python", "done": True}
+]
+
+completed = 0
+pending = 0
+
+for task in tasks:
+    if task["done"]:
+        completed += 1
+    else:
+        pending += 1
+
+print("Completed:", completed)
+print("Pending:", pending)</code></pre>
+
+<h2>45. مثال تطبيقي: تصنيف Priority</h2>
+
+<pre><code>priority = 4
+
+if priority >= 4:
+    label = "Urgent"
+elif priority >= 2:
+    label = "Normal"
+else:
+    label = "Low"
+
+print(label)</code></pre>
+
+<h2>46. لماذا هذا مهم لـBackend؟</h2>
+
+<p>
+Backend مليئة بقرارات مثل:
+</p>
+
+<pre><code>if user does not exist → 404
+if password is wrong → 401
+if user is not admin → 403
+if task is valid → save it
+for each result → transform it to response</code></pre>
+
+<p>
+إذن Conditions وLoops ليست درسًا منفصلًا؛ هي أساس المنطق الذي سيظهر لاحقًا في FastAPI.
+</p>
+
+<h2>47. ما علاقة هذا بـVibe Coding؟</h2>
+
+<div class="ai">
+عندما يكتب AI شرطًا، لا تسأل فقط «هل Syntax صحيحة؟». اسأل:
+<ul>
+<li>هل الشرط يعبر عن القاعدة المطلوبة فعلًا؟</li>
+<li>هل ترتيب if/elif صحيح؟</li>
+<li>هل هناك حالة لم يتم التعامل معها؟</li>
+<li>هل Loop يمكن أن تصبح Infinite؟</li>
+<li>هل الكود يغير البيانات الصحيحة؟</li>
+</ul>
+</div>
+
+<h2>48. Prompt جيد لمراجعة Conditions</h2>
+
+<pre><code>Review this Python condition logic.
+
+Do not rewrite the whole program.
+
+Check:
+1. Whether the conditions cover all cases.
+2. Whether the order of if/elif is correct.
+3. Whether any condition is always true or always false.
+4. Whether boolean logic can be simplified.
+5. Give me 5 test cases with expected results.</code></pre>
+
+<h2>49. Prompt جيد لمراجعة Loop</h2>
+
+<pre><code>Review this Python loop as a beginner.
+
+Check:
+- what collection it iterates over,
+- what changes during each iteration,
+- whether it can become infinite,
+- whether break or continue is necessary,
+- and whether it modifies the list unsafely.
+
+Explain before changing code.</code></pre>
+
+<h2>50. متى ترفض اقتراح AI؟</h2>
+
+<div class="warning">
+إذا كانت المشكلة مجرد for بسيطة، ولاحظت أن AI حوّلها إلى List Comprehension معقدة أو Functions متداخلة أو مكتبة خارجية، اطلب أبسط حل واضح أولًا.
+</div>
+
+<h2>51. تمرين سهل</h2>
+
+<div class="exercise">
+اكتب برنامجًا يقرأ Score من Variable:
+<ul>
+<li>إذا كانت 16 أو أكثر → Excellent.</li>
+<li>إذا كانت 10 أو أكثر → Passed.</li>
+<li>غير ذلك → Failed.</li>
+</ul>
+اختبر بالقيم: 18 و12 و7.
+</div>
+
+<h2>52. تمرين Boolean</h2>
+
+<div class="exercise">
+لديك:
+<pre><code>is_active = True
+is_admin = False</code></pre>
+اكتب Conditions تطبع:
+<ul>
+<li><code>Admin access</code> إذا كان المستخدم Active وAdmin.</li>
+<li><code>User access</code> إذا كان Active فقط.</li>
+<li><code>Access denied</code> إذا لم يكن Active.</li>
+</ul>
+</div>
+
+<h2>53. تمرين for</h2>
+
+<div class="exercise">
+أنشئ List:
+<pre><code>skills = ["HTML", "CSS", "JavaScript", "Python"]</code></pre>
+ثم اطبع كل Skill في سطر مستقل.
+</div>
+
+<h2>54. تمرين MyTasks</h2>
+
+<div class="exercise">
+أنشئ 4 Tasks داخل List of Dictionaries.
+ثم:
+<ul>
+<li>اطبع فقط المهام غير المكتملة.</li>
+<li>احسب عدد المهام المكتملة.</li>
+<li>ابحث عن Task ذات id = 3.</li>
+</ul>
+</div>
+
+<h2>55. تحدٍّ متوسط</h2>
+
+<div class="exercise">
+لديك List of Tasks تحتوي أيضًا على:
+<pre><code>"priority": 1
+"priority": 2
+"priority": 3</code></pre>
+اطبع فقط المهام التي:
+<ul>
+<li>غير مكتملة.</li>
+<li>وPriority الخاصة بها أكبر من أو تساوي 2.</li>
+</ul>
+استخدم <code>and</code>.
+</div>
+
+<h2>56. تحدٍّ while</h2>
+
+<div class="exercise">
+أنشئ Variable اسمها <code>attempts</code> تبدأ بـ0.
+استعمل while لتطبع:
+<pre><code>Attempt 1
+Attempt 2
+Attempt 3</code></pre>
+ثم تتوقف.
+</div>
+
+<h2>57. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>ما الفرق بين <code>=</code> و<code>==</code>؟</li>
+<li>متى ينفذ <code>else</code>؟</li>
+<li>ما فائدة <code>elif</code>؟</li>
+<li>ما الفرق بين <code>and</code> و<code>or</code>؟</li>
+<li>ماذا يفعل <code>for task in tasks</code>؟</li>
+<li>ماذا تعيد <code>range(5)</code> من حيث القيم؟</li>
+<li>ما الخطر الأساسي في while؟</li>
+<li>ماذا يفعل break؟</li>
+<li>ماذا يفعل continue؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li><code>=</code> للإسناد، و<code>==</code> للمقارنة.</li>
+<li>عندما تكون شروط if/elif السابقة False.</li>
+<li>إضافة احتمال شرطي آخر.</li>
+<li>and تتطلب تحقق الشرطين، وor يكفي فيها واحد.</li>
+<li>يمر على كل عنصر في List ويضع العنصر الحالي في Variable اسمها task.</li>
+<li>0 و1 و2 و3 و4.</li>
+<li>قد تصبح Infinite Loop إذا لم يتغير الشرط.</li>
+<li>يوقف Loop بالكامل.</li>
+<li>يتجاوز الدورة الحالية وينتقل للتالية.</li>
+</ol>
+</details>
+
+<h2>58. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>طوّر ملف <code>tasks_data.py</code> من الدرس السابق:</p>
+<ul>
+<li>أضف 5 Tasks.</li>
+<li>اطبع كل Task مع حالتها Completed أو Pending.</li>
+<li>احسب عدد Completed.</li>
+<li>احسب عدد Pending.</li>
+<li>اطبع فقط Tasks ذات Priority مرتفعة.</li>
+<li>ابحث عن Task حسب id.</li>
+</ul>
+
+<p>بعد نجاحه:</p>
+
+<pre><code>git add .
+git commit -m "Practice Python conditions and loops"</code></pre>
+</div>
+
+<h2>59. جسر إلى الدرس القادم</h2>
+
+<p>
+أصبح لديك الآن Variables وData Structures وConditions وLoops.
+لكن الكود سيبدأ بالتكرار إذا كتبنا كل منطق في مكانه.
+</p>
+
+<p>
+في الدرس القادم سنتعلم:
+</p>
+
+<pre><code>Functions
+Parameters
+Arguments
+return
+Modules
+import</code></pre>
+
+<p>
+وسنبدأ تنظيم Python إلى أجزاء قابلة لإعادة الاستخدام.
+</p>
+
+<h2>60. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>if</strong> → تنفيذ كود عند تحقق شرط.<br>
+<strong>elif</strong> → احتمال إضافي.<br>
+<strong>else</strong> → الحالة البديلة.<br>
+<strong>==</strong> → مقارنة مساواة.<br>
+<strong>and / or / not</strong> → منطق Boolean.<br>
+<strong>for</strong> → المرور على عناصر مجموعة.<br>
+<strong>range()</strong> → توليد تسلسل أرقام.<br>
+<strong>while</strong> → تكرار طالما الشرط True.<br>
+<strong>break</strong> → إيقاف Loop.<br>
+<strong>continue</strong> → تجاوز الدورة الحالية.<br>
+<strong>Indentation</strong> → جزء أساسي من Python.<br>
+<strong>قاعدة Vibe Coding:</strong> الكود قد يعمل دون Error ويظل منطقيًا خاطئًا، لذلك اختبر الحالات لا Syntax فقط.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-6">الدرس السابق: أساسيات Python</a>
+<a class="nav-btn nav-next" href="#lesson-8">الدرس التالي: Functions وModules</a>
+</div>
+</article>

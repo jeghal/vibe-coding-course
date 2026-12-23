@@ -1,0 +1,959 @@
+<article class="lesson" id="lesson-26">
+<h1>الدرس السادس والعشرون: Testing المتقدمة — شبكة Regression حقيقية</h1>
+
+<div class="objectives">
+<strong>تذكير:</strong> كتبت أول Test في الدرس 18. هنا نبني Test Suite كاملة مع Auth وPostgreSQL وIsolation.<br><br>
+<strong>المكتسبات القبلية:</strong> Python وFastAPI وPostgreSQL وAuthentication وAuthorization وGit.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم Unit وIntegration وEnd-to-End Tests.</li>
+<li>استخدام <code>pytest</code> و<code>assert</code>.</li>
+<li>اتباع Arrange → Act → Assert.</li>
+<li>اختبار FastAPI بواسطة <code>TestClient</code>.</li>
+<li>إنشاء Fixtures.</li>
+<li>استخدام Database اختبار منفصلة.</li>
+<li>اختبار Register وLogin وCRUD وAuthorization.</li>
+<li>كتابة Regression Test قبل إصلاح Bug.</li>
+<li>استخدام Tests قبل وبعد Refactoring وكود AI.</li>
+</ul>
+</div>
+
+<h2>1. لماذا الاختبارات الآلية؟</h2>
+<p>الاختبار اليدوي عبر <code>/docs</code> مهم، لكنه يصبح بطيئًا مع نمو المشروع. الاختبار الآلي يعيد نفس السيناريوهات بسرعة بعد كل تغيير.</p>
+<div class="flow">Change code → Run tests → Detect regression → Fix</div>
+
+<h2>2. Regression</h2>
+<p>Regression هي عودة Bug أو انكسار Feature كانت تعمل سابقًا.</p>
+<div class="checkpoint">كل Bug مهمة تُصلحها يمكن أن تتحول إلى Regression Test تمنع عودتها.</div>
+
+<h2>3. أنواع الاختبارات</h2>
+<table>
+<tr><th>النوع</th><th>ما الذي يختبره؟</th></tr>
+<tr><td>Unit Test</td><td>Function أو وحدة صغيرة.</td></tr>
+<tr><td>Integration Test</td><td>عدة أجزاء معًا، مثل FastAPI + PostgreSQL.</td></tr>
+<tr><td>End-to-End</td><td>التطبيق كاملًا من الواجهة إلى Database.</td></tr>
+</table>
+<p>سنركز الآن على Unit Tests البسيطة وIntegration Tests للـAPI.</p>
+
+<h2>4. تثبيت الأدوات</h2>
+<pre><code>python -m pip install pytest httpx
+python -m pip freeze &gt; requirements.txt</code></pre>
+<p><code>httpx</code> مطلوبة لاستخدام FastAPI <code>TestClient</code>.</p>
+
+<h2>5. أول Test</h2>
+<pre><code>def add(a, b):
+    return a + b
+
+
+def test_add():
+    result = add(2, 3)
+
+    assert result == 5</code></pre>
+
+<h2>6. Test Discovery</h2>
+<p>pytest تكتشف ملفات مثل:</p>
+<pre><code>test_auth.py
+test_tasks.py</code></pre>
+<p>وتكتشف Functions التي تبدأ بـ:</p>
+<pre><code>test_</code></pre>
+
+<h2>7. تشغيل Tests</h2>
+<pre><code>python -m pytest</code></pre>
+<p>ولعرض أسماء Tests بالتفصيل:</p>
+<pre><code>python -m pytest -v</code></pre>
+
+<h2>8. Arrange → Act → Assert</h2>
+<pre><code>def test_add():
+    # Arrange
+    a = 2
+    b = 3
+
+    # Act
+    result = add(a, b)
+
+    # Assert
+    assert result == 5</code></pre>
+
+<h2>9. Unit Test للPassword Hashing</h2>
+<pre><code>from app import auth
+
+
+def test_password_hash_can_verify():
+    password = "strong-pass-123"
+
+    hashed = auth.hash_password(
+        password
+    )
+
+    assert hashed != password
+
+    assert auth.verify_password(
+        password,
+        hashed
+    ) is True</code></pre>
+
+<h2>10. Password خاطئة</h2>
+<pre><code>def test_wrong_password_fails():
+    hashed = auth.hash_password(
+        "correct-password"
+    )
+
+    assert auth.verify_password(
+        "wrong-password",
+        hashed
+    ) is False</code></pre>
+
+<h2>11. TestClient</h2>
+<pre><code>from fastapi.testclient import (
+    TestClient
+)
+
+from app.main import app
+
+
+client = TestClient(app)</code></pre>
+<p>يسمح لنا باختبار FastAPI مباشرة بدون تشغيل Server فعلية على Port.</p>
+
+<h2>12. أول API Test</h2>
+<pre><code>def test_root():
+    response = client.get("/")
+
+    assert (
+        response.status_code
+        == 200
+    )
+
+    assert response.json() == {
+        "message":
+            "MyTasks API is running"
+    }</code></pre>
+
+<h2>13. JSON وForm وHeaders</h2>
+<p>JSON:</p>
+<pre><code>client.post(
+    "/register",
+    json={
+        "username": "student1",
+        "password":
+            "strong-pass-123"
+    }
+)</code></pre>
+<p>Form Data:</p>
+<pre><code>client.post(
+    "/token",
+    data={
+        "username": "student1",
+        "password":
+            "strong-pass-123"
+    }
+)</code></pre>
+<p>Headers:</p>
+<pre><code>client.get(
+    "/users/me",
+    headers={
+        "Authorization":
+            f"Bearer {token}"
+    }
+)</code></pre>
+
+<h2>14. أهم قاعدة: Test Database منفصلة</h2>
+<div class="danger">
+لا تشغّل Tests التي تنظف البيانات على Development أو Production Database.
+</div>
+<p>أنشئ:</p>
+<pre><code>CREATE DATABASE mytasks_test
+OWNER mytasks_user;</code></pre>
+<p>ثم قبل تشغيل pytest اجعل <code>DATABASE_URL</code> تشير إلى <code>mytasks_test</code>.</p>
+
+<h2>15. لماذا هذا مهم؟</h2>
+<p>Tests قد تستعمل:</p>
+<pre><code>TRUNCATE
+DELETE
+RESTART IDENTITY</code></pre>
+<p>وهذه أوامر تمسح بيانات.</p>
+
+<h2>16. Fixtures</h2>
+<p>Fixture توفر Setup ثابتًا وقابلًا لإعادة الاستخدام:</p>
+<pre><code>import pytest
+
+
+@pytest.fixture
+def number():
+    return 10
+
+
+def test_number(number):
+    assert number == 10</code></pre>
+
+<h2>17. conftest.py</h2>
+<p>ضع Fixtures المشتركة في:</p>
+<pre><code>tests/conftest.py</code></pre>
+
+<h2>18. بنية Tests</h2>
+<pre><code>backend/
+├── app/
+│   └── ...
+└── tests/
+    ├── conftest.py
+    ├── test_auth.py
+    └── test_tasks.py</code></pre>
+
+<h2>19. Fixture للـClient وDatabase النظيفة</h2>
+<pre><code>import pytest
+from fastapi.testclient import (
+    TestClient
+)
+
+from app import database
+from app.config import settings
+from app.main import app
+
+
+# settings تقرأ Environment Variables و.env معًا،
+# لذلك يعمل الحارس مع الخيارين A وB في الدرس 25.
+if "mytasks_test" not in settings.database_url:
+    raise RuntimeError(
+        "Use the test database"
+    )
+
+
+@pytest.fixture
+def client():
+    with TestClient(app) as client:
+        with database.get_connection() as connection:
+            connection.execute(
+                """
+                TRUNCATE TABLE
+                    tasks,
+                    users
+                RESTART IDENTITY
+                CASCADE
+                """
+            )
+
+        yield client</code></pre>
+
+<h2>20. لماذا with TestClient(app)؟</h2>
+<p>حتى تعمل Lifespan الخاصة بالتطبيق داخل سياق الاختبار، مثل إنشاء Tables عند Startup.</p>
+
+<h2>21. Test Isolation</h2>
+<p>كل Test يجب أن تبدأ من حالة معروفة ولا تعتمد على Test سابقة.</p>
+<div class="warning">إذا Test تنجح منفردة وتفشل ضمن المجموعة، فغالبًا لديك State مشتركة أو Cleanup ناقصة.</div>
+
+<h2>22. Helpers للاختبارات</h2>
+<pre><code>def register_user(
+    client,
+    username="student1",
+    password="strong-pass-123"
+):
+    return client.post(
+        "/register",
+        json={
+            "username": username,
+            "password": password
+        }
+    )
+
+
+def login_user(
+    client,
+    username="student1",
+    password="strong-pass-123"
+):
+    response = client.post(
+        "/token",
+        data={
+            "username": username,
+            "password": password
+        }
+    )
+
+    return response.json()[
+        "access_token"
+    ]
+
+
+def auth_headers(token):
+    return {
+        "Authorization":
+            f"Bearer {token}"
+    }</code></pre>
+
+<h2>23. Register ناجحة</h2>
+<pre><code>def test_register_user(client):
+    response = register_user(
+        client
+    )
+
+    assert (
+        response.status_code
+        == 201
+    )
+
+    data = response.json()
+
+    assert (
+        data["username"]
+        == "student1"
+    )
+
+    assert "password" not in data
+    assert "password_hash" not in data</code></pre>
+
+<h2>24. Username مكررة</h2>
+<pre><code>def test_duplicate_username(
+    client
+):
+    register_user(client)
+
+    response = register_user(
+        client
+    )
+
+    assert (
+        response.status_code
+        == 409
+    )</code></pre>
+
+<h2>25. Login صحيحة</h2>
+<pre><code>def test_login_success(client):
+    register_user(client)
+
+    response = client.post(
+        "/token",
+        data={
+            "username": "student1",
+            "password":
+                "strong-pass-123"
+        }
+    )
+
+    assert (
+        response.status_code
+        == 200
+    )
+
+    assert response.json()[
+        "access_token"
+    ]</code></pre>
+
+<h2>26. Password خاطئة</h2>
+<pre><code>def test_login_wrong_password(
+    client
+):
+    register_user(client)
+
+    response = client.post(
+        "/token",
+        data={
+            "username": "student1",
+            "password":
+                "wrong-password"
+        }
+    )
+
+    assert (
+        response.status_code
+        == 401
+    )</code></pre>
+
+<h2>27. Fixture لـToken</h2>
+<pre><code>@pytest.fixture
+def token(client):
+    register_user(client)
+    return login_user(client)</code></pre>
+
+<h2>28. Endpoint محمية بدون Token</h2>
+<pre><code>def test_current_user_requires_auth(
+    client
+):
+    response = client.get(
+        "/users/me"
+    )
+
+    assert (
+        response.status_code
+        == 401
+    )</code></pre>
+
+<h2>29. Endpoint محمية بـToken صحيحة</h2>
+<pre><code>def test_current_user(
+    client,
+    token
+):
+    response = client.get(
+        "/users/me",
+        headers=auth_headers(
+            token
+        )
+    )
+
+    assert (
+        response.status_code
+        == 200
+    )
+
+    assert (
+        response.json()[
+            "username"
+        ]
+        == "student1"
+    )</code></pre>
+
+<h2>30. إنشاء Task</h2>
+<pre><code>def test_create_task(
+    client,
+    token
+):
+    response = client.post(
+        "/tasks",
+        json={
+            "title": "Learn testing"
+        },
+        headers=auth_headers(
+            token
+        )
+    )
+
+    assert (
+        response.status_code
+        == 201
+    )
+
+    data = response.json()
+
+    assert (
+        data["title"]
+        == "Learn testing"
+    )
+
+    assert data["done"] is False</code></pre>
+
+<h2>31. POST ثم GET</h2>
+<pre><code>def test_created_task_is_listed(
+    client,
+    token
+):
+    headers = auth_headers(
+        token
+    )
+
+    client.post(
+        "/tasks",
+        json={
+            "title": "Task A"
+        },
+        headers=headers
+    )
+
+    response = client.get(
+        "/tasks",
+        headers=headers
+    )
+
+    tasks = response.json()
+
+    assert (
+        response.status_code
+        == 200
+    )
+
+    assert len(tasks) == 1
+
+    assert (
+        tasks[0]["title"]
+        == "Task A"
+    )</code></pre>
+
+<h2>32. Validation Test</h2>
+<pre><code>def test_empty_title_rejected(
+    client,
+    token
+):
+    response = client.post(
+        "/tasks",
+        json={
+            "title": "   "
+        },
+        headers=auth_headers(
+            token
+        )
+    )
+
+    assert (
+        response.status_code
+        == 400
+    )</code></pre>
+
+<h2>33. Field مفقودة</h2>
+<pre><code>def test_missing_title_rejected(
+    client,
+    token
+):
+    response = client.post(
+        "/tasks",
+        json={},
+        headers=auth_headers(
+            token
+        )
+    )
+
+    assert (
+        response.status_code
+        == 422
+    )</code></pre>
+
+<h2>34. DELETE Test</h2>
+<pre><code>def test_delete_task(
+    client,
+    token
+):
+    headers = auth_headers(
+        token
+    )
+
+    created = client.post(
+        "/tasks",
+        json={
+            "title": "Delete me"
+        },
+        headers=headers
+    )
+
+    task_id = created.json()["id"]
+
+    deleted = client.delete(
+        f"/tasks/{task_id}",
+        headers=headers
+    )
+
+    assert (
+        deleted.status_code
+        == 200
+    )
+
+    missing = client.get(
+        f"/tasks/{task_id}",
+        headers=headers
+    )
+
+    assert (
+        missing.status_code
+        == 404
+    )</code></pre>
+
+<h2>35. أهم Security Test: Cross-user</h2>
+<p>أنشئ User A وUser B ثم تأكد أن B لا تستطيع الوصول إلى Task A.</p>
+
+<h2>36. Helper لـAccount + Token</h2>
+<pre><code>def create_account_and_token(
+    client,
+    username
+):
+    password = "strong-pass-123"
+
+    register_user(
+        client,
+        username=username,
+        password=password
+    )
+
+    return login_user(
+        client,
+        username=username,
+        password=password
+    )</code></pre>
+
+<h2>37. Cross-user GET</h2>
+<pre><code>def test_user_cannot_read_other_users_task(
+    client
+):
+    token_a = create_account_and_token(
+        client,
+        "user_a"
+    )
+
+    token_b = create_account_and_token(
+        client,
+        "user_b"
+    )
+
+    created = client.post(
+        "/tasks",
+        json={
+            "title": "Private A"
+        },
+        headers=auth_headers(
+            token_a
+        )
+    )
+
+    task_id = created.json()["id"]
+
+    response = client.get(
+        f"/tasks/{task_id}",
+        headers=auth_headers(
+            token_b
+        )
+    )
+
+    assert (
+        response.status_code
+        == 404
+    )</code></pre>
+
+<h2>38. Cross-user DELETE</h2>
+<pre><code>def test_user_cannot_delete_other_users_task(
+    client
+):
+    token_a = create_account_and_token(
+        client,
+        "user_a"
+    )
+
+    token_b = create_account_and_token(
+        client,
+        "user_b"
+    )
+
+    created = client.post(
+        "/tasks",
+        json={
+            "title": "Private A"
+        },
+        headers=auth_headers(
+            token_a
+        )
+    )
+
+    task_id = created.json()["id"]
+
+    blocked = client.delete(
+        f"/tasks/{task_id}",
+        headers=auth_headers(
+            token_b
+        )
+    )
+
+    assert (
+        blocked.status_code
+        == 404
+    )
+
+    owner_check = client.get(
+        f"/tasks/{task_id}",
+        headers=auth_headers(
+            token_a
+        )
+    )
+
+    assert (
+        owner_check.status_code
+        == 200
+    )</code></pre>
+
+<div class="checkpoint">
+لا نتحقق فقط أن الهجوم فشل؛ نتحقق أيضًا أن Resource لم تتغير لصاحبها.
+</div>
+
+<h2>39. Cross-user PUT</h2>
+<p>طبق المبدأ نفسه:</p>
+<pre><code>User B → PUT Task A → 404
+User A → GET Task A → original data unchanged</code></pre>
+
+<h2>40. تشغيل Test واحدة</h2>
+<pre><code>python -m pytest \
+  tests/test_tasks.py::test_delete_task</code></pre>
+
+<h2>41. تشغيل Tests بالاسم</h2>
+<pre><code>python -m pytest \
+  -k "wrong_password"</code></pre>
+
+<h2>42. إيقاف عند أول Failure</h2>
+<pre><code>python -m pytest -x</code></pre>
+
+<h2>43. Mocking — الفكرة</h2>
+<p>Mock تستبدل Dependency حقيقية بشيء متحكم فيه داخل Test، مثل Email Provider أو Payment API.</p>
+
+<h2>44. هل Mock PostgreSQL هنا؟</h2>
+<p>لا في Integration Tests الأساسية. نريد التأكد أن FastAPI + SQL + PostgreSQL تعمل معًا.</p>
+
+<div class="warning">
+إذا Mockت كل شيء، قد تنجح Tests بينما Integration الحقيقية مكسورة.
+</div>
+
+<h2>45. متى يكون Mock مناسبًا؟</h2>
+<ul>
+<li>خدمة Email حقيقية.</li>
+<li>Payment Provider.</li>
+<li>API خارجية مدفوعة.</li>
+<li>Service بطيئة أو غير مستقرة.</li>
+</ul>
+
+<h2>46. اختبر Behavior لا Implementation</h2>
+<p>أفضل:</p>
+<pre><code>POST /tasks
+→ 201
+→ task persists</code></pre>
+<p>بدل الاعتماد المفرط على تفاصيل داخلية قد تتغير أثناء Refactor.</p>
+
+<h2>47. Regression Test قبل Fix</h2>
+<div class="flow">
+1. Write test reproducing bug
+→ 2. Confirm it fails
+→ 3. Fix smallest code
+→ 4. Confirm it passes
+→ 5. Run full suite
+</div>
+
+<h2>48. مثال مع Bug أمني</h2>
+<p>إذا اكتشفت أن User B تستطيع حذف Task A:</p>
+<pre><code>First write a failing test:
+test_user_cannot_delete_other_users_task</code></pre>
+<p>ثم أصلح Query وأعد التشغيل.</p>
+
+<h2>49. Testing قبل وبعد Refactor</h2>
+<pre><code>python -m pytest</code></pre>
+<p>شغّلها قبل Refactor وبعدها. بقاء Tests خضراء يعطي ثقة أكبر أن Behavior لم تتغير.</p>
+
+<h2>50. Passing Tests لا تعني عدم وجود Bugs</h2>
+<div class="warning">Tests تثبت السيناريوهات التي كتبتها فقط. الحالات التي لم تختبرها ما زالت قد تحتوي Bugs.</div>
+
+<h2>51. Coverage — الفكرة</h2>
+<pre><code>100% coverage
+≠
+100% correctness</code></pre>
+<p>الأهم هو اختبار Critical Flows وSecurity Boundaries وError Cases.</p>
+
+<h2>52. Test Matrix لـMyTasks</h2>
+<table>
+<tr><th>المجال</th><th>السيناريوهات</th></tr>
+<tr><td>Register</td><td>success, duplicate, invalid input.</td></tr>
+<tr><td>Login</td><td>success, wrong password, unknown user.</td></tr>
+<tr><td>Authentication</td><td>missing/invalid token.</td></tr>
+<tr><td>Tasks</td><td>create, list, update, delete.</td></tr>
+<tr><td>Validation</td><td>missing, empty, too long.</td></tr>
+<tr><td>Authorization</td><td>cross-user read/update/delete.</td></tr>
+</table>
+
+<h2>53. Test Data ليست بيانات حقيقية</h2>
+<pre><code>student1
+user_a
+test@example.com</code></pre>
+<p>لا تستخدم Accounts أو Tokens أو Passwords حقيقية.</p>
+
+<h2>54. Test Secrets</h2>
+<div class="flow">
+Development secrets
+≠
+Test secrets
+≠
+Production secrets
+</div>
+
+<h2>55. Tests تدخل Git</h2>
+<p>نعم. Tests جزء من Source Code ويجب مراجعتها مع أي Feature أو Bug Fix.</p>
+
+<h2>56. Testing + Git Diff</h2>
+<div class="flow">
+Tests pass
++
+Diff looks correct
+→ stronger confidence
+</div>
+<p>Tests لا تعفيك من قراءة التغييرات التي كتبتها AI.</p>
+
+<h2>57. Prompt لـAI قبل Feature</h2>
+<pre><code>Context:
+This FastAPI endpoint has a defined
+API contract.
+
+Goal:
+Write tests before changing code.
+
+Include:
+- success case
+- missing auth
+- invalid input
+- not found
+- cross-user access if relevant
+
+Constraints:
+- pytest
+- TestClient
+- test database only
+- no production code changes yet
+- do not mock PostgreSQL for integration tests
+
+Explain what each test proves.</code></pre>
+
+<h2>58. Prompt لإصلاح Bug</h2>
+<pre><code>Bug:
+User B can delete User A's task.
+
+1. Write one regression test
+   that reproduces the bug.
+2. Do not fix production code yet.
+3. Explain why the test should fail.
+4. Then propose the smallest fix.
+5. Run the full test matrix conceptually.
+
+Do not refactor unrelated code.</code></pre>
+
+<h2>59. Prompt لمراجعة Tests</h2>
+<pre><code>Review these pytest tests.
+
+Check:
+- independence
+- meaningful names
+- meaningful assertions
+- test database isolation
+- negative/security cases
+- no execution-order dependency
+- no real secrets
+- no unnecessary mocking
+
+Do not rewrite production code.</code></pre>
+
+<h2>60. Debugging Test فاشلة</h2>
+<p>اسأل بالترتيب:</p>
+<ol>
+<li>هل Expected صحيحة؟</li>
+<li>هل Test نفسها صحيحة؟</li>
+<li>هل Test Database صحيحة؟</li>
+<li>هل Setup صحيح؟</li>
+<li>ما Actual Response؟</li>
+<li>هل التغيير المقصود غيّر Contract أم أحدث Regression؟</li>
+</ol>
+
+<h2>61. Debugging 401</h2>
+<ul>
+<li>هل Register نجحت؟</li>
+<li>هل Login نجحت؟</li>
+<li>هل أخذت <code>access_token</code>؟</li>
+<li>هل Header تبدأ بـ<code>Bearer</code>؟</li>
+<li>هل JWT Secret متاحة لـpytest؟</li>
+</ul>
+
+<h2>62. Debugging Database</h2>
+<p>إذا ظهر:</p>
+<pre><code>relation does not exist</code></pre>
+<p>افحص أن Lifespan أنشأت Tables داخل Test Database الصحيحة.</p>
+
+<h2>63. تمرين سهل</h2>
+<div class="exercise">اكتب Unit Test لـFunction ضرب باستخدام Arrange → Act → Assert.</div>
+
+<h2>64. تمرين Register</h2>
+<div class="exercise">
+اكتب Testين:
+<ul>
+<li>User جديدة → 201.</li>
+<li>Username نفسها مرة ثانية → 409.</li>
+</ul>
+</div>
+
+<h2>65. تمرين Authentication</h2>
+<div class="exercise">
+اختبر:
+<ul>
+<li><code>/users/me</code> بدون Token → 401.</li>
+<li>Token صحيحة → 200.</li>
+</ul>
+</div>
+
+<h2>66. تمرين CRUD</h2>
+<div class="exercise">
+اكتب Tests مستقلة لـCreate وList وUpdate وDelete.
+</div>
+
+<h2>67. تحدٍّ Authorization</h2>
+<div class="exercise">
+أنشئ User A وUser B واختبر آليًا أن B لا تستطيع قراءة أو تعديل أو حذف Task A.
+</div>
+
+<h2>68. تحدٍّ Regression</h2>
+<div class="exercise">
+داخل Test Environment فقط، عطّل Ownership Check مؤقتًا في Query وشغّل Security Tests. يجب أن تفشل Test الخاصة بالوصول المتبادل. أعد الكود الصحيح فورًا ولا تعمل Commit للكود الضعيف.
+</div>
+
+<h2>69. اختبار ذاتي</h2>
+<ol class="quiz">
+<li>ما معنى Regression؟</li>
+<li>ما الفرق بين Unit وIntegration Test؟</li>
+<li>ما معنى Arrange/Act/Assert؟</li>
+<li>لماذا TestClient مفيدة؟</li>
+<li>ما الفرق بين <code>json=</code> و<code>data=</code>؟</li>
+<li>ما هي Fixture؟</li>
+<li>لماذا نحتاج Test Database منفصلة؟</li>
+<li>لماذا Tests يجب أن تكون مستقلة؟</li>
+<li>متى نستخدم Mock؟</li>
+<li>هل Passing Tests تعني أن التطبيق خالٍ من Bugs؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>انكسار Behavior كانت تعمل سابقًا.</li>
+<li>Unit تختبر وحدة صغيرة، وIntegration تختبر عدة أجزاء معًا.</li>
+<li>حضّر الحالة، نفذ العملية، ثم تحقق من النتيجة.</li>
+<li>لاختبار FastAPI دون فتح Server شبكة حقيقية.</li>
+<li><code>json=</code> لـJSON و<code>data=</code> لـForm Data في أمثلتنا.</li>
+<li>Setup موثوقة وقابلة لإعادة الاستخدام للاختبارات.</li>
+<li>حتى لا تمسح أو تعدل بيانات Development/Production.</li>
+<li>حتى لا تعتمد النتيجة على ترتيب التشغيل.</li>
+<li>لعزل خدمة خارجية أو مكلفة أو بطيئة عند الحاجة.</li>
+<li>لا؛ فقط السيناريوهات المكتوبة اجتازت الاختبار.</li>
+</ol>
+</details>
+
+<h2>70. مهمة المشروع</h2>
+<div class="exercise">
+<p>أضف Test Suite حقيقية:</p>
+<pre><code>backend/
+├── app/
+└── tests/
+    ├── conftest.py
+    ├── test_auth.py
+    └── test_tasks.py</code></pre>
+
+<p><strong>المطلوب:</strong></p>
+<ul>
+<li>Test Database مستقلة.</li>
+<li>Fixture تنظف البيانات قبل كل Test.</li>
+<li>Register success + duplicate.</li>
+<li>Login success + wrong password.</li>
+<li>Protected route without token.</li>
+<li>Create/List/Update/Delete Tasks.</li>
+<li>Empty title.</li>
+<li>Cross-user read/update/delete.</li>
+</ul>
+
+<p>شغّل:</p>
+<pre><code>python -m pytest -v</code></pre>
+<p>ثم بعد نجاح جميع Tests:</p>
+<pre><code>git add .
+git diff --staged
+git commit -m "Add automated API regression tests"</code></pre>
+</div>
+
+<h2>71. جسر إلى الدرس القادم</h2>
+<p>لدينا الآن Stack كاملة تقريبًا مع اختبارات آلية. في الدرس القادم سنجمع كل ما تعلمناه في <strong>مشروع Full-Stack كامل</strong> ونبنيه وفق Requirements وAcceptance Criteria وTests واضحة.</p>
+
+<h2>72. خلاصة الدرس</h2>
+<div class="summary">
+<strong>pytest</strong> → Framework لاختبار Python.<br>
+<strong>assert</strong> → التحقق من النتيجة المتوقعة.<br>
+<strong>TestClient</strong> → اختبار FastAPI دون Server حقيقية.<br>
+<strong>Fixture</strong> → Setup متكررة ومنظمة.<br>
+<strong>Test Isolation</strong> → كل Test مستقلة.<br>
+<strong>Test Database</strong> → قاعدة منفصلة وآمنة للاختبارات.<br>
+<strong>Regression Test</strong> → تمنع Bug قديمة من العودة.<br>
+<strong>Mock</strong> → بديل متحكم فيه لـDependency خارجية عند الحاجة.<br>
+<strong>قاعدة Vibe Coding:</strong> عند Bug مهمة، اكتب Test تفشل أولًا، ثم أصلح أصغر جزء ممكن، ثم شغّل كل Tests وراجع Git Diff.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-25">الدرس السابق: تنظيم مشروع Full-Stack</a>
+<a class="nav-btn nav-next" href="#lesson-27">الدرس التالي: مشروع Full-Stack كامل</a>
+</div>
+</article>

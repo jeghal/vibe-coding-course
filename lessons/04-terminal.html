@@ -1,0 +1,742 @@
+<article class="lesson" id="lesson-4">
+<h1>الدرس الرابع: Terminal من الصفر — التحكم في المشروع بالأوامر</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> لديك الآن مشروع بسيط يحتوي على HTML وCSS وJavaScript.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم ما هي Terminal ولماذا يحتاجها المطور.</li>
+<li>معرفة المجلد الحالي الذي تعمل داخله.</li>
+<li>عرض الملفات والمجلدات.</li>
+<li>التنقل بين المجلدات باستخدام cd.</li>
+<li>إنشاء مجلدات وملفات من Terminal.</li>
+<li>تشغيل أوامر Python وnpm بشكل صحيح.</li>
+<li>إيقاف Server أو برنامج يعمل في Terminal.</li>
+<li>فهم معنى Path.</li>
+<li>تشخيص أخطاء شائعة مثل العمل داخل المجلد الخطأ.</li>
+<li>معرفة الأوامر الخطيرة التي لا يجب تنفيذها دون فهم.</li>
+</ul>
+</div>
+
+<h2>1. ما هي Terminal؟</h2>
+
+<p>
+<strong>Terminal</strong> هي واجهة نصية تسمح لك بإعطاء أوامر مباشرة لنظام التشغيل.
+بدل فتح المجلدات بالنقر، يمكنك أن تقول للنظام:
+</p>
+
+<pre><code>اذهب إلى هذا المجلد
+اعرض الملفات
+أنشئ مجلدًا
+شغّل Python
+ثبّت Package
+شغّل Server</code></pre>
+
+<p>
+في البرمجة، كثير من الأدوات تعمل أساسًا من Terminal:
+</p>
+
+<pre><code>python
+pip
+git
+npm
+uvicorn</code></pre>
+
+<div class="checkpoint">
+إذا أردت أن تصبح مرتاحًا في Vibe Coding، يجب ألا تخاف من Terminal. لا تحتاج أن تحفظ عشرات الأوامر؛ يكفي أن تفهم مجموعة صغيرة وتستعملها بثقة.
+</div>
+
+<h2>2. Terminal ليست هي CMD فقط</h2>
+
+<p>
+على Windows قد تستعمل:
+</p>
+
+<ul>
+<li>Command Prompt — CMD</li>
+<li>PowerShell</li>
+<li>Terminal داخل VS Code</li>
+</ul>
+
+<p>
+في الدورة سنركز على Terminal داخل VS Code لأنها عملية ومباشرة.
+</p>
+
+<h2>3. فتح Terminal داخل VS Code</h2>
+
+<p>يمكن فتحها من:</p>
+
+<pre><code>Terminal → New Terminal</code></pre>
+
+<p>أو غالبًا بالاختصار:</p>
+
+<pre><code>Ctrl + `</code></pre>
+
+<p>
+الرمز <code>`</code> يسمى Backtick.
+</p>
+
+<h2>4. أول شيء يجب أن تعرفه: أين أنا؟</h2>
+
+<p>
+قبل تنفيذ أي أمر، يجب أن تعرف المجلد الحالي.
+</p>
+
+<p>في PowerShell أو أنظمة Unix:</p>
+
+<pre><code>pwd</code></pre>
+
+<p>
+وقد ترى:
+</p>
+
+<pre><code>C:\Users\YourName\Documents\mytasks</code></pre>
+
+<div class="success">
+<strong>قاعدة مهمة جدًا:</strong> معظم أخطاء المبتدئين في Terminal سببها أنهم ينفذون الأمر داخل المجلد الخطأ.
+</div>
+
+<h2>5. ما هو Path؟</h2>
+
+<p>
+<strong>Path</strong> هو عنوان الملف أو المجلد داخل النظام.
+</p>
+
+<p>مثال Windows:</p>
+
+<pre><code>C:\Users\Ali\Documents\mytasks</code></pre>
+
+<p>مثال آخر:</p>
+
+<pre><code>D:\Mes_Projets\mytasks</code></pre>
+
+<p>
+كل جزء بين <code>\</code> يمثل مستوى داخل المجلدات.
+</p>
+
+<h2>6. عرض الملفات داخل المجلد</h2>
+
+<p>استخدم:</p>
+
+<pre><code>ls</code></pre>
+
+<p>
+في مشروع MyTasks نتوقع رؤية شيء مثل:
+</p>
+
+<pre><code>index.html
+style.css
+script.js</code></pre>
+
+<p>
+في CMD يمكن أيضًا استعمال:
+</p>
+
+<pre><code>dir</code></pre>
+
+<h2>7. لماذا ls مهم جدًا؟</h2>
+
+<p>
+قبل تنفيذ أمر مثل:
+</p>
+
+<pre><code>python main.py</code></pre>
+
+<p>
+استعمل <code>ls</code> لترى هل الملف <code>main.py</code> موجود أصلًا في المجلد الحالي.
+</p>
+
+<h2>8. التنقل بين المجلدات باستخدام cd</h2>
+
+<p>
+<code>cd</code> تعني Change Directory.
+</p>
+
+<p>مثال:</p>
+
+<pre><code>cd Documents</code></pre>
+
+<p>
+ثم:
+</p>
+
+<pre><code>cd mytasks</code></pre>
+
+<h2>9. الرجوع إلى المجلد الأب</h2>
+
+<pre><code>cd ..</code></pre>
+
+<p>
+إذا كنت هنا:
+</p>
+
+<pre><code>C:\Users\Ali\Documents\mytasks</code></pre>
+
+<p>
+بعد:
+</p>
+
+<pre><code>cd ..</code></pre>
+
+<p>
+تصبح هنا:
+</p>
+
+<pre><code>C:\Users\Ali\Documents</code></pre>
+
+<h2>10. الدخول مباشرة إلى Path كامل</h2>
+
+<pre><code>cd "D:\Mes_Projets\mytasks"</code></pre>
+
+<p>
+استخدم علامات الاقتباس إذا كان Path يحتوي على مسافات:
+</p>
+
+<pre><code>cd "D:\My Projects\mytasks"</code></pre>
+
+<h2>11. إنشاء مجلد جديد</h2>
+
+<pre><code>mkdir mytasks</code></pre>
+
+<p>
+<code>mkdir</code> تعني Make Directory.
+</p>
+
+<p>بعدها:</p>
+
+<pre><code>cd mytasks</code></pre>
+
+<h2>12. إنشاء هيكل مشروع من Terminal</h2>
+
+<p>مثال:</p>
+
+<pre><code>mkdir mytasks
+cd mytasks</code></pre>
+
+<p>
+ثم يمكنك إنشاء الملفات من VS Code أو بأوامر النظام حسب البيئة.
+</p>
+
+<div class="note">
+في البداية لا أريدك أن تحفظ أوامر إنشاء الملفات الخاصة بكل Shell. الأهم هو فهم المجلد الحالي والتنقل الصحيح.
+</div>
+
+<h2>13. فتح المجلد الحالي في VS Code</h2>
+
+<p>
+إذا كان أمر <code>code</code> متاحًا:
+</p>
+
+<pre><code>code .</code></pre>
+
+<p>
+النقطة <code>.</code> تعني المجلد الحالي.
+</p>
+
+<h2>14. معنى النقطة . ومعنى ..</h2>
+
+<table>
+<tr><th>الرمز</th><th>المعنى</th></tr>
+<tr><td><code>.</code></td><td>المجلد الحالي</td></tr>
+<tr><td><code>..</code></td><td>المجلد الأب</td></tr>
+</table>
+
+<h2>15. أول Workflow عملي لمشروع MyTasks</h2>
+
+<pre><code>cd "D:\Mes_Projets"
+mkdir mytasks
+cd mytasks
+code .</code></pre>
+
+<p>
+المنطق:
+</p>
+
+<div class="flow">
+اذهب إلى مكان المشاريع → أنشئ المشروع → ادخل إليه → افتحه في VS Code
+</div>
+
+<h2>16. تشغيل Python من Terminal</h2>
+
+<p>
+لاحقًا عندما يكون لدينا ملف:
+</p>
+
+<pre><code>main.py</code></pre>
+
+<p>
+يمكن تشغيله هكذا:
+</p>
+
+<pre><code>python main.py</code></pre>
+
+<p>
+على بعض أجهزة Windows قد تحتاج:
+</p>
+
+<pre><code>py main.py</code></pre>
+
+<h2>17. فحص نسخة Python</h2>
+
+<pre><code>python --version</code></pre>
+
+<p>أو:</p>
+
+<pre><code>py --version</code></pre>
+
+<p>
+إذا ظهر رقم إصدار، فـPython متاحة.
+</p>
+
+<h2>18. ماذا يعني Command not found؟</h2>
+
+<p>
+قد تكتب:
+</p>
+
+<pre><code>python --version</code></pre>
+
+<p>
+ويخبرك النظام أن الأمر غير معروف.
+</p>
+
+<p>هذا قد يعني:</p>
+
+<ul>
+<li>Python غير مثبتة.</li>
+<li>أو مثبتة لكن غير مضافة إلى PATH.</li>
+<li>أو يجب استعمال <code>py</code> بدل <code>python</code>.</li>
+</ul>
+
+<h2>19. ما هو PATH في النظام؟</h2>
+
+<p>
+هو قائمة أماكن يبحث فيها النظام عن البرامج عندما تكتب اسم أمر مثل:
+</p>
+
+<pre><code>python
+git
+node</code></pre>
+
+<p>
+إذا لم يجد البرنامج في PATH، قد لا يتعرف على الأمر.
+</p>
+
+<h2>20. تشغيل npm</h2>
+
+<p>
+لاحقًا مع React سنستخدم:
+</p>
+
+<pre><code>npm install</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>npm run dev</code></pre>
+
+<p>
+لكن هذه الأوامر يجب تنفيذها داخل المجلد الذي يحتوي على:
+</p>
+
+<pre><code>package.json</code></pre>
+
+<div class="warning">
+إذا نفذت npm install في المجلد الخطأ، قد تحصل على خطأ لأن package.json غير موجود.
+</div>
+
+<h2>21. فحص Node وnpm</h2>
+
+<pre><code>node --version
+npm --version</code></pre>
+
+<p>
+لا تحتاج لاستخدامهما الآن، لكن يجب أن تفهم فكرة فحص الأدوات من Terminal.
+</p>
+
+<h2>22. pip — تثبيت Packages في Python</h2>
+
+<p>
+في Python سنستخدم لاحقًا:
+</p>
+
+<pre><code>pip install requests</code></pre>
+
+<p>
+والأفضل أحيانًا:
+</p>
+
+<pre><code>python -m pip install requests</code></pre>
+
+<p>
+لماذا؟
+لأنه يوضح أي Python هي التي تستخدم pip.
+</p>
+
+<h2>23. تشغيل Server</h2>
+
+<p>
+في FastAPI سنصل لاحقًا إلى أمر مثل:
+</p>
+
+<pre><code>uvicorn main:app --reload</code></pre>
+<div class="note">هذا تشغيل مباشر عبر Uvicorn. لاحقًا سنستخدم <code>fastapi dev main.py</code> للتطوير و<code>fastapi run</code> للإنتاج. الطريقتان ليستا تناقضًا.</div>
+
+<p>
+هذا الأمر يبقى يعمل وينتظر Requests.
+</p>
+
+<h2>24. كيف أوقف برنامجًا يعمل في Terminal؟</h2>
+
+<p>
+غالبًا:
+</p>
+
+<pre><code>Ctrl + C</code></pre>
+
+<p>
+هذا مهم جدًا مع:
+</p>
+
+<ul>
+<li>Development Server.</li>
+<li>برامج Python المستمرة.</li>
+<li>أوامر تنتظر Requests.</li>
+</ul>
+
+<h2>25. ماذا لو Terminal تبدو عالقة؟</h2>
+
+<p>
+قد لا تكون عالقة أصلًا. ربما البرنامج يعمل وينتظر.
+</p>
+
+<p>اسأل نفسك:</p>
+
+<ul>
+<li>هل شغلت Server؟</li>
+<li>هل البرنامج يحتوي Loop مستمرة؟</li>
+<li>هل ينتظر Input؟</li>
+</ul>
+
+<p>
+ثم استخدم <code>Ctrl + C</code> إذا أردت إيقافه.
+</p>
+
+<h2>26. الفرق بين أمر ينتهي وأمر يبقى يعمل</h2>
+
+<p>هذا الأمر ينتهي بسرعة:</p>
+
+<pre><code>python --version</code></pre>
+
+<p>أما Server مثل:</p>
+
+<pre><code>npm run dev</code></pre>
+
+<p>
+يبقى يعمل حتى توقفه.
+</p>
+
+<h2>27. أخطر خطأ: حذف ملفات بدون فهم</h2>
+
+<p>
+قد يقترح AI أو الإنترنت أوامر مثل:
+</p>
+
+<pre><code>rm -rf ...
+del ...
+Remove-Item ...</code></pre>
+
+<div class="danger">
+لا تنفذ أمر حذف لا تفهمه. خصوصًا الأوامر التي تحذف مجلدات كاملة أو تعمل بشكل Recursive.
+</div>
+
+<h2>28. قاعدة أمان قبل تنفيذ أمر من AI</h2>
+
+<p>
+إذا أعطاك AI أمرًا لا تعرفه، اطلب منه:
+</p>
+
+<pre><code>Explain exactly what this command does before I run it.
+Tell me:
+- what files it reads,
+- what files it creates,
+- what files it modifies,
+- what files it deletes,
+- whether it is reversible.</code></pre>
+
+<h2>29. لماذا Terminal مهمة في Vibe Coding؟</h2>
+
+<p>
+AI قد يقول لك:
+</p>
+
+<pre><code>Run:
+npm install
+npm run dev</code></pre>
+
+<p>
+إذا لم تفهم Terminal، ستنفذ الأوامر عشوائيًا.
+أما إذا فهمتها، فستعرف:
+</p>
+
+<ul>
+<li>أين يجب تنفيذ الأمر.</li>
+<li>ما الملف الذي يتوقع وجوده.</li>
+<li>كيف توقف البرنامج.</li>
+<li>كيف تفسر الخطأ.</li>
+</ul>
+
+<h2>30. Debugging: الملف غير موجود</h2>
+
+<p>قد ترى خطأ مثل:</p>
+
+<pre><code>python: can't open file 'main.py'</code></pre>
+
+<p>
+أول شيء تفعله:
+</p>
+
+<pre><code>pwd
+ls</code></pre>
+
+<p>
+إذا لم تر <code>main.py</code>، فأنت غالبًا في المجلد الخطأ.
+</p>
+
+<h2>31. Debugging: No such file or directory</h2>
+
+<p>
+إذا كتبت:
+</p>
+
+<pre><code>cd myproject</code></pre>
+
+<p>
+والمجلد غير موجود، سيظهر خطأ.
+</p>
+
+<p>افحص:</p>
+
+<pre><code>ls</code></pre>
+
+<p>
+ثم تأكد من الاسم الصحيح.
+</p>
+
+<h2>32. Debugging: اسم فيه مسافات</h2>
+
+<p>خطأ شائع:</p>
+
+<pre><code>cd My Projects</code></pre>
+
+<p>الأفضل:</p>
+
+<pre><code>cd "My Projects"</code></pre>
+
+<h2>33. Debugging: command not recognized</h2>
+
+<p>مثال:</p>
+
+<pre><code>'git' is not recognized...</code></pre>
+
+<p>
+هذا يعني غالبًا:
+</p>
+
+<ul>
+<li>الأداة غير مثبتة.</li>
+<li>أو PATH غير مضبوط.</li>
+<li>أو Terminal تحتاج إعادة فتح بعد التثبيت.</li>
+</ul>
+
+<h2>34. Terminal داخل مشروع MyTasks</h2>
+
+<p>
+افترض أن المشروع هنا:
+</p>
+
+<pre><code>D:\Mes_Projets\mytasks</code></pre>
+
+<p>Workflow جيد:</p>
+
+<pre><code>cd "D:\Mes_Projets\mytasks"
+pwd
+ls</code></pre>
+
+<p>ويجب أن ترى:</p>
+
+<pre><code>index.html
+style.css
+script.js</code></pre>
+
+<div class="success">
+إذا ظهر هذا، فأنت في المكان الصحيح.
+</div>
+
+<h2>35. تمرين عملي 1</h2>
+
+<div class="exercise">
+<p>أنشئ مجلدًا جديدًا اسمه:</p>
+<pre><code>terminal-practice</code></pre>
+
+<p>ثم:</p>
+<ol>
+<li>ادخل إليه.</li>
+<li>تحقق من Path.</li>
+<li>ارجع إلى المجلد الأب.</li>
+<li>ادخل إليه من جديد.</li>
+</ol>
+
+<p>استخدم فقط:</p>
+<pre><code>mkdir
+cd
+cd ..
+pwd
+ls</code></pre>
+</div>
+
+<h2>36. تمرين عملي 2</h2>
+
+<div class="exercise">
+<p>اذهب إلى مجلد مشروع MyTasks من Terminal، ثم نفذ:</p>
+<pre><code>pwd
+ls</code></pre>
+
+<p>واكتب لنفسك إجابة عن السؤالين:</p>
+<ul>
+<li>ما هو Path الحالي؟</li>
+<li>ما الملفات الموجودة؟</li>
+</ul>
+</div>
+
+<h2>37. تمرين متوسط</h2>
+
+<div class="exercise">
+<p>أنشئ هذا الهيكل:</p>
+<pre><code>practice-project/
+├── frontend/
+└── backend/</code></pre>
+
+<p>
+باستخدام <code>mkdir</code> و<code>cd</code> فقط.
+ثم تنقل بين المجلدين دون استعمال File Explorer.
+</p>
+</div>
+
+<h2>38. تحدٍّ</h2>
+
+<div class="exercise">
+<p>ابدأ من مجلد بعيد عن مشروعك، ثم حاول الوصول إلى MyTasks باستخدام Terminal فقط.</p>
+<p>بعد الوصول، تحقق من نفسك باستخدام:</p>
+<pre><code>pwd
+ls</code></pre>
+</div>
+
+<h2>39. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>ما وظيفة <code>pwd</code>؟</li>
+<li>ما وظيفة <code>ls</code>؟</li>
+<li>ما وظيفة <code>cd</code>؟</li>
+<li>ماذا يعني <code>cd ..</code>؟</li>
+<li>ماذا تعني النقطة <code>.</code> في <code>code .</code>؟</li>
+<li>كيف توقف Server يعمل في Terminal؟</li>
+<li>إذا لم يجد Python ملف main.py، ما أول شيئين تفحصهما؟</li>
+<li>لماذا يجب الحذر من أوامر الحذف التي يقترحها AI؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>يعرض المجلد الحالي.</li>
+<li>يعرض الملفات والمجلدات داخله.</li>
+<li>يغير المجلد الحالي.</li>
+<li>يرجع إلى المجلد الأب.</li>
+<li>تعني المجلد الحالي.</li>
+<li>عادة باستخدام Ctrl + C.</li>
+<li>المجلد الحالي عبر pwd، والملفات عبر ls.</li>
+<li>لأن بعضها قد يحذف ملفات أو مجلدات بشكل غير قابل للتراجع بسهولة.</li>
+</ol>
+</details>
+
+<h2>40. Prompt جيد لطلب أوامر Terminal من AI</h2>
+
+<div class="ai">
+<pre><code>I am a beginner on Windows using VS Code.
+
+I want to run this project.
+
+Before giving commands:
+1. Tell me which folder I should be in.
+2. Show me how to verify the current folder.
+3. Explain each command in one sentence.
+4. Avoid destructive commands.
+5. If a command deletes or overwrites files, warn me first.
+6. Give me one command at a time.</code></pre>
+</div>
+
+<h2>41. Prompt جيد عند ظهور خطأ</h2>
+
+<pre><code>I ran this command:
+
+[paste command]
+
+Current folder:
+[paste pwd output]
+
+Files in the folder:
+[paste ls output]
+
+Full terminal error:
+[paste full error]
+
+Please:
+1. Identify the likely cause.
+2. Tell me whether I am in the wrong folder.
+3. Give the smallest fix.
+4. Do not suggest deleting files unless necessary.</code></pre>
+
+<h2>42. مهمة مشروع MyTasks</h2>
+
+<div class="exercise">
+<p>افتح Terminal داخل VS Code، ثم نفذ هذا التسلسل بنفسك:</p>
+<pre><code>pwd
+ls</code></pre>
+
+<p>تأكد من وجود:</p>
+<pre><code>index.html
+style.css
+script.js</code></pre>
+
+<p>
+بعدها افتح Terminal جديدة وحاول الوصول إلى نفس المجلد باستخدام <code>cd</code> فقط.
+</p>
+</div>
+
+<h2>43. جسر إلى الدرس القادم</h2>
+
+<p>
+الآن تستطيع التحكم في موقع المشروع وتشغيل الأدوات من Terminal.
+الخطوة القادمة ستكون <strong>Git وGitHub</strong>:
+كيف نحفظ تاريخ المشروع وننشئ نقطة رجوع قبل أن نسمح لـAI بإجراء تعديلات كبيرة.
+</p>
+
+<h2>44. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>Terminal</strong> → واجهة نصية لتنفيذ الأوامر.<br>
+<strong>pwd</strong> → أين أنا؟<br>
+<strong>ls</strong> → ما الموجود هنا؟<br>
+<strong>cd</strong> → الانتقال بين المجلدات.<br>
+<strong>cd ..</strong> → الرجوع للمجلد الأب.<br>
+<strong>mkdir</strong> → إنشاء مجلد.<br>
+<strong>code .</strong> → فتح المجلد الحالي في VS Code إن كان الأمر متاحًا.<br>
+<strong>Ctrl + C</strong> → إيقاف برنامج أو Server يعمل.<br>
+<strong>PATH</strong> → الأماكن التي يبحث فيها النظام عن البرامج.<br>
+<strong>قاعدة الأمان:</strong> لا تنفذ أمر حذف لا تفهمه.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-3">الدرس السابق: JavaScript</a>
+<a class="nav-btn nav-next" href="#lesson-5">الدرس التالي: Git وGitHub</a>
+</div>
+</article>

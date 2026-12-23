@@ -1,0 +1,780 @@
+<article class="lesson" id="lesson-19">
+<h1>الدرس التاسع عشر: React من الصفر — بناء واجهة MyTasks بالمكوّنات والحالة</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> HTML وCSS وJavaScript وDOM وEvents وArrays وObjects وFunctions وTerminal وGit.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم لماذا نستخدم React في الواجهات الأكبر.</li>
+<li>إنشاء مشروع React باستخدام Vite.</li>
+<li>فهم <code>main.jsx</code> و<code>App.jsx</code>.</li>
+<li>إنشاء Components وفهم JSX.</li>
+<li>تمرير البيانات باستخدام Props.</li>
+<li>استخدام <code>useState</code> لإدارة State.</li>
+<li>التعامل مع Events وForms.</li>
+<li>بناء Controlled Input.</li>
+<li>عرض Lists باستخدام <code>map()</code> و<code>key</code>.</li>
+<li>إضافة Task وحذفها وتغيير حالتها دون تعديل State مباشرة.</li>
+<li>فهم أن React State ليست Database.</li>
+<li>تقسيم MyTasks إلى Components واضحة.</li>
+<li>Debugging لأخطاء React الأساسية ومراجعة كود AI.</li>
+</ul>
+</div>
+
+<h2>1. لماذا React؟</h2>
+<p>في JavaScript العادية كنا نعدل DOM يدويًا باستخدام <code>querySelector</code> و<code>createElement</code> و<code>appendChild</code>. هذا مناسب للمشاريع الصغيرة، لكن كلما كبرت الواجهة يصبح الحفاظ على التزامن بين البيانات والواجهة أصعب.</p>
+<div class="flow">State changes → React re-renders UI</div>
+<div class="checkpoint">في React لا يكون هدفك الأساسي «غيّر DOM»، بل «غيّر State»، وReact تحدّث الواجهة.</div>
+
+<h2>2. ما هي React؟</h2>
+<p>React مكتبة لبناء User Interfaces من Components. Component يمكن أن تكون Button أو Task Item أو Form أو صفحة كاملة.</p>
+
+<h2>3. لماذا Vite؟</h2>
+<p>Create React App لم تعد الطريقة الموصى بها للمشاريع الجديدة. لتعلم React محليًا سنستخدم Vite كأداة Build وDevelopment Server.</p>
+
+<h2>4. تحقق من Node وnpm</h2>
+<pre><code>node --version
+npm --version</code></pre>
+<p>إذا لم تعمل الأوامر، فـNode.js غير مثبتة أو ليست في PATH. وإذا أعطتك Vite تحذير Version، اتبع المتطلبات التي تعرضها الأداة الحالية.</p>
+
+<h2>5. إنشاء المشروع</h2>
+<pre><code>npm create vite@latest mytasks-react -- --template react
+cd mytasks-react
+npm install
+npm run dev</code></pre>
+<p>افتح Local URL التي تعرضها Terminal. لإيقاف Development Server استخدم <code>Ctrl + C</code>.</p>
+
+<h2>6. بنية المشروع</h2>
+<pre><code>mytasks-react/
+├── node_modules/
+├── public/
+├── src/
+│   ├── App.jsx
+│   └── main.jsx
+├── index.html
+├── package.json
+└── vite.config.js</code></pre>
+<div class="danger">لا تعدّل <code>node_modules</code> يدويًا ولا ترفعها عادة إلى Git.</div>
+
+<h2>7. main.jsx وApp.jsx</h2>
+<div class="flow">main.jsx → renders App → Browser</div>
+<p><code>main.jsx</code> هي Entry Point، بينما <code>App.jsx</code> تمثل Component الرئيسية في البداية.</p>
+
+<h2>8. أول Component</h2>
+<pre><code>function App() {
+  return (
+    &lt;h1&gt;MyTasks&lt;/h1&gt;
+  )
+}
+
+export default App</code></pre>
+<p>Component هي JavaScript Function تعيد JSX.</p>
+
+<h2>9. أسماء Components</h2>
+<p>اسم Component يبدأ بحرف كبير:</p>
+<pre><code>TaskItem
+TaskForm
+Header</code></pre>
+
+<h2>10. ما هي JSX؟</h2>
+<p>JSX تسمح بكتابة Markup يشبه HTML داخل JavaScript، لكنها ليست HTML حرفيًا.</p>
+<pre><code>function Greeting() {
+  const name = "Sara"
+
+  return (
+    &lt;h1&gt;Hello {name}&lt;/h1&gt;
+  )
+}</code></pre>
+
+<h2>11. قواعد JSX الأساسية</h2>
+<ul>
+<li>نستخدم <code>className</code> بدل <code>class</code>.</li>
+<li>Tags مثل <code>&lt;input /&gt;</code> تُغلق ذاتيًا.</li>
+<li>يجب أن تعيد Component Parent واحدة أو Fragment.</li>
+<li>نكتب JavaScript داخل JSX بين <code>{ }</code>.</li>
+</ul>
+
+<h2>12. تقسيم الواجهة إلى Components</h2>
+<pre><code>App
+├── Header
+├── TaskForm
+└── TaskList
+    └── TaskItem</code></pre>
+<p>نقسم عندما يحسن ذلك الوضوح، لا لمجرد إنشاء ملفات كثيرة.</p>
+
+<h2>13. Props</h2>
+<p>Props بيانات تمررها Parent إلى Child:</p>
+<pre><code>&lt;TaskItem title="Learn React" /&gt;</code></pre>
+<p>ثم:</p>
+<pre><code>function TaskItem({ title }) {
+  return (
+    &lt;li&gt;{title}&lt;/li&gt;
+  )
+}</code></pre>
+
+<h2>14. Props ليست State</h2>
+<div class="flow">Props → تأتي من Parent<br>State → تملكها Component ويتم تحديثها</div>
+
+<h2>15. useState</h2>
+<pre><code>import { useState } from "react"
+
+const [count, setCount] =
+  useState(0)</code></pre>
+<p><code>count</code> هي القيمة الحالية، و<code>setCount</code> Function لتحديثها.</p>
+
+<h2>16. Event مع State</h2>
+<pre><code>function Counter() {
+  const [count, setCount] =
+    useState(0)
+
+  function handleClick() {
+    setCount(count + 1)
+  }
+
+  return (
+    &lt;button onClick={handleClick}&gt;
+      {count}
+    &lt;/button&gt;
+  )
+}</code></pre>
+<div class="warning">اكتب <code>onClick={handleClick}</code> وليس <code>onClick={handleClick()}</code> إذا كنت تريد التنفيذ عند Click.</div>
+
+<h2>17. State للمهام</h2>
+<pre><code>const [tasks, setTasks] =
+  useState([
+    {
+      id: 1,
+      title: "Learn React",
+      done: false
+    }
+  ])</code></pre>
+<div class="checkpoint">في هذا الدرس <code>tasks</code> داخل React State هي Source of Truth للواجهة فقط.</div>
+
+<h2>18. عرض List بـmap()</h2>
+<pre><code>&lt;ul&gt;
+  {tasks.map((task) =&gt; (
+    &lt;li key={task.id}&gt;
+      {task.title}
+    &lt;/li&gt;
+  ))}
+&lt;/ul&gt;</code></pre>
+<p><code>map()</code> تحول كل Task إلى عنصر UI.</p>
+
+<h2>19. لماذا key؟</h2>
+<p><code>key={task.id}</code> تساعد React على تتبع العنصر عند الإضافة والحذف والتغيير. إذا لديك ID ثابتة فلا تستخدم Array Index بلا داعٍ.</p>
+
+<h2>20. TaskList وTaskItem</h2>
+<pre><code>function TaskList({ tasks }) {
+  return (
+    &lt;ul&gt;
+      {tasks.map((task) =&gt; (
+        &lt;TaskItem
+          key={task.id}
+          task={task}
+        /&gt;
+      ))}
+    &lt;/ul&gt;
+  )
+}
+
+function TaskItem({ task }) {
+  return (
+    &lt;li&gt;{task.title}&lt;/li&gt;
+  )
+}</code></pre>
+
+<h2>21. Controlled Input</h2>
+<pre><code>const [title, setTitle] =
+  useState("")
+
+&lt;input
+  value={title}
+  onChange={(event) =&gt;
+    setTitle(event.target.value)
+  }
+/&gt;</code></pre>
+<div class="flow">User types → onChange → setTitle → State → Render</div>
+
+<h2>22. Form وpreventDefault()</h2>
+<pre><code>&lt;form onSubmit={handleSubmit}&gt;
+  &lt;input
+    value={title}
+    onChange={(event) =&gt;
+      setTitle(event.target.value)
+    }
+  /&gt;
+
+  &lt;button type="submit"&gt;
+    Add Task
+  &lt;/button&gt;
+&lt;/form&gt;</code></pre>
+<p>داخل <code>handleSubmit</code> نستخدم:</p>
+<pre><code>event.preventDefault()</code></pre>
+<p>حتى لا تعيد Form تحميل الصفحة بالطريقة التقليدية.</p>
+
+<h2>23. Validation قبل الإضافة</h2>
+<pre><code>const cleanTitle =
+  title.trim()
+
+if (!cleanTitle) {
+  return
+}</code></pre>
+
+<h2>24. إنشاء Task محلية</h2>
+<pre><code>const newTask = {
+  id: Date.now(),
+  title: cleanTitle,
+  done: false
+}</code></pre>
+<div class="note"><code>Date.now()</code> هنا ID تعليمية مؤقتة. عندما نربط FastAPI، SQLite ستعطينا ID الحقيقية.</div>
+
+<h2>25. لا تستخدم push لتحديث State</h2>
+<p>تجنب:</p>
+<pre><code>tasks.push(newTask)</code></pre>
+<p>واستخدم Array جديدة:</p>
+<pre><code>setTasks((currentTasks) =&gt; [
+  ...currentTasks,
+  newTask
+])</code></pre>
+
+<h2>26. handleSubmit كاملة</h2>
+<pre><code>function handleSubmit(event) {
+  event.preventDefault()
+
+  const cleanTitle =
+    title.trim()
+
+  if (!cleanTitle) {
+    return
+  }
+
+  const newTask = {
+    id: Date.now(),
+    title: cleanTitle,
+    done: false
+  }
+
+  setTasks((currentTasks) =&gt; [
+    ...currentTasks,
+    newTask
+  ])
+
+  setTitle("")
+}</code></pre>
+
+<h2>27. حذف Task</h2>
+<pre><code>function deleteTask(taskId) {
+  setTasks((currentTasks) =&gt;
+    currentTasks.filter(
+      (task) =&gt;
+        task.id !== taskId
+    )
+  )
+}</code></pre>
+
+<h2>28. تمرير Handler إلى Child</h2>
+<pre><code>&lt;TaskItem
+  task={task}
+  onDelete={deleteTask}
+/&gt;</code></pre>
+<p>وفي TaskItem:</p>
+<pre><code>&lt;button
+  onClick={() =&gt;
+    onDelete(task.id)
+  }
+&gt;
+  Delete
+&lt;/button&gt;</code></pre>
+
+<h2>29. Toggle Complete</h2>
+<pre><code>function toggleTask(taskId) {
+  setTasks((currentTasks) =&gt;
+    currentTasks.map((task) =&gt; {
+      if (task.id !== taskId) {
+        return task
+      }
+
+      return {
+        ...task,
+        done: !task.done
+      }
+    })
+  )
+}</code></pre>
+<div class="checkpoint">لا تعدّل Object داخل State مباشرة؛ أنشئ Object جديدة عند التغيير.</div>
+
+<h2>30. Conditional Rendering</h2>
+<pre><code>&lt;span&gt;
+  {task.done
+    ? "Completed"
+    : "Pending"}
+&lt;/span&gt;</code></pre>
+
+<h2>31. Empty State</h2>
+<pre><code>{tasks.length === 0 ? (
+  &lt;p&gt;No tasks yet.&lt;/p&gt;
+) : (
+  &lt;TaskList
+    tasks={tasks}
+    onDelete={deleteTask}
+    onToggle={toggleTask}
+  /&gt;
+)}</code></pre>
+
+<h2>32. من يملك State؟</h2>
+<p>State يجب أن تعيش في أقرب Parent تحتاجها Components المشتركة. في MyTasks الحالية، من الطبيعي أن تملك <code>App</code> قائمة Tasks لأنها تنسق Form وList.</p>
+
+<h2>33. Single Source of Truth</h2>
+<div class="warning">لا تحتفظ بنفس قائمة Tasks في App وTaskList وTaskItem كل واحدة في State مستقلة، وإلا ستنشأ مشكلة تزامن.</div>
+
+<h2>34. App.jsx — نسخة متكاملة</h2>
+<pre><code>import { useState } from "react"
+
+
+function TaskItem({
+  task,
+  onDelete,
+  onToggle
+}) {
+  return (
+    &lt;li&gt;
+      &lt;button
+        type="button"
+        onClick={() =&gt;
+          onToggle(task.id)
+        }
+      &gt;
+        {task.done
+          ? "Undo"
+          : "Complete"}
+      &lt;/button&gt;
+
+      &lt;span&gt;{task.title}&lt;/span&gt;
+
+      &lt;button
+        type="button"
+        onClick={() =&gt;
+          onDelete(task.id)
+        }
+      &gt;
+        Delete
+      &lt;/button&gt;
+    &lt;/li&gt;
+  )
+}
+
+
+function TaskList({
+  tasks,
+  onDelete,
+  onToggle
+}) {
+  return (
+    &lt;ul&gt;
+      {tasks.map((task) =&gt; (
+        &lt;TaskItem
+          key={task.id}
+          task={task}
+          onDelete={onDelete}
+          onToggle={onToggle}
+        /&gt;
+      ))}
+    &lt;/ul&gt;
+  )
+}
+
+
+function App() {
+  const [title, setTitle] =
+    useState("")
+
+  const [tasks, setTasks] =
+    useState([
+      {
+        id: 1,
+        title: "Learn React",
+        done: false
+      }
+    ])
+
+  function handleSubmit(event) {
+    event.preventDefault()
+
+    const cleanTitle =
+      title.trim()
+
+    if (!cleanTitle) {
+      return
+    }
+
+    const newTask = {
+      id: Date.now(),
+      title: cleanTitle,
+      done: false
+    }
+
+    setTasks((currentTasks) =&gt; [
+      ...currentTasks,
+      newTask
+    ])
+
+    setTitle("")
+  }
+
+  function deleteTask(taskId) {
+    setTasks((currentTasks) =&gt;
+      currentTasks.filter(
+        (task) =&gt;
+          task.id !== taskId
+      )
+    )
+  }
+
+  function toggleTask(taskId) {
+    setTasks((currentTasks) =&gt;
+      currentTasks.map((task) =&gt; {
+        if (task.id !== taskId) {
+          return task
+        }
+
+        return {
+          ...task,
+          done: !task.done
+        }
+      })
+    )
+  }
+
+  return (
+    &lt;main&gt;
+      &lt;h1&gt;MyTasks&lt;/h1&gt;
+
+      &lt;form
+        onSubmit={handleSubmit}
+      &gt;
+        &lt;input
+          value={title}
+          onChange={(event) =&gt;
+            setTitle(
+              event.target.value
+            )
+          }
+          placeholder="New task"
+        /&gt;
+
+        &lt;button type="submit"&gt;
+          Add Task
+        &lt;/button&gt;
+      &lt;/form&gt;
+
+      {tasks.length === 0 ? (
+        &lt;p&gt;No tasks yet.&lt;/p&gt;
+      ) : (
+        &lt;TaskList
+          tasks={tasks}
+          onDelete={deleteTask}
+          onToggle={toggleTask}
+        /&gt;
+      )}
+    &lt;/main&gt;
+  )
+}
+
+
+export default App</code></pre>
+
+<h2>35. تقسيم الملفات بعد فهم Flow</h2>
+<pre><code>src/
+├── App.jsx
+├── main.jsx
+└── components/
+    ├── TaskForm.jsx
+    ├── TaskList.jsx
+    └── TaskItem.jsx</code></pre>
+<p>لا تقسّم المشروع إلى عشرات الملفات قبل أن تفهم تدفق البيانات.</p>
+
+<h2>36. Props Flow</h2>
+<div class="flow">App → tasks/handlers → TaskList → task/handlers → TaskItem</div>
+<p>البيانات تنزل عبر Props، والأحداث تعود عبر Functions.</p>
+
+<h2>37. React State ليست Database</h2>
+<p>إذا عملت Reload للصفحة، ستعود State إلى Initial Value. التخزين الدائم سيأتي من Backend + Database.</p>
+
+<table>
+<tr><th>React State</th><th>Backend/Database</th></tr>
+<tr><td>حالة الواجهة الحالية</td><td>تخزين دائم ومنطق مركزي</td></tr>
+<tr><td>على Client</td><td>على Server</td></tr>
+<tr><td>قد تختفي عند Reload</td><td>تبقى في Database</td></tr>
+</table>
+
+
+<h2>React لا تلغي CSS</h2>
+<p>أنشئ <code>src/styles/app.css</code>:</p>
+<pre><code>.app {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.task-form {
+  display: flex;
+  gap: 8px;
+}
+
+.task-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+}
+
+.error {
+  color: #b00020;
+}</code></pre>
+<p>ثم:</p><pre><code>import "./styles/app.css"</code></pre>
+<div class="note">React تنظّم Components وState، لكنها لا تستبدل HTML/CSS.</div>
+
+<h2>38. Debugging: شاشة فارغة</h2>
+<p>افتح Browser Console وابحث عن Syntax Error أو Import Error أو ReferenceError. لا تبدأ بحذف ملفات عشوائيًا.</p>
+
+<h2>39. Debugging: map is not a function</h2>
+<p>إذا كان <code>tasks.map(...)</code> يفشل، افحص:</p>
+<pre><code>console.log(tasks)
+console.log(
+  Array.isArray(tasks)
+)</code></pre>
+<p>قد تكون <code>tasks</code> ليست Array أصلًا.</p>
+
+<h2>40. Debugging: Input لا تتغير</h2>
+<p>إذا استخدمت <code>value={title}</code> ولم تضف <code>onChange</code> صحيحًا، ستبدو Input مقفلة.</p>
+
+<h2>41. Debugging: Infinite Re-render</h2>
+<p>لا تستدعِ Setter مباشرة أثناء كل Render:</p>
+<pre><code>function App() {
+  setTasks([])
+
+  return ...
+}</code></pre>
+<p>هذا يؤدي إلى Render ثم Update ثم Render بلا توقف.</p>
+
+<h2>42. Debugging: Event يعمل فورًا</h2>
+<p>سيئ:</p>
+<pre><code>onClick={deleteTask(task.id)}</code></pre>
+<p>صحيح عند الحاجة لتمرير Argument:</p>
+<pre><code>onClick={() =&gt;
+  deleteTask(task.id)
+}</code></pre>
+
+<h2>43. Debugging: State غريبة</h2>
+<p>افحص أربعة أشياء:</p>
+<ul>
+<li>هل عدلت Array أو Object مباشرة؟</li>
+<li>هل <code>key</code> ثابتة؟</li>
+<li>هل ID صحيحة؟</li>
+<li>هل نسخت نفس البيانات في أكثر من State؟</li>
+</ul>
+
+<h2>44. لا نحتاج Redux الآن</h2>
+<div class="warning">MyTasks الحالية لا تحتاج Redux أو Zustand أو React Query. <code>useState</code> وProps كافيتان.</div>
+
+<h2>45. لا نحتاج Router أو UI Framework الآن</h2>
+<p>لدينا صفحة واحدة، ويمكن استخدام CSS العادية. هدف الدرس فهم React نفسها.</p>
+
+<h2>46. ماذا تراجع في كود AI؟</h2>
+<div class="ai">
+<ul>
+<li>من يملك State؟</li>
+<li>ما Props لكل Component؟</li>
+<li>ما Events التي تعود إلى Parent؟</li>
+<li>هل توجد State مكررة؟</li>
+<li>هل يتم Mutation مباشرة؟</li>
+<li>هل أضيفت Library بلا حاجة؟</li>
+</ul>
+</div>
+
+<h2>47. Prompt جيد لاستخراج Component</h2>
+<pre><code>Context:
+I have a beginner React task app
+created with Vite.
+
+Goal:
+Extract TaskItem into its own component.
+
+Scope:
+- App.jsx
+- components/TaskItem.jsx
+
+Constraints:
+- do not change behavior
+- do not add libraries
+- keep tasks state in App
+- pass data through props
+- keep delete and toggle working
+
+After coding:
+explain the props flow
+and show the exact files changed.</code></pre>
+
+<h2>48. Prompt جيد لمراجعة State</h2>
+<pre><code>Review this React state logic.
+
+Check:
+1. who owns the state
+2. whether state is duplicated
+3. whether arrays/objects are mutated directly
+4. whether updates depend on previous state
+5. whether functional updates are safer
+6. whether any state is unnecessary
+
+Do not introduce Redux.</code></pre>
+
+<h2>49. Prompt Debugging React</h2>
+<pre><code>Expected:
+...
+
+Actual:
+...
+
+Browser console:
+[paste]
+
+Relevant component:
+[paste]
+
+Current props:
+[paste]
+
+Current state:
+[paste]
+
+Identify whether the bug is in:
+- props
+- state
+- event
+- rendering
+
+Suggest the smallest fix only.</code></pre>
+
+<h2>50. تمرين سهل</h2>
+<div class="exercise">
+أنشئ Component اسمها <code>Welcome</code> تستقبل Prop اسمها <code>name</code> وتعرض <code>Hello Sara</code>.
+</div>
+
+<h2>51. تمرين useState</h2>
+<div class="exercise">
+أنشئ Button تعرض <code>Like 0</code> وكل Click تزيد العدد بواحد.
+</div>
+
+<h2>52. تمرين Controlled Input</h2>
+<div class="exercise">
+أنشئ Input تعرض تحتها مباشرة: <code>You typed: ...</code> باستخدام State.
+</div>
+
+<h2>53. تمرين List</h2>
+<div class="exercise">
+أنشئ Array من 4 Skills واعرضها باستخدام <code>map()</code> مع <code>key</code> مناسبة.
+</div>
+
+<h2>54. تحدٍّ MyTasks</h2>
+<div class="exercise">
+أكمل MyTasks بحيث تستطيع:
+<ul>
+<li>إضافة Task.</li>
+<li>حذف Task.</li>
+<li>Toggle Completed.</li>
+<li>منع Title فارغة.</li>
+<li>عرض Empty State.</li>
+</ul>
+بدون Backend.
+</div>
+
+<h2>55. تحدٍّ Architecture</h2>
+<div class="exercise">
+قسّم المشروع إلى:
+<pre><code>src/
+├── App.jsx
+└── components/
+    ├── TaskForm.jsx
+    ├── TaskList.jsx
+    └── TaskItem.jsx</code></pre>
+واكتب قبل النقل: من يملك <code>tasks</code> ومن يملك <code>title</code> ومن يمرر Handlers.
+</div>
+
+<h2>56. اختبار ذاتي</h2>
+<ol class="quiz">
+<li>ما هي Component؟</li>
+<li>ما هي JSX؟</li>
+<li>ما الفرق بين Props وState؟</li>
+<li>ماذا تفعل useState؟</li>
+<li>ما معنى Controlled Input؟</li>
+<li>لماذا نستخدم key مع map؟</li>
+<li>لماذا لا نستخدم push لتحديث State مباشرة؟</li>
+<li>هل React State تخزين دائم؟</li>
+<li>لماذا لا نحتاج Redux الآن؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>جزء من UI يُكتب غالبًا كFunction ويعيد Markup.</li>
+<li>صيغة تسمح بكتابة Markup داخل JavaScript.</li>
+<li>Props تأتي من Parent، وState تملكها Component ويتم تحديثها.</li>
+<li>تنشئ State وSetter لتحديثها.</li>
+<li>Input مرتبطة بـState وتتحدث عبر Event.</li>
+<li>لمساعدة React على تتبع عناصر List بثبات.</li>
+<li>لأننا نريد إنشاء Array جديدة وإخبار React بالتغيير بوضوح.</li>
+<li>لا، ليست Database.</li>
+<li>لأن State الحالية بسيطة ويمكن إدارتها بـuseState وProps.</li>
+</ol>
+</details>
+
+<h2>57. مهمة المشروع</h2>
+<div class="exercise">
+<p>أنشئ مشروع <code>mytasks-react</code> باستخدام Vite React.</p>
+<p>الشروط:</p>
+<ul>
+<li>Components: TaskForm وTaskList وTaskItem.</li>
+<li>tasks State في App.</li>
+<li>Add وDelete وToggle.</li>
+<li>Validation للعنوان الفارغ.</li>
+<li>Empty State.</li>
+<li>لا Backend بعد.</li>
+<li>لا Redux.</li>
+<li>لا Router.</li>
+<li>لا UI Framework.</li>
+</ul>
+<p>بعد نجاحه:</p>
+<pre><code>git add .
+git commit -m "Build MyTasks React interface"</code></pre>
+</div>
+
+<h2>58. جسر إلى الدرس القادم</h2>
+<p>أصبح لدينا الآن واجهتان مستقلتان:</p>
+<div class="flow">React Frontend<br>FastAPI + SQLite Backend</div>
+<p>في الدرس القادم سنربطهما:</p>
+<div class="flow">React → fetch() → FastAPI → SQLite → JSON → React State → UI</div>
+<p>وسنتعلم <code>fetch</code> و<code>async/await</code> و<code>useEffect</code> وLoading وError وCORS وEnvironment Variables.</p>
+
+<h2>59. خلاصة الدرس</h2>
+<div class="summary">
+<strong>React</strong> → مكتبة لبناء UI من Components.<br>
+<strong>Vite</strong> → Build Tool وDevelopment Server.<br>
+<strong>Component</strong> → جزء مستقل من الواجهة.<br>
+<strong>JSX</strong> → Markup داخل JavaScript.<br>
+<strong>Props</strong> → بيانات من Parent إلى Child.<br>
+<strong>State</strong> → بيانات ديناميكية تملكها Component.<br>
+<strong>useState</strong> → Hook لإدارة State بسيطة.<br>
+<strong>Controlled Input</strong> → Input مرتبطة بـState.<br>
+<strong>map()</strong> → تحويل Data إلى UI.<br>
+<strong>key</strong> → هوية ثابتة لعناصر List.<br>
+<strong>Functional Update</strong> → تحديث State اعتمادًا على قيمتها السابقة.<br>
+<strong>قاعدة Vibe Coding:</strong> قبل قبول React Code من AI، حدد من يملك State وكيف تنتقل Props وكيف تعود Events.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-18">الدرس السابق: FastAPI + SQLite</a>
+<a class="nav-btn nav-next" href="#lesson-20">الدرس التالي: React + FastAPI</a>
+</div>
+</article>

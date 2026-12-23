@@ -1,0 +1,1391 @@
+<article class="lesson" id="lesson-22">
+<h1>الدرس الثاني والعشرون: Permissions وAuthorization — كل مستخدم يرى بياناته فقط</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> Authentication وJWT وCurrent User وFastAPI وSQLite.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>التمييز عمليًا بين Authentication وAuthorization.</li>
+<li>فهم مفهوم Ownership.</li>
+<li>ربط كل Task بالمستخدم الذي أنشأها عبر <code>user_id</code>.</li>
+<li>تعديل SQL Queries بحيث تعزل بيانات كل مستخدم.</li>
+<li>منع User A من قراءة أو تعديل أو حذف Task تخص User B.</li>
+<li>فهم متى نستخدم 401 ومتى 403 ومتى 404.</li>
+<li>تطبيق Authorization داخل Data Layer وHTTP Layer بشكل واضح.</li>
+<li>استخدام Current User في جميع Routes المحمية.</li>
+<li>إضافة Foreign Key بشكل مبسط.</li>
+<li>اختبار Cross-user access بشكل يدوي.</li>
+<li>مراجعة كود AI لمنع IDOR ومشاكل Ownership.</li>
+</ul>
+</div>
+
+<h2>1. Authentication وحدها لا تكفي</h2>
+
+<p>
+في الدرس السابق أصبح النظام يعرف:
+</p>
+
+<div class="flow">
+من أنت؟
+</div>
+
+<p>
+لكن لا يزال السؤال:
+</p>
+
+<div class="flow">
+هل يسمح لك بالوصول إلى هذه Task؟
+</div>
+
+<p>
+وهذا هو Authorization.
+</p>
+
+<h2>2. مثال بسيط</h2>
+
+<p>
+لدينا:
+</p>
+
+<pre><code>User A
+User B</code></pre>
+
+<p>
+وكل واحد لديه Tasks.
+</p>
+
+<p>
+يجب أن يحدث:
+</p>
+
+<pre><code>User A → يرى Tasks الخاصة به فقط
+User B → يرى Tasks الخاصة به فقط</code></pre>
+
+<div class="checkpoint">
+Authentication تثبت الهوية، Authorization تتحقق من السماح.
+</div>
+
+<h2>3. ما هو Ownership؟</h2>
+
+<p>
+Ownership تعني أن Resource تنتمي إلى User معينة.
+</p>
+
+<p>
+مثال:
+</p>
+
+<pre><code>task.user_id = 3</code></pre>
+
+<p>
+أي أن Task تخص المستخدم ذي id = 3.
+</p>
+
+
+<div class="warning"><strong>حدّث اختبار الدرس 18:</strong> الملف <code>tests/test_api_basic.py</code> كان صالحًا قبل Authentication. بعد الدرس 21 يحتاج تشغيله إلى <code>JWT_SECRET_KEY</code>، وبعد حماية Routes في هذا الدرس أصبح <code>GET /tasks</code> بدون Token يعيد 401 وليس 200. لا تترك Test فاشلة: احذفها، أو عدّلها لتثبت الحماية الجديدة:
+<pre><code>def test_tasks_requires_auth():
+    with TestClient(app) as client:
+        response = client.get(&quot;/tasks&quot;)
+
+    assert response.status_code == 401</code></pre>
+الاختبارات الكاملة مع Token وTest Database تأتي في الدرس 26.</div>
+
+<h2>قبل user_id: ماذا نفعل بقاعدة الدرس 18 الموجودة؟</h2>
+<div class="danger">إذا كانت <code>tasks.db</code> قديمة بدون <code>user_id</code>، فإن تغيير <code>CREATE TABLE IF NOT EXISTS</code> لن يضيف العمود. قد ترى <code>no such column: user_id</code>.</div>
+<p>لـDevelopment التعليمية فقط:</p>
+<ol><li>أوقف Server.</li><li>انسخ <code>tasks.db</code> إلى Backup مثل <code>tasks_before_ownership.db</code>.</li><li>تأكد أن البيانات تجريبية.</li><li>أنشئ Development DB جديدة بالـSchema التالية.</li></ol>
+<div class="warning">لا تحذف Production Database. البيانات المهمة تحتاج Migration Versioned وخطة Backup.</div>
+<h3>get_connection() مع Foreign Keys</h3>
+<pre><code>def get_connection():
+    connection = sqlite3.connect(
+        DB_PATH
+    )
+
+    connection.row_factory = sqlite3.Row
+
+    connection.execute(
+        "PRAGMA foreign_keys = ON"
+    )
+
+    return connection</code></pre>
+<p>نفعل Foreign Key enforcement صراحةً لكل Connection بدل الاعتماد على Default.</p>
+<h3>Schema الجديدة كاملة</h3>
+<pre><code>def create_tables():
+    connection = get_connection()
+
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER
+                PRIMARY KEY
+                AUTOINCREMENT,
+            username TEXT
+                NOT NULL
+                UNIQUE,
+            password_hash TEXT
+                NOT NULL
+        )
+        """
+    )
+
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS tasks (
+            id INTEGER
+                PRIMARY KEY
+                AUTOINCREMENT,
+            title TEXT
+                NOT NULL,
+            done INTEGER
+                NOT NULL
+                DEFAULT 0,
+            user_id INTEGER
+                NOT NULL,
+            FOREIGN KEY (user_id)
+                REFERENCES users(id)
+                ON DELETE CASCADE
+        )
+        """
+    )
+
+    connection.commit()
+    connection.close()</code></pre>
+<p>Users Table أولًا، ثم Tasks لأنها تشير إليها.</p>
+<h3>Migration أم Reset؟</h3>
+<p>Reset مناسب فقط لبيانات Development القابلة للرمي. إذا كانت Rows القديمة مهمة، تحتاج Migration تحدد كيف ستعطي كل Row قديمة Owner صحيحة قبل جعل <code>user_id</code> إلزامية.</p>
+<div class="checkpoint">Development Reset للتعلم؛ Migration للبيانات التي يجب الحفاظ عليها.</div>
+
+
+<h2>4. تعديل Table tasks</h2>
+
+<p>
+سنضيف Column:
+</p>
+
+<pre><code>user_id INTEGER NOT NULL</code></pre>
+
+<p>
+فتصبح Table مفاهيميًا:
+</p>
+
+<pre><code>tasks
+- id
+- title
+- done
+- user_id</code></pre>
+
+<h2>5. Foreign Key — مقدمة</h2>
+
+<p>
+يمكن ربط:
+</p>
+
+<pre><code>tasks.user_id
+→ users.id</code></pre>
+
+<p>
+وهذا يسمى Relationship.
+</p>
+
+<h2>6. Table جديدة من البداية</h2>
+
+<p>
+لو كنا ننشئ Database جديدة للتعلم:
+</p>
+
+<pre><code>CREATE TABLE tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    done INTEGER NOT NULL DEFAULT 0,
+    user_id INTEGER NOT NULL,
+    FOREIGN KEY (user_id)
+        REFERENCES users(id)
+)</code></pre>
+
+<div class="note">
+إذا كانت لديك Database موجودة بالفعل من الدروس السابقة، تعديل Schema يحتاج Migration حقيقية لاحقًا. للتعلم الآن يمكن إنشاء Database تجريبية جديدة.
+</div>
+
+<h2>7. لا نضع user_id من Frontend</h2>
+
+<div class="danger">
+لا تثق في أن Frontend ترسل <code>user_id</code> صحيحة. المستخدم يمكنه تعديل Request يدويًا.
+</div>
+
+<p>
+بدل:
+</p>
+
+<pre><code>{
+  "title": "Task",
+  "user_id": 5
+}</code></pre>
+
+<p>
+نستخرج User من Token:
+</p>
+
+<div class="flow">
+Bearer Token
+→ Current User
+→ current_user["id"]
+→ save as user_id
+</div>
+
+<h2>8. create_task مع user_id</h2>
+
+<p>في <code>database.py</code>:</p>
+
+<pre><code>def create_task(
+    title,
+    user_id
+):
+    connection = get_connection()
+
+    cursor = connection.execute(
+        """
+        INSERT INTO tasks (
+            title,
+            done,
+            user_id
+        )
+        VALUES (?, 0, ?)
+        """,
+        (
+            title,
+            user_id
+        )
+    )
+
+    connection.commit()
+
+    task_id = cursor.lastrowid
+
+    connection.close()
+
+    return get_task(
+        task_id,
+        user_id
+    )</code></pre>
+
+<h2>9. get_tasks تصبح خاصة بالمستخدم</h2>
+
+<pre><code>def get_tasks(user_id):
+    connection = get_connection()
+
+    rows = connection.execute(
+        """
+        SELECT
+            id,
+            title,
+            done,
+            user_id
+        FROM tasks
+        WHERE user_id = ?
+        ORDER BY id
+        """,
+        (user_id,)
+    ).fetchall()
+
+    connection.close()
+
+    return [
+        row_to_task(row)
+        for row in rows
+    ]</code></pre>
+
+<h2>10. لماذا WHERE user_id = ? مهمة؟</h2>
+
+<p>
+بدونها:
+</p>
+
+<pre><code>SELECT * FROM tasks</code></pre>
+
+<p>
+قد يعيد Tasks جميع المستخدمين.
+</p>
+
+<div class="warning">
+هذه ليست مجرد مشكلة UX؛ هذه مشكلة Authorization وتسريب بيانات.
+</div>
+
+<h2>11. get_task حسب owner</h2>
+
+<pre><code>def get_task(
+    task_id,
+    user_id
+):
+    connection = get_connection()
+
+    row = connection.execute(
+        """
+        SELECT
+            id,
+            title,
+            done,
+            user_id
+        FROM tasks
+        WHERE id = ?
+          AND user_id = ?
+        """,
+        (
+            task_id,
+            user_id
+        )
+    ).fetchone()
+
+    connection.close()
+
+    if row is None:
+        return None
+
+    return row_to_task(row)</code></pre>
+
+<h2>12. لماذا شرطين؟</h2>
+
+<pre><code>WHERE id = ?
+AND user_id = ?</code></pre>
+
+<p>
+لأن وجود Task بنفس id لا يكفي.
+يجب أن تكون أيضًا ملكًا للمستخدم الحالي.
+</p>
+
+<h2>13. update_task حسب owner</h2>
+
+<pre><code>def update_task(
+    task_id,
+    user_id,
+    title,
+    done
+):
+    connection = get_connection()
+
+    cursor = connection.execute(
+        """
+        UPDATE tasks
+        SET title = ?, done = ?
+        WHERE id = ?
+          AND user_id = ?
+        """,
+        (
+            title,
+            int(done),
+            task_id,
+            user_id
+        )
+    )
+
+    connection.commit()
+
+    updated = (
+        cursor.rowcount > 0
+    )
+
+    connection.close()
+
+    if not updated:
+        return None
+
+    return get_task(
+        task_id,
+        user_id
+    )</code></pre>
+
+<h2>14. delete_task حسب owner</h2>
+
+<pre><code>def delete_task(
+    task_id,
+    user_id
+):
+    connection = get_connection()
+
+    cursor = connection.execute(
+        """
+        DELETE FROM tasks
+        WHERE id = ?
+          AND user_id = ?
+        """,
+        (
+            task_id,
+            user_id
+        )
+    )
+
+    connection.commit()
+
+    deleted = (
+        cursor.rowcount > 0
+    )
+
+    connection.close()
+
+    return deleted</code></pre>
+
+<h2>15. Authorization داخل SQL نفسها</h2>
+
+<div class="success">
+أفضل من جلب Task أولًا ثم نسيان فحص owner. Query نفسها تستهدف id + user_id معًا.
+</div>
+
+<h2>16. Route GET /tasks</h2>
+
+<pre><code>@app.get("/tasks")
+def get_tasks(
+    current_user: Annotated[
+        dict,
+        Depends(
+            get_current_user
+        )
+    ]
+):
+    return database.get_tasks(
+        current_user["id"]
+    )</code></pre>
+
+<h2>17. Route POST /tasks</h2>
+
+<pre><code>@app.post(
+    "/tasks",
+    status_code=201
+)
+def create_task(
+    data: TaskCreate,
+    current_user: Annotated[
+        dict,
+        Depends(
+            get_current_user
+        )
+    ]
+):
+    title = data.title.strip()
+
+    if not title:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Title cannot be empty"
+            )
+        )
+
+    return database.create_task(
+        title,
+        current_user["id"]
+    )</code></pre>
+
+<h2>18. Route GET /tasks/{id}</h2>
+
+<pre><code>@app.get("/tasks/{task_id}")
+def get_task(
+    task_id: int,
+    current_user: Annotated[
+        dict,
+        Depends(
+            get_current_user
+        )
+    ]
+):
+    task = database.get_task(
+        task_id,
+        current_user["id"]
+    )
+
+    if task is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    return task</code></pre>
+
+<h2>19. لماذا 404 بدل 403 هنا؟</h2>
+
+<p>
+إذا User A طلبت Task تخص User B، يمكننا عمدًا إعادة:
+</p>
+
+<pre><code>404 Not Found</code></pre>
+
+<p>
+بدل كشف أن Resource موجودة لكن مملوكة لشخص آخر.
+</p>
+
+<div class="checkpoint">
+في Resources الخاصة، 404 غالبًا تمنع كشف وجود Resource لا يملك المستخدم حق رؤيتها.
+</div>
+
+<h2>20. متى نستخدم 403؟</h2>
+
+<p>
+403 مناسبة عندما:
+</p>
+
+<ul>
+<li>المستخدم معروف.</li>
+<li>Resource أو Action معروفة.</li>
+<li>لكن Permission غير مسموحة.</li>
+</ul>
+
+<p>
+مثال مستقبلي:
+</p>
+
+<pre><code>normal user tries admin endpoint
+→ 403</code></pre>
+
+<h2>21. 401 مقابل 403 مقابل 404</h2>
+
+<table>
+<tr><th>Code</th><th>المعنى</th></tr>
+<tr><td>401</td><td>لم تثبت هويتك أو Token غير صالحة.</td></tr>
+<tr><td>403</td><td>هويتك معروفة لكن العملية غير مسموحة.</td></tr>
+<tr><td>404</td><td>Resource غير موجودة أو لا نكشف وجودها لك.</td></tr>
+</table>
+
+<h2>22. PUT محمية</h2>
+
+<pre><code>@app.put("/tasks/{task_id}")
+def update_task(
+    task_id: int,
+    data: TaskUpdate,
+    current_user: Annotated[
+        dict,
+        Depends(
+            get_current_user
+        )
+    ]
+):
+    title = data.title.strip()
+
+    if not title:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Title cannot be empty"
+            )
+        )
+
+    task = database.update_task(
+        task_id,
+        current_user["id"],
+        title,
+        data.done
+    )
+
+    if task is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    return task</code></pre>
+
+<h2>23. DELETE محمية</h2>
+
+<pre><code>@app.delete("/tasks/{task_id}")
+def delete_task(
+    task_id: int,
+    current_user: Annotated[
+        dict,
+        Depends(
+            get_current_user
+        )
+    ]
+):
+    deleted = database.delete_task(
+        task_id,
+        current_user["id"]
+    )
+
+    if not deleted:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    return {
+        "message": "Task deleted"
+    }</code></pre>
+
+<h2>24. ماذا لو Frontend غيّرت id؟</h2>
+
+<p>
+المستخدم يمكنه يدويًا إرسال:
+</p>
+
+<pre><code>DELETE /tasks/200</code></pre>
+
+<p>
+لكن Backend لا تعتمد على Frontend.
+هي تضيف:
+</p>
+
+<pre><code>AND user_id = current_user["id"]</code></pre>
+
+<p>
+وبالتالي لا تحذف Task ليست له.
+</p>
+
+<h2>25. IDOR — مفهوم مهم</h2>
+
+<p>
+IDOR اختصار:
+</p>
+
+<pre><code>Insecure Direct Object Reference</code></pre>
+
+<p>
+تحدث عندما يغير المستخدم Identifier مثل:
+</p>
+
+<pre><code>/tasks/10
+→ /tasks/11</code></pre>
+
+<p>
+ويحصل على Resource لشخص آخر لأن Server لم تفحص Ownership.
+</p>
+
+<div class="danger">
+إخفاء زر من Frontend لا يمنع IDOR. الحماية يجب أن تكون في Backend.
+</div>
+
+<h2>26. مثال سيئ</h2>
+
+<pre><code>@app.get("/tasks/{task_id}")
+def get_task(task_id: int):
+    return database.get_task_by_id(
+        task_id
+    )</code></pre>
+
+<p>
+إذا لم نتحقق من owner، أي User يمكنها تجربة IDs أخرى.
+</p>
+
+<h2>27. مثال صحيح</h2>
+
+<pre><code>database.get_task(
+    task_id,
+    current_user["id"]
+)</code></pre>
+
+<h2>28. row_to_task هل تعيد user_id؟</h2>
+
+<p>
+يمكن إرجاعها، لكن Frontend لا تحتاجها دائمًا.
+</p>
+
+<p>
+يمكن إبقاء Response بسيطة:
+</p>
+
+<pre><code>{
+  "id": 1,
+  "title": "Learn Auth",
+  "done": false
+}</code></pre>
+
+<p>
+وDatabase تعرف Owner داخليًا.
+</p>
+
+<h2>29. هل user_id Secret؟</h2>
+
+<p>
+ليست Secret عادة، لكن لا تحتاج كشفها إذا لم تضف قيمة للClient.
+</p>
+
+<h2>30. كل Route الخاصة بالTasks يجب أن تكون محمية</h2>
+
+<p>
+إذا نسيت حماية Route واحدة مثل:
+</p>
+
+<pre><code>GET /tasks</code></pre>
+
+<p>
+قد تصبح نقطة تسريب.
+</p>
+
+<h2>31. Dependency موحدة للمستخدم الحالي</h2>
+
+<p>
+وجود:
+</p>
+
+<pre><code>Depends(
+    get_current_user
+)</code></pre>
+
+<p>
+في كل Route الخاصة يجعل القاعدة واضحة.
+</p>
+
+<h2>32. لا تكرر فك JWT يدويًا في كل Route</h2>
+
+<p>
+سيئ:
+</p>
+
+<pre><code>token = ...
+jwt.decode(...)
+find user...
+</code></pre>
+
+<p>
+داخل كل Endpoint.
+</p>
+
+<p>
+الأفضل Dependency واحدة:
+</p>
+
+<pre><code>get_current_user</code></pre>
+
+<h2>33. Authorization ليست Filter في Frontend</h2>
+
+<p>
+سيئ:
+</p>
+
+<pre><code>const myTasks =
+  allTasks.filter(
+    task =&gt;
+      task.user_id === currentUser.id
+  )</code></pre>
+
+<p>
+إذا Backend أرسلت جميع Tasks أصلًا، فقد حدث التسريب بالفعل.
+</p>
+
+<div class="danger">
+Backend يجب أن ترسل فقط ما يسمح للمستخدم برؤيته.
+</div>
+
+<h2>34. Test مع User A وUser B</h2>
+
+<p>
+أنشئ:
+</p>
+
+<pre><code>user_a
+user_b</code></pre>
+
+<p>
+وسجل الدخول لكل واحد للحصول على Token منفصلة.
+</p>
+
+<h2>35. User A تنشئ Task</h2>
+
+<pre><code>POST /tasks
+Authorization: Bearer TOKEN_A
+
+{
+  "title": "Task A"
+}</code></pre>
+
+<h2>36. User B تنشئ Task</h2>
+
+<pre><code>POST /tasks
+Authorization: Bearer TOKEN_B
+
+{
+  "title": "Task B"
+}</code></pre>
+
+<h2>37. GET /tasks لكل مستخدم</h2>
+
+<p>
+Token A يجب أن ترى:
+</p>
+
+<pre><code>[
+  {
+    "title": "Task A"
+  }
+]</code></pre>
+
+<p>
+Token B يجب أن ترى:
+</p>
+
+<pre><code>[
+  {
+    "title": "Task B"
+  }
+]</code></pre>
+
+<h2>38. اختبار Cross-user GET</h2>
+
+<p>
+إذا Task A لها id = 1:
+</p>
+
+<pre><code>GET /tasks/1
+Authorization: Bearer TOKEN_B</code></pre>
+
+<p>
+المتوقع:
+</p>
+
+<pre><code>404</code></pre>
+
+<h2>39. اختبار Cross-user PUT</h2>
+
+<p>
+User B تحاول تعديل Task A:
+</p>
+
+<pre><code>PUT /tasks/1
+Authorization: Bearer TOKEN_B</code></pre>
+
+<p>
+المتوقع:
+</p>
+
+<pre><code>404</code></pre>
+
+<h2>40. اختبار Cross-user DELETE</h2>
+
+<p>
+User B تحاول حذف Task A:
+</p>
+
+<pre><code>DELETE /tasks/1
+Authorization: Bearer TOKEN_B</code></pre>
+
+<p>
+المتوقع:
+</p>
+
+<pre><code>404</code></pre>
+
+<h2>41. أهم Test في هذا الدرس</h2>
+
+<div class="checkpoint">
+لا يكفي اختبار أن المستخدم يستطيع الوصول إلى بياناته. يجب اختبار أنه <strong>لا يستطيع</strong> الوصول إلى بيانات غيره.
+</div>
+
+<h2>42. Principle of Least Privilege</h2>
+
+<p>
+مبدأ مهم:
+</p>
+
+<pre><code>Give only the permissions needed.</code></pre>
+
+<p>
+MyTasks User تحتاج:
+</p>
+
+<ul>
+<li>قراءة Tasks الخاصة بها.</li>
+<li>إنشاء Tasks لها.</li>
+<li>تعديل Tasks الخاصة بها.</li>
+<li>حذف Tasks الخاصة بها.</li>
+</ul>
+
+<p>
+ولا تحتاج الوصول إلى جميع المستخدمين.
+</p>
+
+<h2>43. Roles — مقدمة</h2>
+
+<p>
+قد نضيف لاحقًا:
+</p>
+
+<pre><code>role = "admin"
+role = "user"</code></pre>
+
+<p>
+لكن Ownership هي Permission الأساسية الآن.
+</p>
+
+<h2>44. لماذا لا نضيف Admin الآن؟</h2>
+
+<p>
+حتى لا نخلط:
+</p>
+
+<ul>
+<li>Ownership.</li>
+<li>Roles.</li>
+<li>Permissions.</li>
+<li>Policies.</li>
+</ul>
+
+<p>
+نثبت الأساس أولًا.
+</p>
+
+<h2>45. Data Layer أم HTTP Layer؟</h2>
+
+<p>
+لدينا نوعان من المسؤولية:
+</p>
+
+<table>
+<tr><th>الطبقة</th><th>المهمة</th></tr>
+<tr><td>Data Layer</td><td>تقييد Query بـuser_id.</td></tr>
+<tr><td>HTTP Layer</td><td>تحويل Missing/Forbidden إلى Status مناسبة.</td></tr>
+</table>
+
+<h2>46. Defense in Depth</h2>
+
+<p>
+كل طبقة تساعد:
+</p>
+
+<div class="flow">
+Token
+→ Current User
+→ Route protected
+→ SQL filtered by user_id
+</div>
+
+<p>
+لا تعتمد على خطوة واحدة فقط.
+</p>
+
+<h2>47. لا تثق في user_id من JSON</h2>
+
+<p>حتى لو Model تحتوي:</p>
+
+<pre><code>user_id: int</code></pre>
+
+<p>
+لا تستخدمها لتحديد Owner.
+</p>
+
+<p>
+Owner تأتي من:
+</p>
+
+<pre><code>current_user["id"]</code></pre>
+
+<h2>48. تعديل React بعد Authorization</h2>
+
+<p>
+React الآن يجب أن ترسل Token مع Requests المحمية:
+</p>
+
+<pre><code>Authorization:
+Bearer TOKEN</code></pre>
+
+<p>
+مثال:
+</p>
+
+<pre><code>fetch(
+  `${API_URL}/tasks`,
+  {
+    headers: {
+      Authorization:
+        `Bearer ${token}`
+    }
+  }
+)</code></pre>
+
+<h2>49. Helper للHeaders</h2>
+
+<pre><code>function authHeaders(token) {
+  return {
+    Authorization:
+      `Bearer ${token}`
+  }
+}</code></pre>
+
+<p>
+ولـPOST JSON:
+</p>
+
+<pre><code>{
+  ...authHeaders(token),
+  "Content-Type":
+    "application/json"
+}</code></pre>
+
+<h2>50. لا ترسل user_id من React</h2>
+
+<p>
+Frontend ترسل:
+</p>
+
+<pre><code>{
+  "title": "My task"
+}</code></pre>
+
+<p>
+Backend هي التي تضيف Owner من Current User.
+</p>
+
+<h2>51. ماذا يحدث عند 401 في React؟</h2>
+
+<p>
+يمكن أن تعني:
+</p>
+
+<ul>
+<li>Token مفقودة.</li>
+<li>Token منتهية.</li>
+<li>Token غير صالحة.</li>
+</ul>
+
+<p>
+وعادة تحتاج UI لإعادة المستخدم إلى Login أو طلب مصادقة جديدة حسب Architecture.
+</p>
+
+<h2>52. ماذا عن 403 في React؟</h2>
+
+<p>
+تعني أن User معروفة لكن Action غير مسموحة.
+</p>
+
+<p>
+يمكن عرض:
+</p>
+
+<pre><code>You do not have permission
+to perform this action.</code></pre>
+
+<h2>53. لا تخفِ Security Error فقط</h2>
+
+<p>
+لا تفعل:
+</p>
+
+<pre><code>catch {
+  return
+}</code></pre>
+
+<p>
+بل تعامل مع Status بوضوح.
+</p>
+
+<h2>54. Debugging Authorization</h2>
+
+<p>
+إذا User A ترى Task B:
+</p>
+
+<ol>
+<li>افحص SQL Query.</li>
+<li>هل فيها <code>WHERE user_id = ?</code>؟</li>
+<li>هل تمرر <code>current_user["id"]</code>؟</li>
+<li>هل Route محمية بـ<code>get_current_user</code>؟</li>
+</ol>
+
+<h2>55. Debugging 404 غريبة</h2>
+
+<p>
+إذا Owner الحقيقية لا تستطيع الوصول إلى Task:
+</p>
+
+<ul>
+<li>افحص user_id المخزنة في Row.</li>
+<li>افحص current_user id.</li>
+<li>افحص Parameters ترتيبها صحيح.</li>
+</ul>
+
+<h2>56. Debugging Token صحيحة لكن User غير موجودة</h2>
+
+<p>
+قد تكون User حُذفت بعد إصدار Token.
+</p>
+
+<p>
+<code>get_current_user</code> يجب أن يعيد 401 إذا لم تعد User موجودة.
+</p>
+
+<h2>57. Security: لا تستخدم Client-side owner check فقط</h2>
+
+<div class="danger">
+أي Check في React يمكن تجاوزها بإرسال Request يدويًا. Authorization الحقيقية يجب أن تكون في Backend.
+</div>
+
+<h2>58. Security: لا تعتمد على ID عشوائية</h2>
+
+<p>
+حتى لو IDs صعبة التخمين، لا تعتبر ذلك Permission.
+</p>
+
+<p>
+الحماية:
+</p>
+
+<pre><code>resource.owner_id
+==
+current_user.id</code></pre>
+
+<h2>59. Security: لا تستخدم username من Request كOwner</h2>
+
+<p>سيئ:</p>
+
+<pre><code>POST /tasks?username=alice</code></pre>
+
+<p>
+ثم تصدق أن صاحب Request هو Alice.
+</p>
+
+<p>
+الهوية تأتي من Token verified.
+</p>
+
+<h2>60. Security: Mass Assignment</h2>
+
+<p>
+لا تجعل Client تتحكم في Fields حساسة مثل:
+</p>
+
+<pre><code>user_id
+role
+is_admin</code></pre>
+
+<p>
+إذا لم تكن جزءًا مقصودًا من API Contract.
+</p>
+
+<h2>61. Response Models</h2>
+
+<p>
+يمكن لاحقًا استخدام Pydantic Response Models حتى نضمن أن Fields الحساسة لا تخرج بالخطأ.
+</p>
+
+<p>
+مثلاً Task Public Model لا تحتاج:
+</p>
+
+<pre><code>user_id</code></pre>
+
+<p>
+إذا Frontend لا تحتاجها.
+</p>
+
+<h2>62. Prompt جيد لإضافة Ownership</h2>
+
+<pre><code>Context:
+I have FastAPI + SQLite authentication.
+get_current_user returns:
+{id, username}
+
+Goal:
+Make every task belong to one user.
+
+Requirements:
+- add user_id ownership to tasks
+- derive owner from current_user only
+- never trust user_id from client input
+- filter every SELECT by user_id
+- filter UPDATE and DELETE by task_id + user_id
+- cross-user access must fail
+- keep public task response unchanged if possible
+
+Constraints:
+- no roles yet
+- no admin endpoints
+- no ORM
+- do not move authorization to frontend
+
+Before coding:
+show every query that must change.</code></pre>
+
+<h2>63. Prompt لمراجعة IDOR</h2>
+
+<pre><code>Review these task endpoints for IDOR.
+
+For each:
+GET /tasks
+GET /tasks/{id}
+POST /tasks
+PUT /tasks/{id}
+DELETE /tasks/{id}
+
+Check:
+1. current user is required
+2. owner id comes from verified identity
+3. SQL is filtered by user_id
+4. another user's id cannot be used
+5. client cannot assign ownership
+
+Report any endpoint that leaks cross-user data.</code></pre>
+
+<h2>64. Prompt Debugging Cross-user Bug</h2>
+
+<pre><code>User B can access User A's task.
+
+Current user B id:
+[paste non-sensitive id]
+
+Task owner id:
+[paste]
+
+Route:
+[paste]
+
+Database query:
+[paste]
+
+Trace:
+token → current_user → route → SQL parameters
+
+Find where ownership validation is missing.
+Suggest the smallest safe fix.</code></pre>
+
+<h2>65. تمرين سهل</h2>
+
+<div class="exercise">
+عدل <code>get_tasks()</code> لتستقبل <code>user_id</code> وتعيد فقط Rows الخاصة بها.
+</div>
+
+<h2>66. تمرين POST</h2>
+
+<div class="exercise">
+اجعل <code>POST /tasks</code> تستخدم <code>current_user["id"]</code> كOwner، ولا تقبل <code>user_id</code> من JSON.
+</div>
+
+<h2>67. تمرين Cross-user GET</h2>
+
+<div class="exercise">
+أنشئ مستخدمين وTask لكل واحد، ثم تأكد أن Token المستخدم الثاني لا تستطيع قراءة Task الأول.
+</div>
+
+<h2>68. تمرين Cross-user DELETE</h2>
+
+<div class="exercise">
+حاول حذف Task مستخدم آخر بواسطة id صحيحة. يجب أن تفشل العملية ولا تتغير Database.
+</div>
+
+<h2>69. تحدٍّ</h2>
+
+<div class="exercise">
+نفذ Ownership على CRUD كاملة:
+<pre><code>GET
+GET by id
+POST
+PUT
+DELETE</code></pre>
+ثم اكتب جدول اختبار من 10 حالات يتضمن حالات السماح والمنع.
+</div>
+
+<h2>70. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>ما الفرق بين Authentication وAuthorization؟</li>
+<li>ما هو Ownership؟</li>
+<li>من أين يجب أن تأتي user_id عند إنشاء Task؟</li>
+<li>لماذا نستخدم WHERE id = ? AND user_id = ؟</li>
+<li>ما هو IDOR؟</li>
+<li>لماذا لا تكفي حماية Frontend؟</li>
+<li>متى نستخدم 401؟</li>
+<li>متى قد نستخدم 403؟</li>
+<li>لماذا نعيد 404 أحيانًا عند Resource تخص مستخدمًا آخر؟</li>
+<li>ما معنى Least Privilege؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>Authentication تثبت الهوية، Authorization تتحقق من السماح.</li>
+<li>ربط Resource بصاحب محدد.</li>
+<li>من Current User المستخرجة من Token verified.</li>
+<li>حتى تكون العملية على Resource المطلوبة وصاحبها الصحيح معًا.</li>
+<li>ثغرة تسمح بالوصول إلى Object آخر بمجرد تغيير Identifier.</li>
+<li>لأن Client يمكن تجاوزها وإرسال Requests مباشرة.</li>
+<li>عندما الهوية غير مثبتة أو Token غير صالحة.</li>
+<li>عندما الهوية معروفة لكن Permission غير مسموحة.</li>
+<li>حتى لا نكشف وجود Resource خاصة لا يحق له معرفتها.</li>
+<li>إعطاء أقل صلاحيات يحتاجها المستخدم فقط.</li>
+</ol>
+</details>
+
+<h2>71. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>حوّل MyTasks إلى تطبيق متعدد المستخدمين فعليًا.</p>
+
+<p><strong>Database:</strong></p>
+<ul>
+<li>كل Task تحتوي <code>user_id</code>.</li>
+<li>ربط منطقي بـ<code>users.id</code>.</li>
+</ul>
+
+<p><strong>Backend:</strong></p>
+<ul>
+<li>كل Task Route محمية.</li>
+<li>GET تعرض Tasks الخاصة بالمستخدم فقط.</li>
+<li>POST تربط Task بالمستخدم الحالي.</li>
+<li>GET/PUT/DELETE حسب <code>task_id + user_id</code>.</li>
+<li>Cross-user access لا تنجح.</li>
+</ul>
+
+<p><strong>Tests:</strong></p>
+<ul>
+<li>User A لا ترى Tasks User B.</li>
+<li>User A لا تعدل Tasks User B.</li>
+<li>User A لا تحذف Tasks User B.</li>
+<li>User بدون Token → 401.</li>
+<li>User صحيحة + Resource خاصة بغيرها → 404 حسب Contract الحالية.</li>
+</ul>
+
+<p>بعد النجاح:</p>
+
+<pre><code>git add .
+git diff --staged
+git commit -m "Add task ownership and authorization"</code></pre>
+</div>
+
+<h2>72. جسر إلى الدرس القادم</h2>
+
+<p>
+لدينا الآن:
+</p>
+
+<div class="flow">
+Authentication
++
+Ownership Authorization
+</div>
+
+<p>
+لكن Security أوسع من ذلك.
+</p>
+
+<p>
+في الدرس القادم سنتعلم:
+</p>
+
+<pre><code>Security fundamentals
+Secrets
+XSS
+SQL injection
+CORS
+HTTPS
+CSRF concept
+Rate limiting concept
+Input validation
+Security headers
+Dependency risks
+Logging
+Error disclosure
+</code></pre>
+
+<h2>73. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>Authorization</strong> → التحقق مما يسمح للمستخدم فعله.<br>
+<strong>Ownership</strong> → ربط Resource بصاحبها.<br>
+<strong>user_id</strong> → هوية Owner داخل Data Model.<br>
+<strong>IDOR</strong> → الوصول غير الآمن إلى Resource بتغيير Identifier.<br>
+<strong>401</strong> → الهوية غير مثبتة.<br>
+<strong>403</strong> → الهوية معروفة لكن Permission مرفوضة.<br>
+<strong>404</strong> → Resource غير موجودة أو لا نكشفها للمستخدم الحالي.<br>
+<strong>Least Privilege</strong> → أقل صلاحيات لازمة فقط.<br>
+<strong>قاعدة Vibe Coding:</strong> لا تقبل أي CRUD متعددة المستخدمين من AI قبل اختبار Cross-user access صراحةً.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-21">الدرس السابق: Authentication</a>
+<a class="nav-btn nav-next" href="#lesson-23">الدرس التالي: Security Fundamentals</a>
+</div>
+</article>

@@ -1,0 +1,593 @@
+<article class="lesson" id="lesson-2">
+<h1>الدرس الثاني: HTML وCSS — بناء واجهة Web صحيحة من الصفر</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> فهم Frontend من الدرس الأول.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>إنشاء صفحة HTML صحيحة ببنية واضحة.</li>
+<li>فهم Tags وAttributes وSemantic HTML.</li>
+<li>ربط CSS خارجية بالصفحة.</li>
+<li>استعمال Selectors وClasses وBox Model.</li>
+<li>إنشاء Layout بسيط باستخدام Flexbox.</li>
+<li>جعل الصفحة مناسبة للهاتف بشكل أولي.</li>
+<li>تشخيص أخطاء HTML/CSS الشائعة.</li>
+<li>مراجعة كود واجهة أنشأه AI بدل قبوله كما هو.</li>
+</ul>
+</div>
+
+<h2>1. ما الذي سنبنيه؟</h2>
+<p>
+سننشئ أول نسخة Frontend من مشروع <strong>MyTasks</strong>.
+لن تعمل الأزرار بعد؛ هدفنا اليوم هو بناء Structure وStyle بشكل صحيح.
+</p>
+
+<div class="flow">HTML → Structure & Content | CSS → Appearance & Layout</div>
+
+<h2>2. HTML ليست لغة برمجة تقليدية</h2>
+<p>
+HTML اختصار لـ:
+</p>
+<pre><code>HyperText Markup Language</code></pre>
+<p>
+وظيفتها وصف معنى وبنية المحتوى. المتصفح يقرأ Tags ويبني منها الصفحة.
+</p>
+
+<h2>3. أول Document صحيح</h2>
+<pre><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+  &lt;meta charset="UTF-8"&gt;
+  &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+  &lt;title&gt;MyTasks&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+
+  &lt;h1&gt;MyTasks&lt;/h1&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+
+<h3>شرح العناصر</h3>
+<table>
+<tr><th>العنصر</th><th>الوظيفة</th></tr>
+<tr><td><code>&lt;!DOCTYPE html&gt;</code></td><td>يحدد HTML حديثة.</td></tr>
+<tr><td><code>&lt;html lang="en"&gt;</code></td><td>العنصر الجذري ولغة الصفحة.</td></tr>
+<tr><td><code>&lt;meta charset="UTF-8"&gt;</code></td><td>ترميز يدعم العربية واللغات المختلفة.</td></tr>
+<tr><td><code>viewport</code></td><td>مهم لعرض جيد على الهاتف.</td></tr>
+<tr><td><code>&lt;title&gt;</code></td><td>اسم تبويب المتصفح.</td></tr>
+<tr><td><code>&lt;body&gt;</code></td><td>المحتوى المرئي.</td></tr>
+</table>
+
+<h2>4. Tags وElements وAttributes</h2>
+<p>مثال:</p>
+<pre><code>&lt;input type="text" placeholder="Enter a task"&gt;</code></pre>
+<p>
+<strong>input</strong> هو Tag، بينما <code>type</code> و<code>placeholder</code> Attributes.
+</p>
+
+<h2>5. عناصر مهمة سنستخدمها</h2>
+<pre><code>&lt;h1&gt;Main title&lt;/h1&gt;
+&lt;h2&gt;Section title&lt;/h2&gt;
+&lt;p&gt;Paragraph&lt;/p&gt;
+&lt;button&gt;Add&lt;/button&gt;
+&lt;input type="text"&gt;
+&lt;ul&gt;
+  &lt;li&gt;Task 1&lt;/li&gt;
+&lt;/ul&gt;
+&lt;a href="https://example.com"&gt;Link&lt;/a&gt;</code></pre>
+
+<h2>6. Semantic HTML — اكتب معنى وليس شكلًا فقط</h2>
+<p>
+بدل استخدام <code>div</code> لكل شيء، توجد Tags ذات معنى:
+</p>
+<pre><code>&lt;header&gt;
+&lt;main&gt;
+&lt;section&gt;
+&lt;form&gt;
+&lt;footer&gt;</code></pre>
+
+<p>مثال:</p>
+<pre><code>&lt;main&gt;
+  &lt;section&gt;
+    &lt;h2&gt;Add a task&lt;/h2&gt;
+  &lt;/section&gt;
+
+  &lt;section&gt;
+    &lt;h2&gt;Tasks&lt;/h2&gt;
+  &lt;/section&gt;
+&lt;/main&gt;</code></pre>
+
+<div class="success">
+Semantic HTML تجعل الكود أوضح، وتحسن Accessibility، وتسهل على AI والمطورين فهم بنية الصفحة.
+</div>
+
+<h2>7. Form: الطريقة الصحيحة لجمع Input</h2>
+<pre><code>&lt;form&gt;
+  &lt;label for="task-title"&gt;Task title&lt;/label&gt;
+
+  &lt;input
+    id="task-title"
+    name="title"
+    type="text"
+    placeholder="Enter a task"
+  &gt;
+
+  &lt;button type="submit"&gt;Add Task&lt;/button&gt;
+&lt;/form&gt;</code></pre>
+
+<p>
+وجود <code>label</code> أفضل من الاعتماد على Placeholder فقط، خصوصًا من ناحية Accessibility.
+</p>
+
+<h2>8. id وclass: ما الفرق؟</h2>
+<p><strong>class</strong> يمكن استعمالها على عدة عناصر:</p>
+<pre><code>&lt;li class="task-item"&gt;Task 1&lt;/li&gt;
+&lt;li class="task-item"&gt;Task 2&lt;/li&gt;</code></pre>
+
+<p><strong>id</strong> يفضل أن يكون فريدًا داخل الصفحة:</p>
+<pre><code>&lt;input id="task-title"&gt;</code></pre>
+
+<h2>9. CSS: أين نكتبها؟</h2>
+<p>سنستخدم ملفًا منفصلًا:</p>
+<pre><code>style.css</code></pre>
+<p>ونربطه داخل <code>head</code>:</p>
+<pre><code>&lt;link rel="stylesheet" href="style.css"&gt;</code></pre>
+
+<h2>10. قاعدة CSS</h2>
+<pre><code>.task-item {
+  padding: 12px;
+  border: 1px solid #dddddd;
+}</code></pre>
+
+<ul>
+<li><code>.task-item</code> → Selector.</li>
+<li><code>padding</code> → Property.</li>
+<li><code>12px</code> → Value.</li>
+</ul>
+
+<h2>11. أنواع Selectors الأساسية</h2>
+<pre><code>h1 {
+  color: navy;
+}
+
+.task-item {
+  padding: 12px;
+}
+
+#task-title {
+  border: 1px solid gray;
+}</code></pre>
+
+<table>
+<tr><th>Selector</th><th>المعنى</th></tr>
+<tr><td><code>h1</code></td><td>كل عناصر h1</td></tr>
+<tr><td><code>.task-item</code></td><td>كل عنصر لديه class بهذا الاسم</td></tr>
+<tr><td><code>#task-title</code></td><td>العنصر صاحب id المحدد</td></tr>
+</table>
+
+<h2>12. Box Model بوضوح</h2>
+<div class="flow">Margin → Border → Padding → Content</div>
+
+<p>مثال:</p>
+<pre><code>.card {
+  margin: 20px;
+  border: 1px solid #dddddd;
+  padding: 16px;
+}</code></pre>
+
+<p>
+إذا كان العنصر «ملتصقًا» بالمحتوى من الداخل، فغالبًا تحتاج Padding.
+إذا كان قريبًا جدًا من العناصر الأخرى من الخارج، فغالبًا تحتاج Margin أو Gap.
+</p>
+
+<h2>13. width وmax-width ولماذا max-width مفيدة؟</h2>
+<pre><code>.container {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}</code></pre>
+
+<p>
+هذا يسمح للصفحة أن تصغر على الهاتف، لكنها لا تتمدد أكثر من اللازم على شاشة كبيرة.
+</p>
+
+<h2>14. Flexbox — أول Layout حقيقي</h2>
+<p>نريد Input وزرًا في صف واحد:</p>
+<pre><code>.task-form {
+  display: flex;
+  gap: 10px;
+}
+
+.task-form input {
+  flex: 1;
+}</code></pre>
+
+<p>
+<code>display: flex</code> يجعل العناصر الأبناء مرنة داخل Container.
+<code>gap</code> يضيف مسافة بينها.
+<code>flex: 1</code> يجعل Input يأخذ المساحة المتبقية.
+</p>
+
+<h2>15. تصميم زر واضح</h2>
+<pre><code>button {
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #1d4ed8;
+}</code></pre>
+
+<p>
+<code>:hover</code> مثال على Pseudo-class تطبق Style عند مرور المؤشر.
+</p>
+
+<h2>16. Responsive Design بشكل أولي</h2>
+<p>
+على الهاتف قد يكون صف Input + Button ضيقًا. نستخدم Media Query:
+</p>
+<pre><code>@media (max-width: 600px) {
+  .task-form {
+    flex-direction: column;
+  }
+}</code></pre>
+
+<div class="checkpoint">
+هذه أول خطوة نحو Responsive Design: نفس الصفحة تتكيف مع حجم الشاشة.
+</div>
+
+<h2>17. Accessibility مبكرًا</h2>
+<p>أشياء بسيطة لكنها مهمة:</p>
+<ul>
+<li>استخدم <code>label</code> مع Inputs.</li>
+<li>استخدم <code>button</code> للزر بدل div قابل للنقر.</li>
+<li>أضف <code>alt</code> للصور.</li>
+<li>حافظ على Contrast جيد للألوان.</li>
+<li>لا تجعل اللون وحده وسيلة شرح الحالة.</li>
+</ul>
+
+<h2>18. مشروع MyTasks — HTML كاملة</h2>
+<pre><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="en"&gt;
+
+&lt;head&gt;
+  &lt;meta charset="UTF-8"&gt;
+  &lt;meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+  &gt;
+
+  &lt;title&gt;MyTasks&lt;/title&gt;
+
+  &lt;link
+    rel="stylesheet"
+    href="style.css"
+  &gt;
+&lt;/head&gt;
+
+&lt;body&gt;
+
+  &lt;main class="app"&gt;
+
+    &lt;header class="app-header"&gt;
+      &lt;h1&gt;MyTasks&lt;/h1&gt;
+      &lt;p&gt;Simple task manager&lt;/p&gt;
+    &lt;/header&gt;
+
+    &lt;section class="card"&gt;
+      &lt;h2&gt;Add a task&lt;/h2&gt;
+
+      &lt;form class="task-form"&gt;
+
+        &lt;div class="field"&gt;
+          &lt;label for="task-title"&gt;
+            Task title
+          &lt;/label&gt;
+
+          &lt;input
+            id="task-title"
+            name="title"
+            type="text"
+            placeholder="Example: Learn JavaScript"
+          &gt;
+        &lt;/div&gt;
+
+        &lt;button type="submit"&gt;
+          Add Task
+        &lt;/button&gt;
+
+      &lt;/form&gt;
+    &lt;/section&gt;
+
+    &lt;section class="card"&gt;
+      &lt;h2&gt;Tasks&lt;/h2&gt;
+
+      &lt;ul class="task-list"&gt;
+
+        &lt;li class="task-item"&gt;
+          &lt;span&gt;Learn HTML&lt;/span&gt;
+          &lt;button type="button"&gt;Delete&lt;/button&gt;
+        &lt;/li&gt;
+
+        &lt;li class="task-item"&gt;
+          &lt;span&gt;Learn CSS&lt;/span&gt;
+          &lt;button type="button"&gt;Delete&lt;/button&gt;
+        &lt;/li&gt;
+
+      &lt;/ul&gt;
+    &lt;/section&gt;
+
+  &lt;/main&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+
+<h2>19. مشروع MyTasks — CSS كاملة</h2>
+<pre><code>* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f4f7fb;
+  color: #1f2937;
+}
+
+.app {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 30px 16px;
+}
+
+.app-header {
+  margin-bottom: 20px;
+}
+
+.app-header h1 {
+  margin-bottom: 4px;
+  color: #0f3d63;
+}
+
+.app-header p {
+  margin-top: 0;
+  color: #6b7280;
+}
+
+.card {
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+.task-form {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+}
+
+.field {
+  flex: 1;
+}
+
+label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: bold;
+}
+
+input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+
+button {
+  padding: 10px 14px;
+  border: none;
+  border-radius: 8px;
+  background: #2563eb;
+  color: white;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #1d4ed8;
+}
+
+.task-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.task-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.task-item:last-child {
+  border-bottom: none;
+}
+
+@media (max-width: 600px) {
+  .task-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}</code></pre>
+
+<h2>20. شغّل الصفحة</h2>
+<ol class="steps">
+<li>أنشئ مجلد <code>mytasks</code>.</li>
+<li>أنشئ <code>index.html</code>.</li>
+<li>أنشئ <code>style.css</code>.</li>
+<li>ألصق الأكواد في الملفات الصحيحة.</li>
+<li>افتح <code>index.html</code> في Browser.</li>
+</ol>
+
+<h2>21. ماذا يجب أن ترى؟</h2>
+<ul>
+<li>عنوان MyTasks.</li>
+<li>بطاقة إضافة مهمة.</li>
+<li>Input وزر Add Task.</li>
+<li>بطاقة تحتوي مهمتين.</li>
+<li>على الهاتف يتحول Form إلى عمود.</li>
+</ul>
+
+<h2>22. لماذا الأزرار لا تعمل؟</h2>
+<p>
+لأن HTML وCSS تصفان الصفحة وشكلها فقط.
+لم نضف Logic بعد.
+</p>
+<div class="flow">HTML → Structure | CSS → Style | JavaScript → Behavior</div>
+
+<h2>23. Debugging: CSS لا تظهر</h2>
+<p>افحص بالترتيب:</p>
+<ol>
+<li>هل اسم الملف فعلًا <code>style.css</code>؟</li>
+<li>هل <code>href="style.css"</code> صحيح؟</li>
+<li>هل الملفان في نفس المجلد؟</li>
+<li>هل هناك خطأ إملائي في Selector؟</li>
+<li>افتح DevTools → Elements → Styles.</li>
+</ol>
+
+<h2>24. Debugging: لماذا Style لا تطبق على Class؟</h2>
+<p>HTML:</p>
+<pre><code>&lt;div class="card"&gt;</code></pre>
+<p>CSS الصحيحة:</p>
+<pre><code>.card {
+  padding: 20px;
+}</code></pre>
+<p>وجود النقطة مهم لأننا نستهدف Class.</p>
+
+<h2>25. Debugging: الصفحة جيدة على الحاسوب وسيئة على الهاتف</h2>
+<p>افحص:</p>
+<ul>
+<li>وجود Meta Viewport.</li>
+<li>وجود Width ثابتة كبيرة مثل <code>width: 1000px</code>.</li>
+<li>استعمال <code>max-width</code> بدل Width ثابتة عند الحاجة.</li>
+<li>إضافة Media Query للعناصر التي تحتاج إعادة ترتيب.</li>
+</ul>
+
+<h2>26. AI: Prompt لإنشاء واجهة دون تعقيد زائد</h2>
+<div class="ai">
+<pre><code>I am a beginner.
+
+Create a simple responsive task manager interface.
+
+Files:
+- index.html
+- style.css
+
+Requirements:
+- Use semantic HTML.
+- Use labels for inputs.
+- Use plain CSS only.
+- Use Flexbox where useful.
+- Add one mobile media query.
+- Do not use Bootstrap, Tailwind, React, or JavaScript.
+- Keep class names simple.
+- Explain the important selectors after the code.</code></pre>
+</div>
+
+<h2>27. AI: Prompt لمراجعة كود موجود</h2>
+<pre><code>Review my HTML and CSS as a beginner.
+
+Do not rewrite everything.
+
+Check:
+1. Semantic HTML.
+2. Accessibility.
+3. Broken selectors.
+4. Unnecessary CSS.
+5. Mobile responsiveness.
+6. Duplicate styles.
+
+Then suggest the smallest changes only.</code></pre>
+
+<h2>28. متى ترفض اقتراح AI؟</h2>
+<div class="warning">
+إذا طلبت صفحة بسيطة واقترح AI Tailwind + Bootstrap + React + مكتبات UI كلها معًا، ارفض ذلك واطلب حلًا بـHTML/CSS فقط. الهدف الآن التعلم، لا زيادة التعقيد.
+</div>
+
+<h2>29. تمرين سهل</h2>
+<div class="exercise">
+غيّر ألوان MyTasks، وعدّل Border Radius، واجعل زر Add Task أعرض قليلًا. لا تغير HTML.
+</div>
+
+<h2>30. تمرين متوسط</h2>
+<div class="exercise">
+أضف Section جديدة باسم <strong>Completed Tasks</strong> بنفس أسلوب البطاقات، واستخدم Class مشتركة بدل نسخ CSS جديدة.
+</div>
+
+<h2>31. تحدٍّ</h2>
+<div class="exercise">
+أنشئ نسخة ثانية من الواجهة باللغة العربية مع <code>dir="rtl"</code>، وتأكد أن Layout تبقى واضحة على الهاتف.
+</div>
+
+<h2>32. اختبار ذاتي</h2>
+<ol class="quiz">
+<li>ما الفرق بين class وid؟</li>
+<li>ما فائدة <code>max-width</code>؟</li>
+<li>ماذا تفعل <code>display: flex</code>؟</li>
+<li>ما الفرق بين Margin وPadding؟</li>
+<li>لماذا نستخدم <code>label</code>؟</li>
+<li>هل CSS تجعل زر Add Task ينفذ إضافة فعلية؟</li>
+</ol>
+
+<details class="details"><summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>Class قابلة لإعادة الاستخدام على عدة عناصر، وid يفترض أن يحدد عنصرًا فريدًا.</li>
+<li>تمنع العنصر من التمدد أكثر من حد معين مع السماح له بالتصغير.</li>
+<li>تنظم العناصر الأبناء في Layout مرن.</li>
+<li>Padding داخل العنصر، Margin خارجه.</li>
+<li>لربط وصف واضح بحقل الإدخال وتحسين Accessibility.</li>
+<li>لا. نحتاج JavaScript أو منطقًا آخر.</li>
+</ol>
+</details>
+
+<h2>33. مهمة مشروع MyTasks</h2>
+<div class="exercise">
+<p>أنشئ بنفسك النسخة النهائية للواجهة بدون نسخ الكود حرفيًا:</p>
+<ul>
+<li>Header.</li>
+<li>Form لإضافة Task.</li>
+<li>Task List.</li>
+<li>زر Delete شكلي فقط.</li>
+<li>Responsive على الهاتف.</li>
+</ul>
+<p>بعدها قارن نسختك مع المثال وأصلح الفروقات التي تفهمها فقط.</p>
+</div>
+
+<h2>34. خلاصة الدرس</h2>
+<div class="summary">
+<strong>HTML</strong> → بنية ومعنى المحتوى.<br>
+<strong>Semantic HTML</strong> → Tags ذات معنى واضح.<br>
+<strong>Attributes</strong> → خصائص إضافية للعناصر.<br>
+<strong>CSS</strong> → التصميم والـLayout.<br>
+<strong>Selectors</strong> → تحدد العناصر المستهدفة.<br>
+<strong>Box Model</strong> → Content + Padding + Border + Margin.<br>
+<strong>Flexbox</strong> → Layout مرن.<br>
+<strong>Media Query</strong> → تكييف التصميم مع حجم الشاشة.<br>
+<strong>Accessibility</strong> → جعل الواجهة أوضح وأسهل للاستخدام للجميع.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-1">الدرس السابق: Architecture</a>
+<a class="nav-btn nav-next" href="#lesson-3">الدرس التالي: JavaScript</a>
+</div>
+</article>

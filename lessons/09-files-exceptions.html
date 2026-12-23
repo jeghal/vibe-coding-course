@@ -1,0 +1,1039 @@
+<article class="lesson" id="lesson-9">
+<h1>الدرس التاسع: Files وExceptions في Python — حفظ البيانات والتعامل مع الأخطاء</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> Functions وModules وLists وDictionaries وConditions.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم لماذا نحتاج Files بدل الاعتماد على الذاكرة فقط.</li>
+<li>فتح ملف وقراءته وكتابته.</li>
+<li>فهم أوضاع الفتح <code>r</code> و<code>w</code> و<code>a</code>.</li>
+<li>استخدام <code>with open(...)</code> بالطريقة الموصى بها.</li>
+<li>قراءة الملف كاملًا أو سطرًا بسطر.</li>
+<li>حفظ بيانات MyTasks داخل ملف نصي بسيط.</li>
+<li>فهم معنى Exception.</li>
+<li>استخدام <code>try</code> و<code>except</code> و<code>else</code> و<code>finally</code>.</li>
+<li>التعامل مع <code>FileNotFoundError</code> و<code>ValueError</code>.</li>
+<li>فهم لماذا لا يجب إخفاء الأخطاء باستخدام <code>except: pass</code>.</li>
+<li>قراءة Traceback بشكل أولي.</li>
+<li>مراجعة كود AI الذي يتعامل مع Files وExceptions بأمان.</li>
+</ul>
+</div>
+
+<h2>1. المشكلة الحالية: البيانات تختفي</h2>
+
+<p>
+في الدروس السابقة، كانت Tasks مخزنة داخل List في الذاكرة:
+</p>
+
+<pre><code>tasks = [
+    {
+        "id": 1,
+        "title": "Learn Python",
+        "done": False
+    }
+]</code></pre>
+
+<p>
+لكن عندما ينتهي البرنامج، تختفي البيانات.
+</p>
+
+<div class="flow">
+RAM / Memory → مؤقتة
+<br>
+File / Database → تخزين دائم
+</div>
+
+<p>
+قبل الوصول إلى Database، سنتعلم أبسط شكل للتخزين الدائم: Files.
+</p>
+
+<h2>2. إنشاء ملف نصي</h2>
+
+<p>
+يمكن لـPython إنشاء ملف وكتابة نص بداخله:
+</p>
+
+<pre><code>file = open("notes.txt", "w")
+
+file.write("Hello Python")
+
+file.close()</code></pre>
+
+<p>
+هنا:
+</p>
+
+<ul>
+<li><code>"notes.txt"</code> → اسم الملف.</li>
+<li><code>"w"</code> → وضع الكتابة.</li>
+<li><code>write()</code> → كتابة نص.</li>
+<li><code>close()</code> → إغلاق الملف.</li>
+</ul>
+
+<h2>3. لماذا نغلق الملف؟</h2>
+
+<p>
+إغلاق الملف مهم لأنه:
+</p>
+
+<ul>
+<li>يضمن حفظ البيانات.</li>
+<li>يحرر Resource مستخدمة من النظام.</li>
+<li>يقلل مشاكل الوصول إلى الملف لاحقًا.</li>
+</ul>
+
+<h2>4. الطريقة الأفضل: with open()</h2>
+
+<p>
+بدل:
+</p>
+
+<pre><code>file = open("notes.txt", "w")
+file.write("Hello")
+file.close()</code></pre>
+
+<p>
+استخدم:
+</p>
+
+<pre><code>with open("notes.txt", "w") as file:
+    file.write("Hello")</code></pre>
+
+<p>
+عند الخروج من Block، Python تغلق الملف تلقائيًا.
+</p>
+
+<div class="success">
+<strong>قاعدة:</strong> للمبتدئ ولأغلب الحالات، استخدم <code>with open(...)</code>.
+</div>
+
+<h2>5. أوضاع فتح الملفات</h2>
+
+<table>
+<tr><th>Mode</th><th>المعنى</th><th>ملاحظة</th></tr>
+<tr><td><code>r</code></td><td>Read</td><td>قراءة ملف موجود.</td></tr>
+<tr><td><code>w</code></td><td>Write</td><td>يكتب من البداية وقد يمسح المحتوى السابق.</td></tr>
+<tr><td><code>a</code></td><td>Append</td><td>يضيف في نهاية الملف دون مسح السابق.</td></tr>
+</table>
+
+<h2>6. خطر وضع w</h2>
+
+<p>
+هذا:
+</p>
+
+<pre><code>with open("notes.txt", "w") as file:
+    file.write("New text")</code></pre>
+
+<p>
+قد يستبدل المحتوى القديم.
+</p>
+
+<div class="warning">
+إذا كنت تريد الإضافة بدل الاستبدال، استخدم <code>a</code> وليس <code>w</code>.
+</div>
+
+<h2>7. Append</h2>
+
+<pre><code>with open("notes.txt", "a") as file:
+    file.write("New line")</code></pre>
+
+<p>
+لكن إذا أردت سطرًا جديدًا فعليًا:
+</p>
+
+<pre><code>with open("notes.txt", "a") as file:
+    file.write("New line\n")</code></pre>
+
+<h2>8. ما هي \n؟</h2>
+
+<p>
+تمثل New Line.
+</p>
+
+<pre><code>text = "Line 1\nLine 2"
+
+print(text)</code></pre>
+
+<p>النتيجة:</p>
+
+<pre><code>Line 1
+Line 2</code></pre>
+
+<h2>9. قراءة ملف كامل</h2>
+
+<pre><code>with open("notes.txt", "r") as file:
+    content = file.read()
+
+print(content)</code></pre>
+
+<p>
+<code>read()</code> تقرأ الملف كاملًا كنص.
+</p>
+
+<h2>10. قراءة سطر بسطر</h2>
+
+<pre><code>with open("notes.txt", "r") as file:
+    for line in file:
+        print(line)</code></pre>
+
+<p>
+هذه الطريقة مفيدة عندما يكون الملف كبيرًا أو نريد معالجة كل سطر.
+</p>
+
+<h2>11. strip() مع الأسطر</h2>
+
+<p>
+كل Line قد تحتوي على <code>\n</code> في نهايتها.
+لذلك نستخدم:
+</p>
+
+<pre><code>with open("notes.txt", "r") as file:
+    for line in file:
+        print(line.strip())</code></pre>
+
+<h2>12. مشروع بسيط: حفظ Tasks كسطور</h2>
+
+<p>
+سنكتب كل Task كسطر:
+</p>
+
+<pre><code>Learn Python
+Learn FastAPI
+Build API</code></pre>
+
+<p>Function للحفظ:</p>
+
+<pre><code>def save_task(title):
+    with open("tasks.txt", "a") as file:
+        file.write(title + "\n")</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>save_task("Learn Python")
+save_task("Learn FastAPI")</code></pre>
+
+<h2>13. Function لقراءة Tasks</h2>
+
+<pre><code>def load_tasks():
+    tasks = []
+
+    with open("tasks.txt", "r") as file:
+        for line in file:
+            tasks.append(line.strip())
+
+    return tasks</code></pre>
+
+<p>ثم:</p>
+
+<pre><code>tasks = load_tasks()
+
+print(tasks)</code></pre>
+
+<h2>14. المشكلة: ماذا لو الملف غير موجود؟</h2>
+
+<p>
+إذا نفذت:
+</p>
+
+<pre><code>with open("tasks.txt", "r") as file:
+    ...</code></pre>
+
+<p>
+والملف غير موجود، سيحدث:
+</p>
+
+<pre><code>FileNotFoundError</code></pre>
+
+<p>
+وهنا نحتاج Exceptions.
+</p>
+
+<h2>15. ما هي Exception؟</h2>
+
+<p>
+Exception هي مشكلة تحدث أثناء تشغيل البرنامج.
+</p>
+
+<p>أمثلة:</p>
+
+<ul>
+<li>ملف غير موجود.</li>
+<li>قسمة على صفر.</li>
+<li>تحويل نص غير رقمي إلى int.</li>
+<li>الوصول إلى Key غير موجود.</li>
+</ul>
+
+<h2>16. مثال ZeroDivisionError</h2>
+
+<pre><code>result = 10 / 0</code></pre>
+
+<p>
+سيوقف البرنامج ويظهر Error.
+</p>
+
+<h2>17. try / except</h2>
+
+<pre><code>try:
+    result = 10 / 0
+except ZeroDivisionError:
+    print("Cannot divide by zero")</code></pre>
+
+<p>
+Python تحاول تنفيذ Block داخل <code>try</code>.
+إذا وقع الخطأ المحدد، تنفذ <code>except</code>.
+</p>
+
+<h2>18. التعامل مع FileNotFoundError</h2>
+
+<pre><code>try:
+    with open("tasks.txt", "r") as file:
+        content = file.read()
+
+except FileNotFoundError:
+    print("File not found")</code></pre>
+
+<h2>19. تحسين load_tasks()</h2>
+
+<pre><code>def load_tasks():
+    tasks = []
+
+    try:
+        with open("tasks.txt", "r") as file:
+            for line in file:
+                tasks.append(line.strip())
+
+    except FileNotFoundError:
+        return []
+
+    return tasks</code></pre>
+
+<p>
+إذا لم يوجد الملف، نعتبر أنه لا توجد Tasks بعد ونرجع List فارغة.
+</p>
+
+<h2>20. لماذا هذا أفضل؟</h2>
+
+<p>
+بدل أن ينهار البرنامج في أول تشغيل لأن الملف غير موجود، يبدأ طبيعيًا بـ:
+</p>
+
+<pre><code>[]</code></pre>
+
+<h2>21. ValueError</h2>
+
+<p>
+مثال:
+</p>
+
+<pre><code>age = int("hello")</code></pre>
+
+<p>
+لا يمكن تحويل <code>"hello"</code> إلى Integer.
+</p>
+
+<p>
+سيظهر:
+</p>
+
+<pre><code>ValueError</code></pre>
+
+<h2>22. التعامل مع Input رقمية</h2>
+
+<pre><code>try:
+    age = int(input("Enter your age: "))
+    print(age)
+
+except ValueError:
+    print("Please enter a valid number")</code></pre>
+
+<h2>23. except محددة أفضل من except عامة</h2>
+
+<p>أفضل:</p>
+
+<pre><code>except ValueError:
+    print("Invalid number")</code></pre>
+
+<p>من:</p>
+
+<pre><code>except:
+    print("Something went wrong")</code></pre>
+
+<p>
+لأن الثانية تخفي نوع الخطأ الحقيقي.
+</p>
+
+<div class="warning">
+لا تستخدم <code>except:</code> بشكل واسع إلا إذا فهمت لماذا تحتاجه.
+</div>
+
+<h2>24. أخطر نمط: except: pass</h2>
+
+<pre><code>try:
+    do_something()
+except:
+    pass</code></pre>
+
+<p>
+هذا يعني: إذا حدث أي خطأ، تجاهله تمامًا.
+</p>
+
+<div class="danger">
+هذا قد يخفي Bugs حقيقية ويجعل البرنامج يبدو كأنه يعمل بينما هو يفشل بصمت.
+</div>
+
+<h2>25. else مع try</h2>
+
+<pre><code>try:
+    age = int(input("Age: "))
+
+except ValueError:
+    print("Invalid age")
+
+else:
+    print("Valid age:", age)</code></pre>
+
+<p>
+<code>else</code> تعمل إذا لم تحدث Exception.
+</p>
+
+<h2>26. finally</h2>
+
+<pre><code>try:
+    print("Trying")
+
+except Exception:
+    print("Error")
+
+finally:
+    print("Always runs")</code></pre>
+
+<p>
+<code>finally</code> تعمل سواء حدث خطأ أم لا.
+</p>
+
+<h2>27. متى يفيد finally؟</h2>
+
+<p>
+يفيد في Cleanup مثل:
+</p>
+
+<ul>
+<li>إغلاق اتصال.</li>
+<li>تحرير Resource.</li>
+<li>تنفيذ خطوة يجب أن تحدث دائمًا.</li>
+</ul>
+
+<p>
+مع Files، <code>with open()</code> تغنينا غالبًا عن إغلاق الملف يدويًا.
+</p>
+
+<h2>28. Exception Object</h2>
+
+<p>
+يمكن قراءة رسالة الخطأ:
+</p>
+
+<pre><code>try:
+    number = int("hello")
+
+except ValueError as error:
+    print(error)</code></pre>
+
+<p>
+المتغير <code>error</code> يحتوي تفاصيل Exception.
+</p>
+
+<h2>29. قراءة Traceback</h2>
+
+<p>
+عندما ينهار برنامج Python، لا تقرأ الرسالة من الأعلى فقط.
+ابدأ غالبًا من السطر الأخير.
+</p>
+
+<p>مثال:</p>
+
+<pre><code>Traceback (most recent call last):
+  File "main.py", line 8, in &lt;module&gt;
+    age = int("hello")
+
+ValueError: invalid literal for int()</code></pre>
+
+<p>اقرأ:</p>
+
+<ol>
+<li><strong>نوع الخطأ:</strong> ValueError.</li>
+<li><strong>الرسالة:</strong> ما الذي فشل؟</li>
+<li><strong>الملف:</strong> main.py.</li>
+<li><strong>السطر:</strong> line 8.</li>
+</ol>
+
+<h2>30. لا تعالج كل Error بـtry/except</h2>
+
+<p>
+إذا كتبت اسم Variable خطأ:
+</p>
+
+<pre><code>print(usre_name)</code></pre>
+
+<p>
+الأفضل إصلاح الاسم، وليس:
+</p>
+
+<pre><code>try:
+    print(usre_name)
+except:
+    pass</code></pre>
+
+<div class="checkpoint">
+Exception Handling ليست لإخفاء أخطاء البرمجة، بل للتعامل مع حالات متوقعة يمكن أن تحدث أثناء التشغيل.
+</div>
+
+<h2>31. حالات متوقعة مقابل Bugs</h2>
+
+<table>
+<tr><th>الحالة</th><th>التعامل الأفضل</th></tr>
+<tr><td>المستخدم أدخل نصًا بدل رقم</td><td>ValueError + رسالة مناسبة</td></tr>
+<tr><td>ملف اختياري غير موجود في أول تشغيل</td><td>FileNotFoundError + قيمة افتراضية</td></tr>
+<tr><td>كتبت Variable باسم خاطئ</td><td>أصلح الكود</td></tr>
+<tr><td>Function تستقبل Argument ناقصة</td><td>أصلح الاستدعاء</td></tr>
+</table>
+
+<h2>32. حفظ MyTasks في ملف نصي</h2>
+
+<p>
+سننشئ Module:
+</p>
+
+<pre><code>storage.py</code></pre>
+
+<p>محتواه:</p>
+
+<pre><code>FILE_NAME = "tasks.txt"
+
+
+def save_task(title):
+    with open(FILE_NAME, "a") as file:
+        file.write(title + "\n")
+
+
+def load_tasks():
+    tasks = []
+
+    try:
+        with open(FILE_NAME, "r") as file:
+            for line in file:
+                title = line.strip()
+
+                if title:
+                    tasks.append(title)
+
+    except FileNotFoundError:
+        return []
+
+    return tasks</code></pre>
+
+<h2>33. main.py</h2>
+
+<pre><code>import storage
+
+tasks = storage.load_tasks()
+
+print("Current tasks:")
+
+for task in tasks:
+    print("-", task)
+
+new_title = input("New task: ").strip()
+
+if new_title:
+    storage.save_task(new_title)
+
+    print("Task saved")</code></pre>
+
+<h2>34. ماذا تعلمنا في هذا المثال؟</h2>
+
+<ul>
+<li>قراءة File.</li>
+<li>Append داخل File.</li>
+<li>Module منفصلة للتخزين.</li>
+<li>Exception عند غياب الملف.</li>
+<li>Validation بسيطة للInput.</li>
+</ul>
+
+<h2>35. مشكلة هذا التخزين</h2>
+
+<p>
+إذا خزنا فقط Title:
+</p>
+
+<pre><code>Learn Python
+Learn FastAPI</code></pre>
+
+<p>
+سنفقد:
+</p>
+
+<ul>
+<li>id</li>
+<li>done</li>
+<li>priority</li>
+</ul>
+
+<p>
+لذلك لاحقًا سنتعلم JSON وDatabase.
+</p>
+
+<h2>36. كتابة عدة أسطر</h2>
+
+<p>
+يمكن استخدام:
+</p>
+
+<pre><code>lines = [
+    "HTML\n",
+    "CSS\n",
+    "Python\n"
+]
+
+with open("skills.txt", "w") as file:
+    file.writelines(lines)</code></pre>
+
+<h2>37. readlines()</h2>
+
+<pre><code>with open("skills.txt", "r") as file:
+    lines = file.readlines()
+
+print(lines)</code></pre>
+
+<p>
+لكن في كثير من الحالات، المرور مباشرة على الملف أوضح:
+</p>
+
+<pre><code>for line in file:
+    ...</code></pre>
+
+<h2>38. Encoding</h2>
+
+<p>
+إذا كنت تحفظ العربية، من الأفضل تحديد:
+</p>
+
+<pre><code>encoding="utf-8"</code></pre>
+
+<p>مثال:</p>
+
+<pre><code>with open(
+    "notes.txt",
+    "w",
+    encoding="utf-8"
+) as file:
+    file.write("تعلم بايثون")</code></pre>
+
+<div class="success">
+UTF-8 اختيار جيد لمعظم الملفات النصية الحديثة، خاصة مع العربية.
+</div>
+
+<h2>39. قراءة عربية</h2>
+
+<pre><code>with open(
+    "notes.txt",
+    "r",
+    encoding="utf-8"
+) as file:
+    print(file.read())</code></pre>
+
+<h2>40. Path نسبي</h2>
+
+<p>
+هذا:
+</p>
+
+<pre><code>open("tasks.txt")</code></pre>
+
+<p>
+يستخدم Path نسبيًا بالنسبة إلى Current Working Directory.
+</p>
+
+<p>
+إذا شغلت البرنامج من مجلد مختلف، قد يبحث عن الملف في مكان غير متوقع.
+</p>
+
+<h2>41. لماذا pwd مهمة هنا؟</h2>
+
+<p>
+إذا قال Python:
+</p>
+
+<pre><code>FileNotFoundError</code></pre>
+
+<p>
+لا تفترض أن الملف غير موجود فعلًا.
+افحص أولًا:
+</p>
+
+<pre><code>pwd
+ls</code></pre>
+
+<p>
+قد تكون فقط في المجلد الخطأ.
+</p>
+
+<h2>42. pathlib — مقدمة بسيطة</h2>
+
+<p>
+Python تحتوي Module حديثة للتعامل مع Paths:
+</p>
+
+<pre><code>from pathlib import Path
+
+file_path = Path("tasks.txt")
+
+print(file_path.exists())</code></pre>
+
+<p>
+لن نتعمق فيها الآن، لكن سنستخدمها لاحقًا في Automation.
+</p>
+
+<h2>43. فحص وجود ملف</h2>
+
+<pre><code>from pathlib import Path
+
+file_path = Path("tasks.txt")
+
+if file_path.exists():
+    print("File exists")
+else:
+    print("File does not exist")</code></pre>
+
+<h2>44. هل أستخدم exists() أم try/except؟</h2>
+
+<p>
+كلاهما ممكن حسب الحالة.
+</p>
+
+<p>
+إذا كنت ستفتح الملف مباشرة، التعامل مع <code>FileNotFoundError</code> قد يكون أبسط.
+أما إذا كان مجرد فحص وجود، <code>exists()</code> واضحة.
+</p>
+
+<h2>45. Debugging: كتبت في الملف الخطأ</h2>
+
+<p>
+إذا لم تجد التغيير:
+</p>
+
+<ul>
+<li>اطبع Current Working Directory.</li>
+<li>افحص اسم الملف.</li>
+<li>افحص Mode المستخدمة.</li>
+<li>تأكد أنك لا تستعمل <code>w</code> في مكان يمسح البيانات السابقة.</li>
+</ul>
+
+<h2>46. Debugging: الملف فارغ بعد الكتابة</h2>
+
+<p>
+افحص:
+</p>
+
+<ul>
+<li>هل Function فعلاً استُدعيت؟</li>
+<li>هل النص غير فارغ؟</li>
+<li>هل Path صحيحة؟</li>
+<li>هل هناك Exception تم ابتلاعها؟</li>
+</ul>
+
+<h2>47. Debugging: UnicodeDecodeError</h2>
+
+<p>
+قد يحدث إذا قرأت File بEncoding غير مناسب.
+</p>
+
+<p>
+جرب تحديد:
+</p>
+
+<pre><code>encoding="utf-8"</code></pre>
+
+<p>
+لكن لا تفترض أن كل ملف في العالم UTF-8؛ تحقق من المصدر إذا استمرت المشكلة.
+</p>
+
+<h2>48. Debugging: PermissionError</h2>
+
+<p>
+قد يظهر إذا لم يكن لديك صلاحية كتابة الملف أو كان مقفولًا بطريقة ما.
+</p>
+
+<p>
+لا تحاول تجاوز الصلاحيات عشوائيًا.
+افحص مكان الملف ومن يستخدمه.
+</p>
+
+<h2>49. ما علاقة هذا بـBackend؟</h2>
+
+<p>
+Backend تتعامل باستمرار مع:
+</p>
+
+<ul>
+<li>Files.</li>
+<li>Database connections.</li>
+<li>Network requests.</li>
+<li>User input.</li>
+<li>External APIs.</li>
+</ul>
+
+<p>
+كل هذه قد تفشل، لذلك Exception Handling مهارة أساسية.
+</p>
+
+<h2>50. ما علاقة هذا بـVibe Coding؟</h2>
+
+<div class="ai">
+عندما يضيف AI try/except، اسأله:
+<ul>
+<li>ما Exception المتوقعة هنا؟</li>
+<li>لماذا نعالجها بدل إصلاح الكود؟</li>
+<li>هل except محددة؟</li>
+<li>هل الخطأ يتم تسجيله أم يُخفى؟</li>
+<li>هل هناك <code>except: pass</code> خطيرة؟</li>
+<li>هل File mode قد تمسح بيانات موجودة؟</li>
+</ul>
+</div>
+
+<h2>51. Prompt جيد لمراجعة File Handling</h2>
+
+<pre><code>Review this Python file-handling code.
+
+Check:
+1. Which file mode is used.
+2. Whether existing data can be overwritten.
+3. Whether the file is always closed safely.
+4. Whether UTF-8 should be specified.
+5. Which exceptions are realistically expected.
+6. Whether any exception is being silently ignored.
+
+Do not rewrite the whole program unless necessary.</code></pre>
+
+<h2>52. Prompt جيد للـDebugging</h2>
+
+<pre><code>My Python file code is failing.
+
+Command I ran:
+[paste command]
+
+Current folder:
+[paste pwd]
+
+Files:
+[paste ls]
+
+Full traceback:
+[paste traceback]
+
+Relevant code:
+[paste small code section]
+
+Please:
+1. Identify the exact exception.
+2. Tell me whether the path is likely wrong.
+3. Suggest the smallest fix.
+4. Do not hide the error with a broad except.</code></pre>
+
+<h2>53. متى ترفض اقتراح AI؟</h2>
+
+<div class="warning">
+إذا اقترح AI إضافة <code>except Exception: pass</code> فقط لكي «يتوقف الخطأ»، فهذا ليس إصلاحًا. اطلب تفسير السبب الحقيقي.
+</div>
+
+<h2>54. تمرين سهل</h2>
+
+<div class="exercise">
+أنشئ ملفًا <code>message.txt</code> واكتب داخله:
+<pre><code>Hello Python</code></pre>
+ثم اقرأه واطبعه في Terminal.
+</div>
+
+<h2>55. تمرين Append</h2>
+
+<div class="exercise">
+اكتب Function:
+<pre><code>save_note(note)</code></pre>
+تضيف كل Note في سطر جديد داخل <code>notes.txt</code>.
+شغّلها 3 مرات ثم اقرأ الملف.
+</div>
+
+<h2>56. تمرين Exception</h2>
+
+<div class="exercise">
+اكتب برنامجًا يطلب Age:
+<ul>
+<li>إذا أدخل المستخدم رقمًا، اطبع العمر.</li>
+<li>إذا أدخل نصًا غير رقمي، اطبع رسالة واضحة.</li>
+</ul>
+استخدم <code>try / except ValueError</code>.
+</div>
+
+<h2>57. تمرين FileNotFoundError</h2>
+
+<div class="exercise">
+اكتب Function تقرأ <code>settings.txt</code>.
+إذا لم يوجد الملف، أعد String:
+<pre><code>Default settings</code></pre>
+بدل انهيار البرنامج.
+</div>
+
+<h2>58. تحدٍّ MyTasks</h2>
+
+<div class="exercise">
+أنشئ:
+<pre><code>storage.py
+main.py</code></pre>
+
+<p>المطلوب:</p>
+<ul>
+<li><code>storage.py</code> تحتوي <code>save_task(title)</code> و<code>load_tasks()</code>.</li>
+<li>استخدم UTF-8.</li>
+<li>إذا لم يوجد الملف، ترجع <code>load_tasks()</code> List فارغة.</li>
+<li>لا تستخدم <code>except:</code> عامة.</li>
+<li>اجعل main.py تعرض Tasks ثم تسمح بإضافة واحدة جديدة.</li>
+</ul>
+</div>
+
+<h2>59. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>ما الفرق بين <code>r</code> و<code>w</code> و<code>a</code>؟</li>
+<li>لماذا نفضل <code>with open()</code>؟</li>
+<li>ماذا تفعل <code>read()</code>؟</li>
+<li>ما معنى Exception؟</li>
+<li>متى نستخدم <code>FileNotFoundError</code>؟</li>
+<li>ما الفرق بين <code>else</code> و<code>finally</code> في try؟</li>
+<li>لماذا <code>except: pass</code> خطيرة؟</li>
+<li>من أين تبدأ قراءة Traceback غالبًا؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>r للقراءة، w للكتابة مع احتمال مسح القديم، a للإضافة في النهاية.</li>
+<li>لأنه يغلق الملف تلقائيًا حتى عند حدوث مشكلة.</li>
+<li>تقرأ محتوى الملف كنص.</li>
+<li>مشكلة تحدث أثناء تشغيل البرنامج.</li>
+<li>عندما نحاول فتح ملف غير موجود.</li>
+<li>else تعمل إذا لم يحدث خطأ، finally تعمل دائمًا.</li>
+<li>لأنها قد تخفي Bugs حقيقية تمامًا.</li>
+<li>من السطر الأخير: نوع الخطأ والرسالة، ثم نعود للملف والسطر.</li>
+</ol>
+</details>
+
+<h2>60. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>طوّر MyTasks Python بحيث تصبح Tasks محفوظة في <code>tasks.txt</code> وتعود بعد إعادة تشغيل البرنامج.</p>
+
+<p>الشروط:</p>
+<ul>
+<li>استخدم Module اسمها <code>storage.py</code>.</li>
+<li>استخدم <code>with open()</code>.</li>
+<li>استخدم UTF-8.</li>
+<li>تعامل مع FileNotFoundError فقط حيث يلزم.</li>
+<li>لا تخف أي Error عامة.</li>
+<li>اختبر إغلاق البرنامج وتشغيله من جديد.</li>
+</ul>
+
+<p>بعد نجاحها:</p>
+
+<pre><code>git add .
+git commit -m "Persist tasks in a text file with safe error handling"</code></pre>
+</div>
+
+
+<h2>محطة إضافية: وحدة json في Python</h2>
+<p>Python تحتوي Module قياسية اسمها <code>json</code>؛ لا تحتاج pip.</p>
+<pre><code>import json
+
+task = {
+    "id": 1,
+    "title": "Learn JSON",
+    "done": False
+}
+
+text = json.dumps(
+    task,
+    ensure_ascii=False
+)
+
+data = json.loads(text)</code></pre>
+<p>للحفظ والقراءة:</p>
+<pre><code>with open(
+    "tasks.json",
+    "w",
+    encoding="utf-8"
+) as file:
+    json.dump(
+        task,
+        file,
+        ensure_ascii=False,
+        indent=2
+    )
+
+with open(
+    "tasks.json",
+    "r",
+    encoding="utf-8"
+) as file:
+    task = json.load(file)</code></pre>
+<table><tr><th>JSON</th><th>Python</th></tr><tr><td>object</td><td>dict</td></tr><tr><td>array</td><td>list</td></tr><tr><td>true/false</td><td>True/False</td></tr><tr><td>null</td><td>None</td></tr></table>
+<div class="note">لن نجعل JSON File قاعدة البيانات النهائية، لكن فهمها ضروري قبل HTTP APIs.</div>
+
+<h2>61. جسر إلى الدرس القادم</h2>
+
+<p>
+أصبح برنامجنا قادرًا على حفظ البيانات في File والتعامل مع بعض الأخطاء.
+لكننا سنبدأ قريبًا استخدام Packages خارجية مثل:
+</p>
+
+<pre><code>requests
+fastapi
+uvicorn</code></pre>
+
+<p>
+ولكي لا تختلط Dependencies بين المشاريع، سنحتاج:
+</p>
+
+<pre><code>Virtual Environment
+pip
+requirements.txt
+.gitignore</code></pre>
+
+<p>
+وهذا هو موضوع الدرس القادم.
+</p>
+
+<h2>62. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>File</strong> → تخزين دائم بسيط.<br>
+<strong>open()</strong> → فتح ملف.<br>
+<strong>r</strong> → قراءة.<br>
+<strong>w</strong> → كتابة وقد تستبدل المحتوى.<br>
+<strong>a</strong> → إضافة في النهاية.<br>
+<strong>with open()</strong> → إدارة آمنة لعمر الملف.<br>
+<strong>read()</strong> → قراءة المحتوى.<br>
+<strong>write()</strong> → كتابة نص.<br>
+<strong>Exception</strong> → مشكلة تحدث أثناء التشغيل.<br>
+<strong>try / except</strong> → التعامل مع أخطاء متوقعة.<br>
+<strong>else</strong> → تعمل عند نجاح try.<br>
+<strong>finally</strong> → تعمل دائمًا.<br>
+<strong>Traceback</strong> → معلومات عن مسار الخطأ.<br>
+<strong>قاعدة Vibe Coding:</strong> لا تخفِ الأخطاء؛ افهمها وتعامل فقط مع الحالات المتوقعة.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-8">الدرس السابق: Functions وModules</a>
+<a class="nav-btn nav-next" href="#lesson-10">الدرس التالي: Virtual Environments وpip</a>
+</div>
+</article>

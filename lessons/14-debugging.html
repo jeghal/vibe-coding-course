@@ -1,0 +1,1093 @@
+<article class="lesson" id="lesson-14">
+<h1>الدرس الرابع عشر: Debugging وقراءة الأخطاء — من «لا يعمل» إلى سبب واضح</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> لديك أساس في Python وJavaScript وTerminal وGit وPrompts البرمجية.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم معنى Debugging ومنهجه الصحيح.</li>
+<li>التمييز بين Syntax Error وRuntime Error وLogical Bug.</li>
+<li>قراءة Traceback في Python بطريقة منظمة.</li>
+<li>قراءة أخطاء JavaScript في Browser Console.</li>
+<li>استخدام <code>print()</code> و<code>console.log()</code> بذكاء.</li>
+<li>تحديد الطبقة التي حدث فيها الخطأ: Frontend أو Backend أو Data أو Environment.</li>
+<li>تقليص المشكلة إلى أصغر مثال ممكن.</li>
+<li>استخدام Git لمعرفة آخر تغيير قد يكون سبب المشكلة.</li>
+<li>صياغة Prompt Debugging قوية بدل «الكود لا يعمل».</li>
+<li>معرفة متى يكون الخطأ حقيقيًا ومتى تكون المشكلة فقط في التوقعات أو البيئة.</li>
+</ul>
+</div>
+
+<h2>1. ما هو Debugging؟</h2>
+
+<p>
+Debugging هو عملية العثور على سبب المشكلة وفهمه ثم إصلاحه.
+</p>
+
+<p>
+ليس الهدف:
+</p>
+
+<pre><code>جرّب تعديلات عشوائية حتى يعمل البرنامج</code></pre>
+
+<p>
+بل:
+</p>
+
+<div class="flow">
+Observe → Reproduce → Locate → Understand → Fix → Test
+</div>
+
+<div class="checkpoint">
+أفضل Debugging يبدأ بمعلومة واضحة، لا بتخمين.
+</div>
+
+<h2>2. ثلاثة أنواع أساسية من المشاكل</h2>
+
+<table>
+<tr><th>النوع</th><th>المعنى</th><th>مثال</th></tr>
+<tr><td>Syntax Error</td><td>الكود غير مكتوب بصيغة صحيحة</td><td>نسيان <code>:</code> في Python</td></tr>
+<tr><td>Runtime Error</td><td>الكود بدأ ثم فشل أثناء التنفيذ</td><td>القسمة على صفر</td></tr>
+<tr><td>Logical Bug</td><td>الكود يعمل لكن النتيجة خاطئة</td><td>شرط يسمح للجميع بالدخول</td></tr>
+</table>
+
+<h2>3. Syntax Error</h2>
+
+<pre><code>if score >= 10
+    print("Passed")</code></pre>
+
+<p>
+المشكلة هنا أن Python تتوقع:
+</p>
+
+<pre><code>:</code></pre>
+
+<h2>4. Runtime Error</h2>
+
+<pre><code>number = 10 / 0</code></pre>
+
+<p>
+الكود صحيح من ناحية Syntax، لكنه يفشل أثناء التنفيذ.
+</p>
+
+<h2>5. Logical Bug</h2>
+
+<pre><code>score = 8
+
+if score >= 0:
+    print("Passed")</code></pre>
+
+<p>
+لا توجد Error، لكن الشرط خاطئ منطقيًا.
+</p>
+
+<div class="warning">
+Logical Bugs أخطر أحيانًا لأنها لا تظهر باللون الأحمر.
+</div>
+
+<h2>6. أول قاعدة: أعد إنتاج المشكلة</h2>
+
+<p>
+قبل الإصلاح، يجب أن تعرف كيف تجعل المشكلة تحدث مرة أخرى.
+</p>
+
+<p>مثال:</p>
+
+<pre><code>1. افتح التطبيق
+2. اكتب مهمة فارغة
+3. اضغط Add
+4. المهمة الفارغة تظهر</code></pre>
+
+<p>
+هذه أفضل بكثير من:
+</p>
+
+<pre><code>Sometimes it doesn't work</code></pre>
+
+<h2>7. Expected مقابل Actual</h2>
+
+<p>
+اكتب دائمًا:
+</p>
+
+<pre><code>Expected:
+Empty task should be rejected.
+
+Actual:
+Empty task is added.</code></pre>
+
+<p>
+هذا يحدد المشكلة بوضوح.
+</p>
+
+<h2>8. اقرأ Error كاملة</h2>
+
+<p>
+في Python:
+</p>
+
+<pre><code>Traceback (most recent call last):
+  File "main.py", line 12, in &lt;module&gt;
+    result = divide(10, 0)
+  File "main.py", line 5, in divide
+    return a / b
+
+ZeroDivisionError: division by zero</code></pre>
+
+<h2>9. من أين تبدأ قراءة Traceback؟</h2>
+
+<p>
+ابدأ غالبًا من الأسفل:
+</p>
+
+<ol>
+<li><strong>نوع الخطأ:</strong> ZeroDivisionError.</li>
+<li><strong>الرسالة:</strong> division by zero.</li>
+<li><strong>السطر الذي فشل:</strong> return a / b.</li>
+<li><strong>كيف وصل البرنامج إليه:</strong> من divide(10, 0).</li>
+</ol>
+
+<div class="success">
+ابدأ من آخر سطر ثم اصعد لفهم مسار الاستدعاءات.
+</div>
+
+<h2>10. مثال NameError</h2>
+
+<pre><code>print(user_name)</code></pre>
+
+<p>
+لكن Variable الحقيقية:
+</p>
+
+<pre><code>username = "Sara"</code></pre>
+
+<p>
+قد ترى:
+</p>
+
+<pre><code>NameError: name 'user_name' is not defined</code></pre>
+
+<h2>11. كيف تفكر؟</h2>
+
+<ul>
+<li>هل الاسم مكتوب بشكل مختلف؟</li>
+<li>هل Variable معرفة قبل الاستخدام؟</li>
+<li>هل هي داخل Scope آخر؟</li>
+</ul>
+
+<h2>12. TypeError</h2>
+
+<pre><code>age = "20"
+
+print(age + 1)</code></pre>
+
+<p>
+السؤال الصحيح:
+</p>
+
+<pre><code>What is the type of age?</code></pre>
+
+<p>استخدم:</p>
+
+<pre><code>print(type(age))</code></pre>
+
+<h2>13. ValueError</h2>
+
+<pre><code>age = int("hello")</code></pre>
+
+<p>
+النوع المطلوب Integer، لكن القيمة لا يمكن تحويلها.
+</p>
+
+<h2>14. FileNotFoundError</h2>
+
+<pre><code>open("tasks.txt")</code></pre>
+
+<p>
+قبل تغيير الكود، افحص:
+</p>
+
+<pre><code>pwd
+ls</code></pre>
+
+<p>
+قد تكون المشكلة في Current Working Directory.
+</p>
+
+<h2>15. ModuleNotFoundError</h2>
+
+<pre><code>ModuleNotFoundError:
+No module named 'requests'</code></pre>
+
+<p>
+لا تبدأ مباشرة بـ:
+</p>
+
+<pre><code>pip install requests</code></pre>
+
+<p>افحص أولًا:</p>
+
+<pre><code>python --version
+python -m pip --version
+python -m pip list</code></pre>
+
+<p>
+ربما Package مثبتة لكن في Environment أخرى.
+</p>
+
+<h2>16. IndentationError</h2>
+
+<pre><code>if active:
+print("Yes")</code></pre>
+
+<p>
+في Python، Indentation جزء من Syntax.
+</p>
+
+<h2>17. KeyError</h2>
+
+<pre><code>task = {
+    "title": "Python"
+}
+
+print(task["done"])</code></pre>
+
+<p>
+الـKey غير موجودة.
+</p>
+
+<h2>18. IndexError</h2>
+
+<pre><code>items = ["A", "B"]
+
+print(items[5])</code></pre>
+
+<p>
+Index خارج حدود List.
+</p>
+
+<h2>19. لا تعالج Error قبل فهمها</h2>
+
+<p>
+سيئ:
+</p>
+
+<pre><code>try:
+    risky_code()
+except:
+    pass</code></pre>
+
+<p>
+هذا يخفي المشكلة.
+</p>
+
+<div class="danger">
+إخفاء Error ليس Debugging.
+</div>
+
+<h2>20. Debugging باستخدام print()</h2>
+
+<p>
+إذا لم تفهم القيم:
+</p>
+
+<pre><code>print("task_id =", task_id)
+print("task =", task)
+print("tasks =", tasks)</code></pre>
+
+<p>
+اكتب Label مع القيمة حتى تعرف ما الذي تطبعه.
+</p>
+
+<h2>21. لا تطبع كل شيء دفعة واحدة</h2>
+
+<p>
+إذا لديك 1000 Item، لا تطبعها كلها دون هدف.
+اطبع فقط ما يساعدك على اختبار فرضية محددة.
+</p>
+
+<h2>22. Debugging داخل Function</h2>
+
+<pre><code>def find_task(tasks, task_id):
+    print("Looking for:", task_id)
+
+    for task in tasks:
+        print("Checking:", task["id"])
+
+        if task["id"] == task_id:
+            print("Found")
+            return task
+
+    print("Not found")
+    return None</code></pre>
+
+<p>
+هذا يوضح مسار التنفيذ.
+</p>
+
+<h2>23. Debugging داخل Loop</h2>
+
+<pre><code>for task in tasks:
+    print(
+        "current task:",
+        task
+    )</code></pre>
+
+<p>
+اسأل: هل Loop تمر على العناصر التي توقعتها؟
+</p>
+
+<h2>24. Debugging Condition</h2>
+
+<pre><code>print(
+    "done value:",
+    task["done"]
+)
+
+if task["done"]:
+    print("Completed")</code></pre>
+
+<p>
+قد تكتشف أن القيمة ليست Boolean أصلًا.
+</p>
+
+<h2>25. Browser Console في JavaScript</h2>
+
+<p>
+افتح:
+</p>
+
+<pre><code>F12 → Console</code></pre>
+
+<p>
+وابحث عن أخطاء مثل:
+</p>
+
+<pre><code>TypeError
+ReferenceError
+SyntaxError</code></pre>
+
+<h2>26. ReferenceError في JavaScript</h2>
+
+<pre><code>console.log(taskTitle)</code></pre>
+
+<p>
+إذا Variable غير معرفة:
+</p>
+
+<pre><code>ReferenceError:
+taskTitle is not defined</code></pre>
+
+<h2>27. null في DOM</h2>
+
+<p>
+مثال:
+</p>
+
+<pre><code>const button =
+  document.querySelector("#save-button")
+
+button.addEventListener(
+  "click",
+  saveTask
+)</code></pre>
+
+<p>
+لكن HTML لا تحتوي:
+</p>
+
+<pre><code>id="save-button"</code></pre>
+
+<p>
+إذن <code>button</code> تصبح <code>null</code>.
+</p>
+
+<h2>28. كيف تتحقق؟</h2>
+
+<pre><code>console.log(button)</code></pre>
+
+<p>
+إذا ظهرت:
+</p>
+
+<pre><code>null</code></pre>
+
+<p>
+المشكلة في Selector أو توقيت تحميل العنصر.
+</p>
+
+<h2>29. Console لا تعني دائمًا أن Frontend هي السبب</h2>
+
+<p>
+قد ترى:
+</p>
+
+<pre><code>Failed to fetch</code></pre>
+
+<p>
+المشكلة قد تكون:
+</p>
+
+<ul>
+<li>Backend غير شغالة.</li>
+<li>URL خاطئة.</li>
+<li>CORS.</li>
+<li>Network.</li>
+</ul>
+
+<p>
+لذلك نحتاج تحديد الطبقة.
+</p>
+
+<h2>30. Debugging حسب الطبقة</h2>
+
+<table>
+<tr><th>الطبقة</th><th>ماذا تفحص؟</th></tr>
+<tr><td>Frontend</td><td>Console وDOM وEvents</td></tr>
+<tr><td>Network</td><td>Request وStatus Code</td></tr>
+<tr><td>Backend</td><td>Terminal Logs وTraceback</td></tr>
+<tr><td>Database</td><td>Query وData</td></tr>
+<tr><td>Environment</td><td>Python وPackages وPaths</td></tr>
+</table>
+
+<h2>31. Network Tab</h2>
+
+<p>
+في Browser DevTools، Network Tab تسمح برؤية Requests.
+</p>
+
+<p>افحص:</p>
+
+<ul>
+<li>URL.</li>
+<li>HTTP Method.</li>
+<li>Status Code.</li>
+<li>Request Payload.</li>
+<li>Response Body.</li>
+</ul>
+
+<div class="note">
+سنستخدم هذا أكثر عندما نصل إلى APIs وReact + FastAPI.
+</div>
+
+<h2>32. Status Code كدليل</h2>
+
+<p>أمثلة:</p>
+
+<pre><code>404 → resource or route not found
+422 → validation issue
+500 → backend error</code></pre>
+
+<p>
+لا تحفظها كلها الآن، لكن تعود أن Status Code دليل مهم.
+</p>
+
+<h2>33. Logical Bug: الشرط الخاطئ</h2>
+
+<pre><code>if age >= 0:
+    print("Adult")</code></pre>
+
+<p>
+البرنامج يعمل، لكن القاعدة خاطئة.
+</p>
+
+<p>
+الحل ليس قراءة Error، بل اختبار Cases.
+</p>
+
+<h2>34. اختبر الحدود</h2>
+
+<p>
+إذا الشرط:
+</p>
+
+<pre><code>age >= 18</code></pre>
+
+<p>اختبر:</p>
+
+<pre><code>17
+18
+19</code></pre>
+
+<p>
+هذه قيم حول Boundary.
+</p>
+
+<h2>35. Debugging بالاختبارات الصغيرة</h2>
+
+<p>
+بدل تشغيل المشروع الكامل، اختبر Function واحدة:
+</p>
+
+<pre><code>print(
+    divide(10, 2)
+)
+
+print(
+    divide(10, 0)
+)</code></pre>
+
+<p>
+إذا نجحت Function وحدها، انتقل للطبقة التالية.
+</p>
+
+<h2>36. أصغر مثال قابل لإعادة المشكلة</h2>
+
+<p>
+إذا لديك 500 سطر، لا ترسلها كلها لـAI.
+استخرج:
+</p>
+
+<ul>
+<li>Function المشتبه بها.</li>
+<li>Input التي تسبب المشكلة.</li>
+<li>Error.</li>
+</ul>
+
+<p>
+هذا يسمى غالبًا Minimal Reproducible Example.
+</p>
+
+<h2>37. مثال Minimal Reproduction</h2>
+
+<pre><code>def divide(a, b):
+    return a / b
+
+print(
+    divide(10, 0)
+)</code></pre>
+
+<p>
+أوضح من إرسال مشروع كامل.
+</p>
+
+<h2>38. آخر تغيير مهم</h2>
+
+<p>
+إذا المشروع كان يعمل ثم تعطل بعد تعديل، اسأل:
+</p>
+
+<pre><code>What changed last?</code></pre>
+
+<p>
+استخدم:
+</p>
+
+<pre><code>git status
+git diff</code></pre>
+
+<h2>39. Git كأداة Debugging</h2>
+
+<p>
+إذا كان التغيير صغيرًا:
+</p>
+
+<pre><code>git diff</code></pre>
+
+<p>
+قد ترى السبب فورًا.
+</p>
+
+<p>مثال:</p>
+
+<pre><code>- id="task-title"
++ id="task-name"</code></pre>
+
+<p>
+لكن JavaScript ما زالت تبحث عن:
+</p>
+
+<pre><code>#task-title</code></pre>
+
+<h2>40. لا تفترض أن آخر File هي السبب</h2>
+
+<p>
+آخر Error ظهرت في Frontend قد يكون أصلها Backend.
+استخدم Evidence:
+</p>
+
+<ul>
+<li>Console.</li>
+<li>Network.</li>
+<li>Server logs.</li>
+<li>Diff.</li>
+</ul>
+
+<h2>41. Binary Search ذهنية</h2>
+
+<p>
+إذا المشكلة في Workflow طويل، قسّم المسار:
+</p>
+
+<div class="flow">
+Input → Function A → Function B → File
+</div>
+
+<p>
+افحص النقطة الوسطى:
+</p>
+
+<pre><code>هل خرجت القيمة الصحيحة من Function A؟</code></pre>
+
+<p>
+إذا نعم، المشكلة بعدها.
+إذا لا، المشكلة قبلها أو داخلها.
+</p>
+
+<h2>42. Debugging ليست تغيير 10 أشياء</h2>
+
+<div class="warning">
+غيّر متغيرًا واحدًا في كل مرة عندما تكون غير متأكد من السبب. إذا غيرت 10 أشياء دفعة واحدة، قد يعمل البرنامج دون أن تعرف أي تغيير أصلحه.
+</div>
+
+<h2>43. Hypothesis</h2>
+
+<p>
+ابدأ بفرضية قابلة للاختبار:
+</p>
+
+<pre><code>Hypothesis:
+The selector is wrong.</code></pre>
+
+<p>اختبرها:</p>
+
+<pre><code>console.log(
+  document.querySelector(
+    "#task-title"
+  )
+)</code></pre>
+
+<h2>44. إذا كانت الفرضية خاطئة؟</h2>
+
+<p>
+انتقل لفرضية أخرى.
+لا تتمسك بتفسيرك الأول.
+</p>
+
+<h2>45. Debugging Checklist</h2>
+
+<div class="exercise">
+<ol>
+<li>ما Expected؟</li>
+<li>ما Actual؟</li>
+<li>هل أستطيع إعادة المشكلة؟</li>
+<li>هل هناك Error؟</li>
+<li>ما نوعها؟</li>
+<li>ما آخر تغيير؟</li>
+<li>أي Layer تبدو مسؤولة؟</li>
+<li>ما أصغر Check يمكن أن أجرّبه؟</li>
+<li>هل أصلحت السبب أم أخفيت Error فقط؟</li>
+</ol>
+</div>
+
+<h2>46. Prompt Debugging قوية</h2>
+
+<pre><code>Expected:
+[what should happen]
+
+Actual:
+[what happens]
+
+Steps to reproduce:
+1. ...
+2. ...
+3. ...
+
+Full error:
+[paste]
+
+Relevant code:
+[paste smallest relevant section]
+
+Last change:
+[describe]
+
+Please:
+1. identify the most likely cause from the evidence
+2. explain why
+3. give one diagnostic check first
+4. then suggest the smallest fix
+5. do not rewrite unrelated code</code></pre>
+
+<h2>47. Prompt إذا لا توجد Error</h2>
+
+<pre><code>The program runs without exceptions.
+
+Expected:
+...
+
+Actual:
+...
+
+Input:
+...
+
+Relevant condition/function:
+...
+
+Please trace the values step by step
+and identify the logical bug.</code></pre>
+
+<h2>48. Prompt إذا كنت غير متأكد من الطبقة</h2>
+
+<pre><code>I am not sure whether the bug is in:
+- frontend
+- API
+- backend
+- database
+
+Give me a diagnostic sequence.
+
+For each step:
+- what to check
+- expected result
+- what failure means
+
+Do not suggest code changes yet.</code></pre>
+
+<h2>49. Prompt لمراجعة Traceback</h2>
+
+<pre><code>Explain this Python traceback to a beginner.
+
+For each frame:
+- file
+- line
+- function
+- what the program was doing
+
+Then identify:
+- root error type
+- likely cause
+- smallest next check
+
+Do not hide the exception.</code></pre>
+
+<h2>50. متى لا تستخدم AI؟</h2>
+
+<p>
+إذا Error واضحة جدًا مثل:
+</p>
+
+<pre><code>NameError:
+usernmae is not defined</code></pre>
+
+<p>
+وأنت ترى Typo:
+</p>
+
+<pre><code>usernmae
+username</code></pre>
+
+<p>
+أصلحها بنفسك.
+</p>
+
+<h2>51. متى AI مفيدة جدًا؟</h2>
+
+<ul>
+<li>Traceback طويلة.</li>
+<li>عدة Layers.</li>
+<li>Library unfamiliar.</li>
+<li>Behavior منطقي غير واضح.</li>
+<li>Diff كبيرة تحتاج Review.</li>
+</ul>
+
+<h2>52. لا تسمح لـAI بإخفاء Error</h2>
+
+<div class="danger">
+إذا كان الحل المقترح هو إضافة <code>try/except</code> عامة فقط بدون تفسير السبب، توقف واطلب Root Cause.
+</div>
+
+<h2>53. Debugging Automation</h2>
+
+<p>
+مع File Organizer، لا تجرب Fix على الملفات الحقيقية.
+استخدم:
+</p>
+
+<pre><code>DRY_RUN = True</code></pre>
+
+<p>
+ثم اطبع Source وDestination.
+</p>
+
+<h2>54. Debugging Terminal</h2>
+
+<p>
+إذا أمر لا يعمل:
+</p>
+
+<pre><code>pwd
+ls
+python --version
+python -m pip --version</code></pre>
+
+<p>
+تأكد أولًا من المكان والبيئة.
+</p>
+
+<h2>55. Debugging Git</h2>
+
+<p>ابدأ بـ:</p>
+
+<pre><code>git status
+git diff</code></pre>
+
+<p>
+قبل أوامر استرجاع قوية.
+</p>
+
+<h2>56. لا تستخدم reset --hard كحل Debugging أول</h2>
+
+<div class="warning">
+قد تخسر تغييراتك دون أن تفهم السبب. افهم Diff أولًا.
+</div>
+
+<h2>57. Debugging JavaScript Event</h2>
+
+<p>
+إذا زر لا يعمل:
+</p>
+
+<pre><code>console.log("script loaded")
+
+const button =
+  document.querySelector(
+    "#add-button"
+  )
+
+console.log(button)
+
+button.addEventListener(
+  "click",
+  function () {
+    console.log("clicked")
+  }
+)</code></pre>
+
+<p>
+بهذه الطريقة تحدد:
+</p>
+
+<ul>
+<li>هل Script تحمّلت؟</li>
+<li>هل العنصر موجود؟</li>
+<li>هل Event تحدث؟</li>
+</ul>
+
+<h2>58. Debugging Data Flow</h2>
+
+<p>
+في MyTasks:
+</p>
+
+<div class="flow">
+Input → addTask() → tasks[] → renderTasks() → DOM
+</div>
+
+<p>
+افحص كل مرحلة:
+</p>
+
+<pre><code>console.log(inputValue)
+console.log(tasks)
+console.log(renderedElement)</code></pre>
+
+<h2>59. Debugging Backend لاحقًا</h2>
+
+<p>
+سنطبق نفس المنطق:
+</p>
+
+<div class="flow">
+Request → Route → Validation → Function → Database → Response
+</div>
+
+<p>
+إذا فهمت المسار، يصبح تحديد المشكلة أسهل.
+</p>
+
+<h2>60. تمرين سهل</h2>
+
+<div class="exercise">
+اصلح:
+<pre><code>score = 15
+
+if score >= 10
+    print("Passed")</code></pre>
+
+حدد أولًا نوع الخطأ قبل إصلاحه.
+</div>
+
+<h2>61. تمرين Runtime</h2>
+
+<div class="exercise">
+شغّل:
+<pre><code>numbers = [1, 2]
+
+print(numbers[5])</code></pre>
+
+ثم:
+<ul>
+<li>اقرأ نوع Error.</li>
+<li>حدد السطر.</li>
+<li>اشرح السبب.</li>
+<li>اقترح أصغر إصلاح.</li>
+</ul>
+</div>
+
+<h2>62. تمرين Logical Bug</h2>
+
+<div class="exercise">
+لديك:
+<pre><code>age = 12
+
+if age >= 0:
+    print("Adult")
+else:
+    print("Minor")</code></pre>
+
+لا توجد Error. اكتشف المشكلة باختبار:
+<pre><code>17
+18
+19</code></pre>
+</div>
+
+<h2>63. تمرين JavaScript</h2>
+
+<div class="exercise">
+HTML:
+<pre><code>&lt;button id="save-task"&gt;
+  Save
+&lt;/button&gt;</code></pre>
+
+JavaScript:
+<pre><code>const button =
+  document.querySelector(
+    "#save-button"
+  )</code></pre>
+
+استخدم Console لتحديد السبب قبل تغيير الكود.
+</div>
+
+<h2>64. تمرين Git</h2>
+
+<div class="exercise">
+غيّر Selector واحدة في MyTasks عمدًا ثم:
+<pre><code>git diff</code></pre>
+وحاول اكتشاف المشكلة من Diff فقط.
+</div>
+
+<h2>65. تحدٍّ</h2>
+
+<div class="exercise">
+اختر Bug حقيقية صغيرة من مشروع سابق.
+اكتب ورقة Debugging تحتوي:
+<ol>
+<li>Expected.</li>
+<li>Actual.</li>
+<li>Steps to reproduce.</li>
+<li>Error أو Evidence.</li>
+<li>Hypothesis.</li>
+<li>Diagnostic check.</li>
+<li>Fix.</li>
+<li>Test بعد الإصلاح.</li>
+</ol>
+</div>
+
+<h2>66. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>ما الفرق بين Syntax Error وRuntime Error وLogical Bug؟</li>
+<li>من أين تبدأ قراءة Traceback غالبًا؟</li>
+<li>ما فائدة Expected مقابل Actual؟</li>
+<li>متى تستخدم print أو console.log؟</li>
+<li>ما معنى Minimal Reproduction؟</li>
+<li>ما فائدة git diff في Debugging؟</li>
+<li>لماذا تغيير عدة أشياء دفعة واحدة سيئ؟</li>
+<li>ما فائدة Network Tab؟</li>
+<li>لماذا except: pass ليست إصلاحًا؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>Syntax في صياغة الكود، Runtime أثناء التنفيذ، Logical في النتيجة رغم أن الكود يعمل.</li>
+<li>من آخر سطر لمعرفة نوع الخطأ والرسالة.</li>
+<li>لتحديد الفرق بين المطلوب وما يحدث فعليًا.</li>
+<li>لفحص القيم ومسار التنفيذ عندما تحتاج دليلًا.</li>
+<li>أصغر مثال يمكنه إعادة نفس المشكلة.</li>
+<li>يعرض آخر التغييرات التي قد تكون سبب المشكلة.</li>
+<li>لأنك لن تعرف أي تغيير أصلح المشكلة وقد تضيف Bugs جديدة.</li>
+<li>رؤية Requests وResponses وStatus Codes.</li>
+<li>لأنها تخفي الخطأ بدل فهم سببه.</li>
+</ol>
+</details>
+
+<h2>67. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>خذ مشروع Calculator من الدرس 11، وأنشئ Bugs متعمدة واحدة في كل مرة:</p>
+<ul>
+<li>خطأ اسم Variable.</li>
+<li>شرط Exit خاطئ.</li>
+<li>قسمة على صفر بدون معالجة.</li>
+<li>Function تنسى return.</li>
+</ul>
+
+<p>لكل Bug:</p>
+<ol>
+<li>شغّل البرنامج.</li>
+<li>اقرأ Evidence.</li>
+<li>اكتب السبب قبل الإصلاح.</li>
+<li>نفذ أصغر Fix.</li>
+<li>اختبر Case تثبت الإصلاح.</li>
+</ol>
+
+<p>بعد انتهاء التدريب:</p>
+
+<pre><code>git add .
+git commit -m "Practice systematic debugging"</code></pre>
+</div>
+
+<h2>68. جسر إلى الدرس القادم</h2>
+
+<p>
+الآن أصبحت تعرف كيف تشخص مشكلة بدل التخمين.
+الخطوة التالية هي فهم كيفية تواصل البرامج عبر الإنترنت:
+</p>
+
+<pre><code>HTTP
+Request
+Response
+GET
+POST
+JSON
+Status Codes
+API
+</code></pre>
+
+<p>
+وهذا هو موضوع الدرس الخامس عشر: <strong>APIs من الصفر</strong>.
+</p>
+
+<h2>69. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>Debugging</strong> → فهم السبب ثم الإصلاح.<br>
+<strong>Syntax Error</strong> → خطأ في صياغة الكود.<br>
+<strong>Runtime Error</strong> → خطأ أثناء التنفيذ.<br>
+<strong>Logical Bug</strong> → الكود يعمل لكن النتيجة خاطئة.<br>
+<strong>Traceback</strong> → مسار وصول البرنامج إلى الخطأ.<br>
+<strong>Console</strong> → أداة Debugging في Browser.<br>
+<strong>Network</strong> → فحص Requests وResponses.<br>
+<strong>Minimal Reproduction</strong> → أصغر مثال يعيد المشكلة.<br>
+<strong>Hypothesis</strong> → تفسير مؤقت قابل للاختبار.<br>
+<strong>قاعدة Vibe Coding:</strong> لا تطلب من AI إصلاح «شيء لا يعمل»؛ أعطها Evidence واضحة واطلب أصغر تشخيص وإصلاح.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-13">الدرس السابق: Prompts البرمجية مع AI</a>
+<a class="nav-btn nav-next" href="#lesson-15">الدرس التالي: APIs من الصفر</a>
+</div>
+</article>

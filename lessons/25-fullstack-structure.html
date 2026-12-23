@@ -1,0 +1,1543 @@
+<article class="lesson" id="lesson-25">
+<h1>الدرس الخامس والعشرون: تنظيم مشروع Full‑Stack — بنية واضحة بدون Overengineering</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> React وFastAPI وPostgreSQL وAuthentication وAuthorization وSecurity.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم لماذا يبدأ الملف الواحد بسيطًا ثم يصبح عبئًا عندما يكبر المشروع.</li>
+<li>تقسيم المشروع إلى <code>frontend</code> و<code>backend</code> بوضوح.</li>
+<li>فصل Routes عن Schemas وعن Data Access.</li>
+<li>استخدام <code>APIRouter</code> لتنظيم Endpoints.</li>
+<li>فهم متى نحتاج <code>services</code> ومتى لا نحتاجها.</li>
+<li>وضع Settings وEnvironment Variables في مكان مركزي.</li>
+<li>تنظيم React إلى Components وAPI Modules بدون مبالغة.</li>
+<li>تقليل Circular Imports.</li>
+<li>تحديد اتجاه Dependencies داخل المشروع.</li>
+<li>إجراء Refactor هيكلية مع الحفاظ على السلوك نفسه.</li>
+<li>مراجعة Refactor أنجزتها AI باستخدام Git Diff واختبارات Regression.</li>
+</ul>
+</div>
+
+<h2>1. لماذا نعيد التنظيم الآن؟</h2>
+
+<p>
+في البداية كان من المفيد أن نضع أشياء كثيرة في:
+</p>
+
+<pre><code>main.py</code></pre>
+
+<p>
+لأننا كنا نتعلم كل مفهوم منفصلًا.
+لكن الآن لدينا:
+</p>
+
+<ul>
+<li>Tasks CRUD.</li>
+<li>Users.</li>
+<li>Authentication.</li>
+<li>Authorization.</li>
+<li>PostgreSQL.</li>
+<li>Security helpers.</li>
+</ul>
+
+<p>
+إذا بقي كل شيء في File واحدة، تصبح القراءة والتعديل أصعب.
+</p>
+
+<div class="checkpoint">
+Refactoring هنا هدفها الوضوح، لا تغيير السلوك.
+</div>
+
+<h2>2. لا تقسّم المشروع مبكرًا</h2>
+
+<p>
+في مشروع صغير جدًا:
+</p>
+
+<pre><code>main.py
+database.py
+auth.py</code></pre>
+
+<p>
+قد تكون كافية.
+</p>
+
+<p>
+أما عندما تكبر المسؤوليات، نبدأ التقسيم.
+</p>
+
+<div class="warning">
+عدد الملفات الكبير ليس دليلًا على الاحتراف. التقسيم الجيد يجعل كل ملف له سبب واضح.
+</div>
+
+<h2>3. البنية المقترحة للمشروع الكامل</h2>
+
+<pre><code>mytasks/
+├── backend/
+│   ├── app/
+│   │   ├── main.py
+│   │   ├── config.py
+│   │   ├── database.py
+│   │   ├── auth.py
+│   │   ├── dependencies.py
+│   │   ├── schemas/
+│   │   │   ├── users.py
+│   │   │   └── tasks.py
+│   │   └── routers/
+│   │       ├── auth.py
+│   │       └── tasks.py
+│   ├── requirements.txt
+│   └── .env
+│
+├── frontend/
+│   ├── src/
+│   │   ├── App.jsx
+│   │   ├── api/
+│   │   │   ├── auth.js
+│   │   │   └── tasks.js
+│   │   └── components/
+│   │       ├── LoginForm.jsx
+│   │       ├── TaskForm.jsx
+│   │       ├── TaskList.jsx
+│   │       └── TaskItem.jsx
+│   ├── package.json
+│   └── .env
+│
+└── .gitignore</code></pre>
+
+<h2>4. لماذا frontend وbackend منفصلان؟</h2>
+
+<p>
+لأن لكل جزء:
+</p>
+
+<ul>
+<li>Runtime مختلفة.</li>
+<li>Dependencies مختلفة.</li>
+<li>Build مختلفة.</li>
+<li>Environment Variables مختلفة.</li>
+<li>مسؤوليات مختلفة.</li>
+</ul>
+
+<div class="flow">
+frontend → UI / Browser
+<br>
+backend → API / Security / Database
+</div>
+
+<h2>5. backend/app/main.py</h2>
+
+<p>
+يجب أن يكون بسيطًا قدر الإمكان:
+</p>
+
+<pre><code>from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import (
+    CORSMiddleware
+)
+
+from app import database
+from app.routers import (
+    auth,
+    tasks
+)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    database.create_tables()
+    yield
+
+
+app = FastAPI(
+    lifespan=lifespan
+)
+
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173"
+    ],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+app.include_router(
+    auth.router
+)
+
+app.include_router(
+    tasks.router
+)</code></pre>
+
+<h2>6. ماذا بقي في main.py؟</h2>
+
+<p>
+فقط:
+</p>
+
+<ul>
+<li>إنشاء التطبيق.</li>
+<li>Lifespan.</li>
+<li>Middlewares.</li>
+<li>تسجيل Routers.</li>
+</ul>
+
+<p>
+وهذا جيد.
+</p>
+
+<h2>7. APIRouter</h2>
+
+<p>
+بدل وضع كل Routes داخل <code>main.py</code>، نستخدم Router.
+</p>
+
+<p>في:</p>
+
+<pre><code>app/routers/tasks.py</code></pre>
+
+<p>نكتب:</p>
+
+<pre><code>from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException
+)
+
+from app.dependencies import (
+    get_current_user
+)
+
+
+router = APIRouter(
+    prefix="/tasks",
+    tags=["tasks"]
+)</code></pre>
+
+<h2>8. ماذا يفعل prefix؟</h2>
+
+<p>
+إذا كتبنا داخل Router:
+</p>
+
+<pre><code>@router.get("")</code></pre>
+
+<p>إذا كتبنا <code>@router.get("/")</code> فالمسار يصبح <code>/tasks/</code>. لأن Contract السابقة هي <code>/tasks</code> بدون Slash نهائية، سنستخدم هنا <code>@router.get("")</code> حتى لا نعتمد على Redirect تلقائية.</p>
+
+<h2>9. ماذا تفعل tags؟</h2>
+
+<p>
+تنظم Endpoints داخل <code>/docs</code> تحت مجموعة واضحة.
+</p>
+
+<h2>10. GET داخل Router</h2>
+
+<pre><code>@router.get("")
+def get_tasks(
+    current_user=Depends(
+        get_current_user
+    )
+):
+    return database.get_tasks(
+        current_user["id"]
+    )</code></pre>
+
+<h2>11. GET by id</h2>
+
+<pre><code>@router.get("/{task_id}")
+def get_task(
+    task_id: int,
+    current_user=Depends(
+        get_current_user
+    )
+):
+    task = database.get_task(
+        task_id,
+        current_user["id"]
+    )
+
+    if task is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    return task</code></pre>
+
+<h2>12. Schemas</h2>
+
+<p>
+Pydantic Models لا يجب أن تضيع وسط Routes.
+</p>
+
+<p>مثلاً:</p>
+
+<pre><code>app/schemas/tasks.py</code></pre>
+
+<pre><code>from pydantic import (
+    BaseModel,
+    Field
+)
+
+
+class TaskCreate(BaseModel):
+    title: str = Field(
+        min_length=1,
+        max_length=200
+    )
+
+
+class TaskUpdate(BaseModel):
+    title: str = Field(
+        min_length=1,
+        max_length=200
+    )
+    done: bool</code></pre>
+
+<h2>13. لماذا نسميها Schemas؟</h2>
+
+<p>
+لأنها تصف شكل البيانات:
+</p>
+
+<ul>
+<li>Request Body.</li>
+<li>Response Model.</li>
+<li>Validation.</li>
+</ul>
+
+<p>
+وليست Database Table نفسها.
+</p>
+
+<h2>14. User Schemas</h2>
+
+<p>في:</p>
+
+<pre><code>app/schemas/users.py</code></pre>
+
+<pre><code>from pydantic import (
+    BaseModel,
+    Field,
+    field_validator
+)
+
+
+class UserCreate(BaseModel):
+    username: str = Field(
+        max_length=50
+    )
+    password: str = Field(
+        min_length=8,
+        max_length=128
+    )
+
+    @field_validator(
+        "username"
+    )
+    @classmethod
+    def clean_username(
+        cls,
+        value
+    ):
+        value = value.strip()
+
+        if len(value) &lt; 3:
+            raise ValueError(
+                "Username must have "
+                "at least 3 characters"
+            )
+
+        return value
+
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str</code></pre>
+
+<h2>15. auth.py أم routers/auth.py؟</h2>
+
+<p>
+لدينا اسمان متشابهان لكن مسؤوليتان مختلفتان:
+</p>
+
+<table>
+<tr><th>الملف</th><th>المسؤولية</th></tr>
+<tr><td><code>app/auth.py</code></td><td>Hashing وJWT وSecurity Helpers.</td></tr>
+<tr><td><code>app/routers/auth.py</code></td><td>HTTP Endpoints مثل register وtoken.</td></tr>
+</table>
+
+<div class="checkpoint">
+Helper logic ليست Route، وRoute ليست Security Algorithm.
+</div>
+
+<h2>16. routers/auth.py</h2>
+
+<pre><code>from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException
+)
+from fastapi.security import (
+    OAuth2PasswordRequestForm
+)
+
+from app import (
+    auth,
+    database
+)
+from app.schemas.users import (
+    Token,
+    UserCreate
+)
+
+
+router = APIRouter(
+    tags=["auth"]
+)</code></pre>
+
+<h2>17. Register داخل Router</h2>
+
+<pre><code>@router.post(
+    "/register",
+    status_code=201
+)
+def register(
+    data: UserCreate
+):
+    username = data.username
+
+    existing = database.get_user_by_username(
+            username
+        )
+
+    if existing is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Username already exists"
+            )
+        )
+
+    hashed = auth.hash_password(
+            data.password
+        )
+
+    return database.create_user(
+        username,
+        hashed
+    )</code></pre>
+
+<h2>18. database.py</h2>
+
+<p>
+يبقى مسؤولًا عن:
+</p>
+
+<ul>
+<li>Connection.</li>
+<li>SQL.</li>
+<li>Transactions.</li>
+<li>Rows.</li>
+</ul>
+
+<p>
+ولا يعرف:
+</p>
+
+<ul>
+<li>React.</li>
+<li>HTTP Status Codes.</li>
+<li>UI Messages.</li>
+</ul>
+
+
+<h2>19. config.py — .env بشكل يعمل فعلًا</h2>
+<p><code>os.getenv()</code> تقرأ Environment Variables من Process، لكنها لا تقرأ ملف <code>.env</code> بنفسها.</p>
+<h3>الخيار A: Environment Variables من النظام</h3>
+<pre><code>$env:DATABASE_URL="..."
+$env:JWT_SECRET_KEY="..."</code></pre>
+<p>هنا <code>os.getenv()</code> كافية.</p>
+<h3>الخيار B: تريد backend/.env محليًا</h3>
+<pre><code>python -m pip install \
+  pydantic-settings \
+  python-dotenv</code></pre>
+<p><code>app/config.py</code>:</p>
+<pre><code>from pydantic_settings import (
+    BaseSettings,
+    SettingsConfigDict
+)
+
+
+class Settings(BaseSettings):
+    database_url: str
+    jwt_secret_key: str
+    allowed_origins: str = (
+        "http://localhost:5173"
+    )
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        extra="ignore"
+    )
+
+    @property
+    def origins(self):
+        return [
+            item.strip()
+            for item
+            in self.allowed_origins.split(",")
+            if item.strip()
+        ]
+
+
+settings = Settings()</code></pre>
+<p><code>backend/.env</code>:</p>
+<pre><code>DATABASE_URL=postgresql://...
+JWT_SECRET_KEY=...
+ALLOWED_ORIGINS=http://localhost:5173</code></pre>
+<div class="danger">أضف <code>.env</code> إلى <code>.gitignore</code>. ارفع <code>.env.example</code> فقط.</div>
+<p>ثم <code>database.py</code> و<code>auth.py</code> تستوردان <code>settings</code> بدل قراءة Environment في عدة أماكن.</p>
+<h3>أين نضع get_current_user؟</h3>
+<p>أنشئ <code>app/dependencies.py</code> حتى لا تضطر Routers إلى استيراد <code>main.py</code>:</p>
+<pre><code>from typing import Annotated
+from fastapi import (
+    Depends,
+    HTTPException
+)
+
+from app import auth, database
+
+
+def get_current_user(
+    token: Annotated[
+        str,
+        Depends(auth.oauth2_scheme)
+    ]
+):
+    username = auth.decode_access_token(
+        token
+    )
+
+    if username is None:
+        raise HTTPException(
+            status_code=401,
+            detail=(
+                "Could not validate "
+                "credentials"
+            )
+        )
+
+    user = database.get_user_by_username(
+        username
+    )
+
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail=(
+                "Could not validate "
+                "credentials"
+            )
+        )
+
+    return {
+        "id": user["id"],
+        "username": user["username"]
+    }</code></pre>
+<div class="flow">main → routers → dependencies → auth/database → config</div>
+<div class="checkpoint">بهذا نتجنب Circular Import الناتجة عن وضع <code>get_current_user</code> في <code>main.py</code>.</div>
+<h2>20. لماذا Config مركزية؟</h2>
+
+<ul>
+<li>تعرف Variables المطلوبة.</li>
+<li>تكتشف Missing Config مبكرًا.</li>
+<li>تمنع تكرار Environment reads.</li>
+</ul>
+
+<h2>21. auth.py تستخدم settings</h2>
+
+<pre><code>from app.config import (
+    settings
+)
+
+
+SECRET_KEY = settings.jwt_secret_key</code></pre>
+
+<h2>22. database.py تستخدم settings</h2>
+
+<pre><code>from app.config import (
+    settings
+)
+
+
+DATABASE_URL = settings.database_url</code></pre>
+
+<h2>23. اتجاه Dependencies</h2>
+
+<p>
+نريد اتجاهًا واضحًا:
+</p>
+
+<div class="flow">
+main
+→ routers
+→ dependencies
+→ auth/database
+→ config
+</div>
+
+<p>
+ونحاول تجنب:
+</p>
+
+<div class="flow">
+database
+→ router
+→ main
+→ database
+</div>
+
+<p>
+لأنه يولد Circular Imports.
+</p>
+
+<h2>24. ما هي Circular Import؟</h2>
+
+<p>
+مثال:
+</p>
+
+<pre><code>A imports B
+B imports A</code></pre>
+
+<p>
+وقد تفشل Modules في التحميل لأن كل واحدة تنتظر الأخرى.
+</p>
+
+<h2>25. كيف نتجنبها؟</h2>
+
+<ul>
+<li>اجعل Dependencies تتجه في اتجاه واحد.</li>
+<li>انقل Shared Helper إلى Module مستقل.</li>
+<li>لا تجعل Data Layer تستورد Routers.</li>
+<li>لا تجعل Schemas تستورد main.py.</li>
+</ul>
+
+<h2>26. هل نحتاج services/؟</h2>
+
+<p>
+ليس دائمًا.
+</p>
+
+<p>
+إذا Route تحتوي فقط:
+</p>
+
+<pre><code>validate
+→ call database
+→ return</code></pre>
+
+<p>
+فإضافة Service Layer قد لا تفيد.
+</p>
+
+<h2>27. متى نحتاج Service Layer؟</h2>
+
+<p>
+عندما يكون لديك Business Logic حقيقية مثل:
+</p>
+
+<pre><code>create order
+→ verify stock
+→ calculate total
+→ apply discount
+→ save order
+→ update stock
+→ send event</code></pre>
+
+<p>
+هنا Service Layer تصبح منطقية.
+</p>
+
+<h2>28. مثال services/tasks.py لاحقًا</h2>
+
+<pre><code>def create_task_for_user(
+    user_id,
+    title
+):
+    clean_title = title.strip()
+
+    if not clean_title:
+        raise ValueError(
+            "Title cannot be empty"
+        )
+
+    return database.create_task(
+        clean_title,
+        user_id
+    )</code></pre>
+
+<p>
+لكن في MyTasks البسيطة يمكننا تأجيل هذا.
+</p>
+
+<div class="warning">
+لا تنشئ services وrepositories وinterfaces وfactories كلها فقط لأن AI تسميها Best Practices.
+</div>
+
+<h2>29. Frontend Structure</h2>
+
+<pre><code>frontend/src/
+├── App.jsx
+├── main.jsx
+├── api/
+│   ├── auth.js
+│   └── tasks.js
+├── components/
+│   ├── LoginForm.jsx
+│   ├── TaskForm.jsx
+│   ├── TaskList.jsx
+│   └── TaskItem.jsx
+└── styles/
+    └── app.css</code></pre>
+
+<h2>30. api/tasks.js</h2>
+
+<p>
+كل Network Calls الخاصة بالTasks في مكان واحد:
+</p>
+
+<pre><code>const API_URL =
+  import.meta.env.VITE_API_URL
+
+
+export async function getTasks(
+  token
+) {
+  const response = await fetch(
+    `${API_URL}/tasks`,
+    {
+      headers: {
+        Authorization:
+          `Bearer ${token}`
+      }
+    }
+  )
+
+  if (!response.ok) {
+    throw new Error(
+      `GET failed: ${
+        response.status
+      }`
+    )
+  }
+
+  return response.json()
+}</code></pre>
+
+<h2>31. api/auth.js</h2>
+
+<pre><code>const API_URL =
+  import.meta.env.VITE_API_URL
+
+
+export async function login(
+  username,
+  password
+) {
+  const body =
+    new URLSearchParams()
+
+  body.set(
+    "username",
+    username
+  )
+
+  body.set(
+    "password",
+    password
+  )
+
+  const response = await fetch(
+    `${API_URL}/token`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type":
+          "application/x-www-form-urlencoded"
+      },
+      body
+    }
+  )
+
+  if (!response.ok) {
+    throw new Error(
+      `Login failed: ${
+        response.status
+      }`
+    )
+  }
+
+  return response.json()
+}</code></pre>
+
+<h2>32. App.jsx تصبح Orchestrator</h2>
+
+<p>
+App تنسق:
+</p>
+
+<ul>
+<li>Authentication State.</li>
+<li>Tasks State.</li>
+<li>Loading.</li>
+<li>Error.</li>
+<li>إظهار Components.</li>
+</ul>
+
+<p>
+لكن لا تحتوي تفاصيل HTTP لكل Endpoint.
+</p>
+
+<h2>33. Component لا يجب أن تعرف API دائمًا</h2>
+
+<p>
+مثلاً:
+</p>
+
+<pre><code>TaskItem</code></pre>
+
+<p>
+يمكن أن تستقبل:
+</p>
+
+<pre><code>task
+onDelete
+onToggle</code></pre>
+
+<p>
+ولا تعرف كيف تعمل <code>fetch()</code>.
+</p>
+
+<h2>34. Presentational vs Smart — دون تعقيد</h2>
+
+<p>
+بعض Components تعرض فقط.
+وأخرى تنسق State أو Network.
+</p>
+
+<p>
+لكن لا تحتاج حفظ أسماء Patterns الآن.
+المهم أن المسؤوليات تكون واضحة.
+</p>
+
+<h2>35. ما الذي لا نضعه في components/؟</h2>
+
+<p>
+لا تضع:
+</p>
+
+<ul>
+<li>SQL.</li>
+<li>JWT signing.</li>
+<li>Database passwords.</li>
+<li>Backend Config.</li>
+</ul>
+
+<h2>36. ما الذي لا نضعه في api/؟</h2>
+
+<p>
+لا تجعلها مكانًا عشوائيًا لكل JavaScript.
+</p>
+
+<p>
+هي Network Layer للFrontend.
+</p>
+
+<h2>37. Naming مهم</h2>
+
+<p>أفضل:</p>
+
+<pre><code>createTask()
+getTasks()
+deleteTask()
+login()
+register()</code></pre>
+
+<p>أضعف:</p>
+
+<pre><code>doThing()
+handleData()
+apiCall1()</code></pre>
+
+<h2>38. لا تستخدم utils.py لكل شيء</h2>
+
+<div class="warning">
+ملف <code>utils.py</code> قد يتحول إلى سلة مهملات. إذا Helper مرتبطة بـAuthentication، ضعها في <code>auth.py</code>. إذا مرتبطة بـDatabase، ضعها في مكانها.
+</div>
+
+<h2>39. __init__.py</h2>
+
+<p>
+في Python Package قد ترى:
+</p>
+
+<pre><code>app/
+├── __init__.py
+├── routers/
+│   ├── __init__.py
+│   └── tasks.py</code></pre>
+
+<p>
+وجودها يساعد على جعل المجلدات Packages واضحة، رغم أن Python الحديثة تدعم Namespace Packages أيضًا.
+</p>
+
+<h2>40. تشغيل Backend بعد التنظيم</h2>
+
+<p>
+من Folder <code>backend</code>:
+</p>
+
+<pre><code>fastapi dev app/main.py</code></pre>
+
+<p>
+أو حسب إعداد مشروعك الحالي.
+</p>
+
+<p>
+المهم أن Import Paths تتوافق مع مكان التشغيل.
+</p>
+
+<h2>41. Import Errors بعد نقل الملفات</h2>
+
+<p>
+أكثر Bug شائعة بعد Refactor هي:
+</p>
+
+<pre><code>ModuleNotFoundError
+ImportError</code></pre>
+
+<p>
+ابدأ بـ:
+</p>
+
+<ul>
+<li>Current Working Directory.</li>
+<li>اسم Package.</li>
+<li>Import path.</li>
+<li>وجود الملفات فعلًا.</li>
+</ul>
+
+<h2>42. لا تصلح Import بإضافة sys.path عشوائيًا</h2>
+
+<div class="danger">
+لا تجعل الحل الأول هو تعديل <code>sys.path</code> يدويًا في كل ملف. أصلح Package Structure وWorking Directory أولًا.
+</div>
+
+<h2>43. Refactor خطوة بخطوة</h2>
+
+<p>
+لا تنقل كل المشروع دفعة واحدة.
+</p>
+
+<div class="flow">
+1. move schemas
+→ test
+→ commit
+
+2. move task routes
+→ test
+→ commit
+
+3. move auth routes
+→ test
+→ commit
+
+4. centralize config
+→ test
+→ commit
+</div>
+
+<h2>44. لماذا Commit صغيرة؟</h2>
+
+<p>
+إذا انكسر المشروع بعد Step 3، تعرف أين تبحث.
+</p>
+
+<h2>45. Refactor لا تغير Contract</h2>
+
+<p>
+هذه Endpoints يجب أن تبقى كما هي:
+</p>
+
+<pre><code>POST /register
+POST /token
+GET /users/me
+GET /tasks
+POST /tasks
+PUT /tasks/{id}
+DELETE /tasks/{id}</code></pre>
+
+<p>
+Frontend لا يجب أن تتأثر بمجرد إعادة تنظيم Files.
+</p>
+
+<h2>46. Regression Testing بعد كل نقل</h2>
+
+<p>اختبر:</p>
+
+<ul>
+<li>Register.</li>
+<li>Login.</li>
+<li>GET tasks.</li>
+<li>POST task.</li>
+<li>PUT task.</li>
+<li>DELETE task.</li>
+<li>Cross-user denial.</li>
+</ul>
+
+<h2>47. API Contract كحاجز أمان للتنظيم</h2>
+
+<div class="checkpoint">
+إذا تغيرت Folder Structure لكن Endpoints وResponses بقيت نفسها، فهذا Refactor داخلية جيدة غالبًا.
+</div>
+
+<h2>48. README صغيرة مفيدة</h2>
+
+<p>
+في Root المشروع يمكن إنشاء:
+</p>
+
+<pre><code>README.md</code></pre>
+
+<p>
+تحتوي:
+</p>
+
+<ul>
+<li>ما المشروع؟</li>
+<li>كيف تشغل Backend؟</li>
+<li>كيف تشغل Frontend؟</li>
+<li>ما Environment Variables المطلوبة؟</li>
+<li>ما أوامر الاختبار؟</li>
+</ul>
+
+<h2>49. README لا تحتوي Secrets</h2>
+
+<p>مثال صحيح:</p>
+
+<pre><code>DATABASE_URL=postgresql://USER:PASSWORD@HOST:PORT/DB</code></pre>
+
+<p>
+وليس Credentials حقيقية.
+</p>
+
+<h2>50. env.example</h2>
+
+<p>
+مفيد إنشاء:
+</p>
+
+<pre><code>.env.example</code></pre>
+
+<p>بقيم Placeholder:</p>
+
+<pre><code>DATABASE_URL=
+JWT_SECRET_KEY=</code></pre>
+
+<p>
+حتى يعرف المطور ما المطلوب بدون كشف القيم الحقيقية.
+</p>
+
+<h2>51. Root .gitignore</h2>
+
+<pre><code>backend/.env
+backend/.venv/
+frontend/.env
+frontend/node_modules/
+__pycache__/
+*.pyc</code></pre>
+
+<h2>52. هل نضع tasks.db الآن؟</h2>
+
+<p>
+بعد PostgreSQL لم نعد نستخدم SQLite كSource of Truth.
+</p>
+
+<p>
+أي File قديمة:
+</p>
+
+<pre><code>tasks.db</code></pre>
+
+<p>
+يجب ألا تبقى كمصدر بيانات موازٍ.
+</p>
+
+<h2>53. Source of Truth واحدة</h2>
+
+<div class="flow">
+PostgreSQL = persistent data source
+</div>
+
+<p>
+ولا نخلطها مع SQLite القديمة.
+</p>
+
+<h2>54. هل نحتاج monorepo؟</h2>
+
+<p>
+البنية الحالية:
+</p>
+
+<pre><code>mytasks/
+├── frontend/
+└── backend/</code></pre>
+
+<p>
+هي Monorepo بسيطة لأن Frontend وBackend في Repository واحدة.
+</p>
+
+<p>
+هذا مناسب لمشروعنا.
+</p>
+
+<h2>55. هل نحتاج Repositoryين؟</h2>
+
+<p>
+ليس الآن.
+</p>
+
+<p>
+Repository واحدة أسهل للتعلم والتنسيق.
+</p>
+
+<h2>56. هل نحتاج Docker الآن؟</h2>
+
+<div class="warning">
+لا. يمكن إضافته لاحقًا إذا كان Deployment أو Team Workflow يحتاجه. لا نضيف Docker لمجرد أن المشروع أصبح Full‑Stack.
+</div>
+
+<h2>57. هل نحتاج Microservices؟</h2>
+
+<p>
+قطعًا لا لهذا المشروع.
+</p>
+
+<p>
+لدينا Application واحدة، وBackend واحدة، وDatabase واحدة.
+</p>
+
+<h2>58. Monolith منظمة أفضل من Microservices مبكرة</h2>
+
+<div class="flow">
+organized monolith
+&gt;
+premature microservices
+</div>
+
+<h2>59. ما هو Overengineering؟</h2>
+
+<p>
+إضافة تعقيد لا يحل مشكلة حالية.
+</p>
+
+<p>أمثلة:</p>
+
+<ul>
+<li>10 Layers لتطبيق Tasks صغير.</li>
+<li>Event Bus بلا Events حقيقية.</li>
+<li>Repository Interface بلا أكثر من Implementation واحدة.</li>
+<li>Dependency Injection Container كامل بلا حاجة.</li>
+</ul>
+
+<h2>60. قاعدة عملية</h2>
+
+<p>
+أضف Abstraction عندما:
+</p>
+
+<ul>
+<li>هناك تكرار حقيقي.</li>
+<li>هناك مسؤولية واضحة تحتاج فصلًا.</li>
+<li>هناك أكثر من مكان يستعمل نفس المنطق.</li>
+<li>التغيير الحالي أصبح صعبًا بدون الفصل.</li>
+</ul>
+
+<h2>61. لا تضف Abstraction لأن AI قالت «Scalable»</h2>
+
+<div class="warning">
+كلمة Scalable لا تكفي كتبرير. اسأل: أي مشكلة حالية تحلها هذه الطبقة؟ وما تكلفة إضافتها؟
+</div>
+
+<h2>62. Prompt جيد لتنظيم Backend</h2>
+
+<pre><code>Context:
+I have a working FastAPI + PostgreSQL app.
+Everything works, but main.py is too large.
+
+Goal:
+Refactor only the structure.
+
+Target:
+- app/main.py
+- app/config.py
+- app/database.py
+- app/auth.py
+- app/schemas/
+- app/routers/
+
+Constraints:
+- preserve all endpoints
+- preserve request/response fields
+- no new features
+- no ORM
+- no service layer unless clearly needed
+- no Docker
+- no microservices
+- keep security behavior unchanged
+
+Before editing:
+show the dependency direction
+and a file-move plan.</code></pre>
+
+<h2>63. Prompt لمراجعة Overengineering</h2>
+
+<pre><code>Review this proposed architecture.
+
+For every folder/layer:
+- what responsibility does it own?
+- which current problem does it solve?
+- what code would live there?
+- can it be removed without hurting clarity?
+
+Mark each as:
+- necessary now
+- useful soon
+- premature</code></pre>
+
+<h2>64. Prompt لمراجعة Circular Imports</h2>
+
+<pre><code>Review these Python imports.
+
+Show the dependency graph.
+
+Check for:
+- circular imports
+- routers importing main.py
+- database importing routers
+- schemas importing application startup
+- config depending on higher layers
+
+Suggest the smallest restructuring.</code></pre>
+
+<h2>65. Prompt Refactor آمنة</h2>
+
+<pre><code>Move task routes from main.py
+to app/routers/tasks.py.
+
+Do not change:
+- endpoint URLs
+- HTTP methods
+- status codes
+- auth dependencies
+- SQL
+- response shapes
+
+After moving:
+list exact files changed
+and regression tests to run.</code></pre>
+
+<h2>66. Debugging بعد Refactor</h2>
+
+<p>
+إذا Server لم تبدأ:
+</p>
+
+<pre><code>1. read traceback
+2. locate first import failure
+3. inspect file path
+4. inspect current directory
+5. test import alone
+</code></pre>
+
+<h2>67. Debugging Router غير ظاهرة</h2>
+
+<p>
+إذا Endpoint اختفت من <code>/docs</code>:
+</p>
+
+<ul>
+<li>هل أنشأت <code>router = APIRouter()</code>؟</li>
+<li>هل Route تستخدم <code>@router.get</code> بدل <code>@app.get</code>؟</li>
+<li>هل عملت <code>app.include_router(...)</code>؟</li>
+</ul>
+
+<h2>68. Debugging Prefix</h2>
+
+<p>
+إذا Route أصبحت:
+</p>
+
+<pre><code>/tasks/tasks</code></pre>
+
+<p>
+قد تكون كررت Prefix:
+</p>
+
+<pre><code>prefix="/tasks"</code></pre>
+
+<p>
+ومسار:
+</p>
+
+<pre><code>@router.get("/tasks")</code></pre>
+
+<p>
+الأفضل داخل Router في Contract هذه:
+</p>
+
+<pre><code>@router.get("")</code></pre>
+
+<h2>69. Debugging Config</h2>
+
+<p>
+إذا Server تعطي:
+</p>
+
+<pre><code>DATABASE_URL is missing</code></pre>
+
+<p>
+إذا كنت تستخدم Environment Variables من النظام، تأكد أنها موجودة في نفس Session التي تشغّل Backend. وإذا كنت تستخدم <code>.env</code>، فتأكد أنك تشغّل المشروع من <code>backend/</code> وأن Settings Loader تقرأ الملف كما شرحنا.
+</p>
+
+<h2>70. Debugging Frontend API Module</h2>
+
+<p>
+إذا Request لا تعمل بعد نقلها من App:
+</p>
+
+<ul>
+<li>افحص Export.</li>
+<li>افحص Import.</li>
+<li>افحص API URL.</li>
+<li>افحص Token Parameter.</li>
+<li>افحص Network Tab.</li>
+</ul>
+
+<h2>71. Refactor لا تعني Rewriting</h2>
+
+<p>
+لا تطلب:
+</p>
+
+<pre><code>Rewrite the project professionally</code></pre>
+
+<p>
+اطلب:
+</p>
+
+<pre><code>Move one responsibility at a time
+without behavior changes</code></pre>
+
+<h2>72. Git Workflow لهذا الدرس</h2>
+
+<pre><code>git status
+git add .
+git commit -m "Checkpoint before project refactor"</code></pre>
+
+<p>ثم بعد كل خطوة:</p>
+
+<pre><code>git diff
+run tests
+git add .
+git commit -m "Move task routes to router"</code></pre>
+
+<h2>73. File Ownership Map</h2>
+
+<table>
+<tr><th>File/Folder</th><th>المسؤولية</th></tr>
+<tr><td>main.py</td><td>Application setup.</td></tr>
+<tr><td>config.py</td><td>Environment/config.</td></tr>
+<tr><td>database.py</td><td>PostgreSQL access.</td></tr>
+<tr><td>auth.py</td><td>Hashing/JWT helpers.</td></tr>
+<tr><td>dependencies.py</td><td>Dependencies مثل get_current_user دون استيراد main.py.</td></tr>
+<tr><td>schemas/</td><td>Request/Response models.</td></tr>
+<tr><td>routers/</td><td>HTTP endpoints.</td></tr>
+<tr><td>frontend/api/</td><td>HTTP calls from Browser.</td></tr>
+<tr><td>frontend/components/</td><td>UI components.</td></tr>
+</table>
+
+<h2>74. تمرين سهل</h2>
+
+<div class="exercise">
+خذ <code>TaskCreate</code> و<code>TaskUpdate</code> وانقلهما إلى:
+<pre><code>app/schemas/tasks.py</code></pre>
+ثم أصلح Imports فقط، بدون تغيير Behavior.
+</div>
+
+<h2>75. تمرين Router</h2>
+
+<div class="exercise">
+انقل Routes الخاصة بالTasks إلى:
+<pre><code>app/routers/tasks.py</code></pre>
+واستخدم <code>APIRouter</code> و<code>include_router</code>.
+</div>
+
+<h2>76. تمرين Config</h2>
+
+<div class="exercise">
+اجعل:
+<pre><code>DATABASE_URL
+JWT_SECRET_KEY</code></pre>
+تُقرأان في <code>config.py</code> فقط، ثم استوردهما من بقية الملفات.
+</div>
+
+<h2>77. تمرين Frontend</h2>
+
+<div class="exercise">
+انقل كل <code>fetch()</code> الخاصة بالTasks من <code>App.jsx</code> إلى:
+<pre><code>src/api/tasks.js</code></pre>
+مع بقاء State وUI behavior كما هي.
+</div>
+
+<h2>78. تحدٍّ Refactor كامل</h2>
+
+<div class="exercise">
+أعد تنظيم المشروع إلى البنية المقترحة، لكن نفذ خطوة واحدة في كل Commit.
+بعد كل Commit اختبر:
+<ul>
+<li>Backend تبدأ.</li>
+<li>/docs تحتوي Routes الصحيحة.</li>
+<li>React تعمل.</li>
+<li>Login يعمل.</li>
+<li>CRUD تعمل.</li>
+<li>Authorization لم تنكسر.</li>
+</ul>
+</div>
+
+<h2>79. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li>لماذا لا نضع كل شيء في main.py بعد أن يكبر المشروع؟</li>
+<li>ما دور APIRouter؟</li>
+<li>ما الفرق بين Router وSchema؟</li>
+<li>ما مسؤولية database.py؟</li>
+<li>متى نحتاج Service Layer؟</li>
+<li>ما هي Circular Import؟</li>
+<li>لماذا Config مركزية مفيدة؟</li>
+<li>لماذا Refactor يجب أن تحافظ على API Contract؟</li>
+<li>ما هو Overengineering؟</li>
+<li>لماذا نستخدم Commits صغيرة أثناء Refactor؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>لأن المسؤوليات تصبح مختلطة والملف يصعب فهمه وصيانته.</li>
+<li>تنظيم Endpoints في Modules مستقلة ثم تسجيلها في التطبيق.</li>
+<li>Router تتعامل مع HTTP، وSchema تصف شكل البيانات وValidation.</li>
+<li>الاتصال بقاعدة البيانات وتنفيذ SQL وTransactions.</li>
+<li>عندما يوجد Business Logic حقيقي مشترك أو معقد يحتاج فصلًا.</li>
+<li>عندما Module A تستورد B وB تستورد A بشكل يؤدي لمشكلة تحميل.</li>
+<li>تجمع Environment Variables وتفشل مبكرًا إذا كانت ناقصة.</li>
+<li>حتى لا تنكسر Frontend بسبب تغيير داخلي فقط.</li>
+<li>إضافة تعقيد أو Layers بلا مشكلة حقيقية تحلها.</li>
+<li>لتحديد مكان الكسر والرجوع بسهولة ومراجعة Diff صغيرة.</li>
+</ol>
+</details>
+
+<h2>80. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>نظم MyTasks الحالية إلى:</p>
+
+<pre><code>mytasks/
+├── backend/
+│   └── app/
+│       ├── main.py
+│       ├── config.py
+│       ├── database.py
+│       ├── auth.py
+│       ├── schemas/
+│       └── routers/
+└── frontend/
+    └── src/
+        ├── api/
+        └── components/</code></pre>
+
+<p><strong>الشروط:</strong></p>
+<ul>
+<li>لا Feature جديدة.</li>
+<li>لا ORM.</li>
+<li>لا Docker.</li>
+<li>لا Microservices.</li>
+<li>لا تغيير Endpoints.</li>
+<li>لا تغيير Response Shapes.</li>
+<li>لا تغيير Security Rules.</li>
+<li>كل خطوة في Commit منفصلة.</li>
+</ul>
+
+<p>بعد انتهاء Refactor كاملة:</p>
+
+<pre><code>git status
+git diff HEAD~4..HEAD</code></pre>
+
+<p>
+ثم راجع أن التغييرات هيكلية فقط تقريبًا.
+</p>
+</div>
+
+<h2>81. جسر إلى الدرس القادم</h2>
+
+<p>
+أصبح المشروع الآن منظمًا بشكل يسمح باختباره بوضوح.
+</p>
+
+<p>
+في الدرس القادم سنتعلم:
+</p>
+
+<pre><code>Testing
+Unit Tests
+Integration Tests
+pytest
+FastAPI TestClient
+Arrange / Act / Assert
+Regression Tests
+Test Database
+Mocking concept
+</code></pre>
+
+<p>
+وسنحوّل كثيرًا من الاختبارات اليدوية التي نفذناها سابقًا إلى اختبارات آلية.
+</p>
+
+<h2>82. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>Project Structure</strong> → توزيع المسؤوليات على ملفات ومجلدات واضحة.<br>
+<strong>APIRouter</strong> → تنظيم FastAPI Routes خارج main.py.<br>
+<strong>Schemas</strong> → Pydantic Models للبيانات وValidation.<br>
+<strong>Config</strong> → مكان مركزي للإعدادات وEnvironment Variables.<br>
+<strong>Data Layer</strong> → الاتصال بPostgreSQL وتنفيذ SQL.<br>
+<strong>API Layer</strong> → HTTP Calls في Frontend.<br>
+<strong>Circular Import</strong> → اعتماد دائري بين Modules يجب تجنبه.<br>
+<strong>Service Layer</strong> → نضيفها فقط عند وجود Business Logic تحتاجها.<br>
+<strong>Refactor</strong> → تغيير البنية مع الحفاظ على السلوك.<br>
+<strong>Overengineering</strong> → تعقيد لا يحل مشكلة حالية.<br>
+<strong>قاعدة Vibe Coding:</strong> لا تطلب من AI «تنظيم المشروع باحتراف» بشكل مفتوح؛ حدد المسؤوليات، انقل جزءًا واحدًا، اختبر، راجع Diff، ثم انتقل للجزء التالي.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-24">الدرس السابق: PostgreSQL</a>
+<a class="nav-btn nav-next" href="#lesson-26">الدرس التالي: Testing</a>
+</div>
+</article>
