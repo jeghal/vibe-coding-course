@@ -1277,6 +1277,7 @@ Tests:
 3. empty database → empty state appears
 
 Explain the request flow before coding.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>السياق:<br>لدي:<br>- Frontend بـReact وVite<br>- Backend بـFastAPI وSQLite<br>- Endpoints للـCRUD تعمل</p><p>الهدف:<br>اربط React بـGET /tasks فقط.</p><p>النطاق:<br>- الـFrontend فقط<br>- App.jsx<br>- api/tasks.js عند الحاجة</p><p>القيود:<br>- لا تغيّر الـBackend<br>- استخدم fetch<br>- تحقّق من response.ok<br>- اعرض حالة التحميل وحالة الخطأ<br>- استخدم useEffect فقط لطلب GET الأول<br>- بدون React Query<br>- بدون Axios</p><p>الاختبارات:<br>1. الـBackend يعمل ← تظهر المهام<br>2. الـBackend متوقف ← تظهر رسالة خطأ<br>3. قاعدة البيانات فارغة ← تظهر حالة "لا توجد مهام"</p><p>اشرح مسار الطلب قبل كتابة الكود.</p></div></details>
 
 <h2>71. Prompt لإضافة POST فقط</h2>
 
@@ -1295,6 +1296,7 @@ Tests:
 - valid title creates task
 - empty title rejected
 - backend failure does not add fake local task</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>الهدف:<br>استبدل منطق إضافة المهمة المحلي<br>بـPOST /tasks.</p><p>القيود:<br>- لا تولّد الـids داخل React<br>- استخدم المهمة التي يعيدها الـBackend<br>- احتفظ بالـComponents الحالية<br>- لا تغيّر GET ولا DELETE<br>- لا تضف مكتبات</p><p>الاختبارات:<br>- عنوان صحيح ينشئ مهمة<br>- عنوان فارغ يُرفض<br>- فشل الـBackend لا يضيف مهمة وهمية محليًا</p></div></details>
 
 <h2>72. Prompt لمراجعة CORS</h2>
 
@@ -1314,6 +1316,7 @@ Check:
 5. whether wildcard usage is unnecessarily broad
 
 Do not change authentication architecture.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع إعدادات CORS في FastAPI.</p><p>الـOrigin الخاص بالـFrontend:<br>[الصق الـOrigin كما يظهر في المتصفح بالضبط]</p><p>الـOrigin الخاص بالـBackend:<br>[الصقه]</p><p>افحص:<br>1. الـOrigin المسموح به بالضبط<br>2. الـMethods المسموح بها<br>3. الـHeaders المسموح بها<br>4. هل نحتاج فعلًا إلى Credentials<br>5. هل استخدام * أوسع من اللازم</p><p>لا تغيّر بنية تسجيل الدخول.</p></div></details>
 
 <h2>73. Prompt Debugging Full-Stack</h2>
 
@@ -1346,6 +1349,7 @@ Trace the failure through:
 React → fetch → CORS → FastAPI route → database → response
 
 Identify the first failing layer only.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>المتوقع:<br>...</p><p>الفعلي:<br>...</p><p>رابط الـFrontend:<br>...</p><p>رابط الـBackend:<br>...</p><p>طلب الشبكة (من تبويب Network):<br>- الـMethod:<br>- الـURL:<br>- الـStatus:<br>- محتوى الطلب:<br>- محتوى الرد:</p><p>Console المتصفح:<br>[الصقه]</p><p>الـTraceback من FastAPI:<br>[الصقه إن وُجد]</p><p>تتبّع الفشل عبر:<br>React ← fetch ← CORS ← Route في FastAPI ← قاعدة البيانات ← الرد</p><p>حدّد أول طبقة تفشل فقط.</p></div></details>
 
 <h2>74. تمرين سهل</h2>
 

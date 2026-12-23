@@ -1025,6 +1025,7 @@ Tests:
 
 After coding:
 explain the request flow and changed lines.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>السياق:<br>لدي API مهام بسيط بـFastAPI.<br>المهام محفوظة حاليًا في List داخل Python.</p><p>الهدف:<br>أضف GET /tasks/{task_id}.</p><p>النطاق:<br>- عدّل main.py فقط</p><p>القيود:<br>- لا تضف قاعدة بيانات<br>- لا تضف Dependencies<br>- أعد استخدام قائمة المهام الحالية<br>- أعد 404 بـHTTPException إذا لم توجد المهمة<br>- اجعل الكود مناسبًا للمبتدئين</p><p>الاختبارات:<br>1. id موجود ← 200<br>2. id غير موجود ← 404<br>3. id ليس رقمًا ← خطأ تحقق (Validation Error)</p><p>بعد كتابة الكود:<br>اشرح مسار الطلب والأسطر التي تغيّرت.</p></div></details>
 
 <h2>66. Prompt لمراجعة FastAPI Route</h2>
 
@@ -1041,6 +1042,7 @@ Check:
 8. whether it changes unrelated behavior
 
 Do not refactor the whole app.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع هذا الـRoute في FastAPI.</p><p>افحص:<br>1. الـHTTP Method<br>2. المسار (Path)<br>3. نوع الـPath Parameter<br>4. نموذج الطلب (Request Model)<br>5. الـStatus Code<br>6. التحقق من المدخلات<br>7. استخدام HTTPException<br>8. هل يغيّر سلوكًا لا علاقة له</p><p>لا تُعد تنظيم التطبيق كله.</p></div></details>
 
 <h2>67. Prompt Debugging</h2>
 
@@ -1072,6 +1074,7 @@ Please:
 2. explain the root cause
 3. suggest the smallest fix
 4. give one /docs test to verify it</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>الـEndpoint عندي في FastAPI يفشل.</p><p>الأمر:<br>fastapi dev main.py</p><p>الطلب:<br>[الصق الـMethod والـURL]</p><p>محتوى الطلب:<br>[الصقه]</p><p>الـStatus Code:<br>[الصقه]</p><p>الرد:<br>[الصقه]</p><p>الـTraceback من الـServer:<br>[الصقه]</p><p>المتوقع:<br>...</p><p>من فضلك:<br>1. حدّد الطبقة التي تفشل<br>2. اشرح السبب الأصلي<br>3. اقترح أصغر إصلاح<br>4. أعطني اختبارًا واحدًا في /docs للتحقق منه</p></div></details>
 
 <h2>68. تمرين سهل</h2>
 

@@ -956,6 +956,7 @@ Explain:
 6. response body
 7. likely status code
 8. what validation should happen</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>أنا مبتدئ أتعلم الـAPIs.</p><p>اشرح هذا الـEndpoint:</p><p>POST /tasks</p><p>محتوى الطلب (Request Body):<br>{<br>"title": "Learn APIs"<br>}</p><p>الرد (Response):<br>{<br>"id": 1,<br>"title": "Learn APIs",<br>"done": false<br>}</p><p>اشرح:<br>1. الـClient<br>2. الـServer<br>3. الـMethod<br>4. الـEndpoint<br>5. محتوى الطلب<br>6. محتوى الرد<br>7. الـStatus Code المحتمل<br>8. ما التحقق (Validation) الذي يجب أن يحدث</p></div></details>
 
 <h2>64. Prompt جيد لمراجعة API Contract</h2>
 
@@ -971,6 +972,7 @@ Check:
 
 Do not redesign the whole API.
 Point out only inconsistencies or missing cases.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع عقد هذا الـAPI (ما يُرسل وما يُعاد).</p><p>افحص:<br>- تسمية الـEndpoints<br>- الـHTTP Method<br>- حقول الطلب<br>- حقول الرد<br>- الـStatus Codes<br>- حالات التحقق من المدخلات</p><p>لا تُعد تصميم الـAPI كله.<br>أشر فقط إلى التناقضات أو الحالات الناقصة.</p></div></details>
 
 <h2>65. Prompt Debugging API</h2>
 
@@ -1009,6 +1011,7 @@ Help me identify whether the problem is:
 - server error
 
 Suggest one diagnostic step first.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>طلب الـAPI عندي يفشل.</p><p>الـMethod:<br>[GET أو POST أو...]</p><p>الـURL:<br>[الصقه]</p><p>محتوى الطلب:<br>[الصقه دون أسرار]</p><p>الـStatus Code:<br>[الصقه]</p><p>محتوى الرد:<br>[الصقه]</p><p>خطأ الـBackend:<br>[الصق الـTraceback إن وُجد]</p><p>المتوقع:<br>...</p><p>الفعلي:<br>...</p><p>ساعدني أحدد هل المشكلة في:<br>- الطلب<br>- الـRoute<br>- التحقق من المدخلات<br>- منطق الـBackend<br>- تسجيل الدخول (Authentication)<br>- خطأ في الـServer</p><p>اقترح خطوة تشخيص واحدة أولًا.</p></div></details>
 
 <h2>66. Prompt لمراجعة requests Code</h2>
 
@@ -1024,6 +1027,7 @@ Check:
 7. whether the request can repeat too aggressively
 
 Keep the code beginner-friendly.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع كود requests هذا في Python.</p><p>افحص:<br>1. صحة الـHTTP Method<br>2. وجود مهلة (Timeout)<br>3. التعامل مع الـStatus<br>4. قراءة JSON<br>5. التعامل مع الأسرار<br>6. التقاط Exceptions بشكل عام أكثر من اللازم<br>7. هل يمكن أن يكرر الطلب بإلحاح زائد</p><p>اجعل الكود مناسبًا للمبتدئين.</p></div></details>
 
 <h2>67. تمرين سهل</h2>
 

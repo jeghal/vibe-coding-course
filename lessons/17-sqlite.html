@@ -1011,6 +1011,7 @@ Constraints:
 - use CREATE TABLE IF NOT EXISTS
 - explain each SQL clause
 - keep it beginner-friendly</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>السياق:<br>أتعلم SQLite مع Python.</p><p>الهدف:<br>أنشئ جدول tasks.</p><p>الأعمدة:<br>- id رقم صحيح، Primary Key، يزيد تلقائيًا<br>- title نص، لا يكون فارغًا<br>- done رقم صحيح، لا يكون فارغًا، قيمته الافتراضية 0</p><p>القيود:<br>- استخدم sqlite3 الموجودة في Python فقط<br>- بدون ORM<br>- استخدم CREATE TABLE IF NOT EXISTS<br>- اشرح كل جزء من جملة SQL<br>- اجعله مناسبًا للمبتدئين</p></div></details>
 
 <h2>67. Prompt لمراجعة SQL</h2>
 
@@ -1024,6 +1025,7 @@ Check:
 5. what rowcount should mean
 
 Do not convert it to an ORM.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع هذا الـQuery في SQLite.</p><p>افحص:<br>1. هل شرط WHERE صحيح<br>2. هل قيم المستخدم مُمرّرة كـParameters<br>3. هل يمكن أن يؤثر على صفوف أكثر من المقصود<br>4. هل يحتاج commit<br>5. ماذا يجب أن يعني rowcount</p><p>لا تحوّله إلى ORM.</p></div></details>
 
 <h2>68. Prompt Debugging SQLite</h2>
 
@@ -1053,6 +1055,7 @@ Please:
 3. check whether the table exists
 4. suggest the smallest fix
 5. do not delete or recreate the database unless necessary</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>كود SQLite عندي يفشل.</p><p>مسار قاعدة البيانات:<br>[الصق المسار الكامل]</p><p>جملة SQL:<br>[الصق الـQuery]</p><p>الـParameters:<br>[الصق قيمًا لا تحتوي أسرارًا]</p><p>الـTraceback كاملًا:<br>[الصقه]</p><p>المتوقع:<br>...</p><p>الفعلي:<br>...</p><p>من فضلك:<br>1. حدّد خطأ SQL أو قاعدة البيانات بالضبط<br>2. تحقّق هل أستخدم ملف قاعدة البيانات الصحيح<br>3. تحقّق هل الجدول موجود<br>4. اقترح أصغر إصلاح<br>5. لا تحذف قاعدة البيانات ولا تُعد إنشاءها إلا عند الضرورة</p></div></details>
 
 <h2>69. تمرين سهل</h2>
 

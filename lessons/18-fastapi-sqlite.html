@@ -1338,6 +1338,7 @@ Tests:
 
 Before coding:
 show the data flow and files to change.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>السياق:<br>لدي CRUD يعمل في FastAPI<br>وملف منفصل لقاعدة بيانات sqlite3.</p><p>الهدف:<br>اربط الـRoutes الحالية بـdatabase.py.</p><p>النطاق:<br>- main.py<br>- database.py فقط</p><p>القيود:<br>- استخدم sqlite3 مباشرة<br>- بدون ORM<br>- احتفظ بأسماء حقول الـAPI<br>- استخدم SQL بـParameters<br>- لا تضف تسجيل الدخول<br>- لا تضف طبقات إضافية في البنية<br>- يجب ألا يستورد database.py الـHTTPException</p><p>الاختبارات:<br>- عمليات CRUD تعمل<br>- 404 يعمل<br>- العنوان الفارغ يُرفض<br>- البيانات تبقى بعد إعادة تشغيل الـServer</p><p>قبل كتابة الكود:<br>اعرض مسار البيانات والملفات التي ستتغير.</p></div></details>
 
 <h2>67. Prompt لمراجعة Data Layer</h2>
 
@@ -1353,6 +1354,7 @@ Check:
 7. no HTTP-specific code is inside this file
 
 Do not introduce an ORM.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع database.py فقط.</p><p>افحص:<br>1. أن كل اتصال يُغلق<br>2. أن عمليات الكتابة تستدعي commit<br>3. أن قيم SQL مُمرّرة كـParameters<br>4. أن UPDATE وDELETE فيهما WHERE<br>5. أن الصفوف غير الموجودة تعيد None أو False بوضوح<br>6. أن تحويل الصفوف متّسق<br>7. ألا يوجد كود خاص بـHTTP داخل هذا الملف</p><p>لا تُدخل ORM.</p></div></details>
 
 <h2>68. Prompt لمراجعة Route</h2>
 
@@ -1367,6 +1369,7 @@ Check:
 - no raw SQL inside the route
 
 Suggest the smallest correction only.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع هذا الـRoute في FastAPI.</p><p>افحص:<br>- التحقق من المدخلات<br>- استدعاء دالة قاعدة البيانات الصحيحة<br>- التعامل مع 404<br>- الـStatus Code<br>- شكل رد الـAPI<br>- عدم وجود SQL مباشر داخل الـRoute</p><p>اقترح أصغر تصحيح فقط.</p></div></details>
 
 <h2>69. Prompt Debugging</h2>
 
@@ -1395,6 +1398,7 @@ Request → Route → database function → SQL → result
 
 Identify the first failing point.
 Do not rewrite both files unless necessary.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>الـEndpoint عندي في FastAPI مع SQLite يفشل.</p><p>الطلب:<br>[الصقه]</p><p>الرد:<br>[الصقه]</p><p>الـTraceback من الـServer:<br>[الصقه]</p><p>قيمة DB_PATH:<br>[الصقها]</p><p>الـRoute المعني:<br>[الصقه]</p><p>دالة قاعدة البيانات المعنية:<br>[الصقها]</p><p>من فضلك تتبّع المسار:<br>الطلب ← الـRoute ← دالة قاعدة البيانات ← SQL ← النتيجة</p><p>حدّد أول نقطة تفشل.<br>لا تُعد كتابة الملفين إلا عند الضرورة.</p></div></details>
 
 <h2>70. تمرين سهل</h2>
 
