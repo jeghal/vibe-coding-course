@@ -704,6 +704,7 @@ Rules:
 - Tell me what I should inspect in git diff.
 - Give me manual test steps.
 - Do not run destructive Git commands.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>لدي مشروع يعمل ومحفوظ في Git بـCommit.</p><p>أريد إضافة ميزة واحدة:<br>تعليم المهام كمنجزة.</p><p>القواعد:<br>- غيّر فقط الملفات اللازمة لهذه الميزة.<br>- لا تُعد تنظيم (Refactor) كود لا علاقة له.<br>- قبل كتابة الكود، أخبرني بالملفات التي تتوقع تغييرها.<br>- بعد كتابة الكود، لخّص التغيير في كل ملف.<br>- أخبرني بما يجب أن أفحصه في git diff.<br>- أعطني خطوات اختبار يدوي.<br>- لا تنفّذ أوامر Git قد تُتلف شيئًا.</p></div></details>
 </div>
 
 <h2>44. Prompt جيد لمراجعة diff</h2>
@@ -720,6 +721,7 @@ Review it for:
 
 Do not rewrite the whole project.
 Explain the risky lines first.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>سألصق لك git diff.</p><p>راجعه بحثًا عن:<br>1. تغييرات لا علاقة لها بالمطلوب.<br>2. حذف غير مقصود.<br>3. مشاكل أمنية.<br>4. أسرار (Secrets) مكتوبة داخل الكود.<br>5. Dependencies غير ضرورية.<br>6. تغييرات قد تكسر ميزات موجودة.</p><p>لا تُعد كتابة المشروع كله.<br>اشرح الأسطر الخطرة أولًا.</p></div></details>
 
 <h2>45. Prompt جيد إذا كسر AI المشروع</h2>
 
@@ -741,6 +743,7 @@ Help me:
 2. Fix it without reverting unrelated good changes.
 3. Do not use git reset --hard.
 4. Tell me exactly what will be reverted before suggesting any Git restore command.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>كان مشروعي يعمل قبل آخر تعديل من AI.</p><p>لدي Commit نظيف قبل التعديل.</p><p>نتيجة git status الحالية:<br>[الصق]</p><p>نتيجة git diff الحالية:<br>[الصق]</p><p>الخطأ:<br>[الصق الخطأ كاملًا]</p><p>ساعدني:<br>1. حدّد أصغر تغيير سيئ.<br>2. أصلحه دون التراجع عن التغييرات الجيدة الأخرى.<br>3. لا تستخدم git reset --hard.<br>4. أخبرني بالضبط ما الذي سيُلغى قبل أن تقترح أي أمر git restore.</p></div></details>
 
 <h2>46. تمرين سهل</h2>
 
