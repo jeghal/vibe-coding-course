@@ -177,6 +177,10 @@ document.addEventListener('click',e=>{const t=e.target.closest('.term');
  if(!e.target.closest('.term-sheet')||e.target.closest('.ts-x,.ts-all'))closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 addEventListener('hashchange',closeSheet);
+// label "don't do this" and "better" code examples from the line just before them
+$$('.lesson pre').forEach(pre=>{const p=pre.previousElementSibling;if(!p||p.tagName!=='P')return;const t=p.textContent.trim();
+ const k=/^(سيئ|بدل|لا تكتب|ضعيف|لا تستخدم|تجنب|تجنّب|هذا خطأ|خطأ|لا تحتاج|لا تفعل|خطير)\s*:$/.test(t)?'bad':/^(أفضل|الأفضل|صحيح|الصحيح|الطريقة الصحيحة|آمن)\s*:$/.test(t)?'good':'';
+ if(!k)return;pre.classList.add('ex-'+k);pre.dataset.ex=k==='bad'?'✕ مثال يجب تجنّبه':'✓ الطريقة الأفضل'});
 // copy buttons
 $$('pre').forEach(p=>{const b=document.createElement('button');b.className='copy';b.type='button';b.dataset.t='نسخ';b.setAttribute('aria-label','نسخ الكود');
  b.onclick=async()=>{const t=p.querySelector('code')?.innerText??p.innerText;try{await navigator.clipboard.writeText(t)}catch(_){const x=document.createElement('textarea');x.value=t;document.body.append(x);x.select();document.execCommand('copy');x.remove()}b.dataset.t='تم ✓';b.classList.add('ok');setTimeout(()=>{b.dataset.t='نسخ';b.classList.remove('ok')},1400)};p.append(b)});
@@ -218,7 +222,7 @@ else if(!location.hash){$('#resume').innerHTML=`<div class="resume"><span>تاب
 let tick=false;addEventListener('scroll',()=>{if(tick)return;tick=true;requestAnimationFrame(()=>{tick=false;
  const d=document.documentElement,p=d.scrollTop/(d.scrollHeight-d.clientHeight||1);$('#readFill').style.width=(p*100)+'%';
  if(!st.single){const y=innerHeight*.3;const l=lessons.find(l=>{const r=l.getBoundingClientRect();return r.top<=y&&r.bottom>y});if(l&&l.id!==cur)setCurrent(l.id)}})},{passive:true});
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 // interactive quizzes: one question at a time, built from each lesson's <ol class="quiz">
 // - <li data-choices="A|B|C" data-answer="1"> : multiple choice, instant feedback
 // - otherwise, with answers in the next <details class="details">: think, reveal, self-mark

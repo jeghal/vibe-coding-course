@@ -72,6 +72,7 @@ def build(out):
         phases.append(f'<p class="extras">ملاحق: {" · ".join(extras)}</p>')
     parts = {
         "TITLE": html.escape(course["title"], quote=False),
+        "SHORT": html.escape(course.get("short", course["title"]), quote=False),
         "SEARCH": html.escape(course["search"]),
         "COUNT": str(count),
         "STYLE": read("template/style.css"),
