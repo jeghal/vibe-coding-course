@@ -1,25 +1,101 @@
 <section class="lesson" id="glossary">
 <h1>ملحق: قاموس المصطلحات</h1>
 <table><tr><th>المصطلح</th><th>المعنى المبسط</th></tr>
+<tr><td>Agent</td><td>أداة ذكاء اصطناعي تقرأ ملفات المشروع وتعدّلها وتشغّل أوامر بنفسها.</td></tr>
+<tr><td>Annotated</td><td>Type Hint مع Metadata إضافية تستفيد منها FastAPI.</td></tr>
+<tr><td>API</td><td>واجهة منظمة يتواصل عبرها برنامج مع برنامج آخر، مثل Frontend مع Backend.</td></tr>
+<tr><td>API Contract</td><td>اتفاق Method/Path/Request/Response/Status بين Client وServer.</td></tr>
+<tr><td>Array</td><td>مجموعة عناصر مرتبة في JavaScript، تشبه List في Python.</td></tr>
+<tr><td>ASGI</td><td>Standard بين Python Web App وServer مثل Uvicorn.</td></tr>
+<tr><td>Authentication</td><td>إثبات هوية المستخدم، مثل تسجيل الدخول بكلمة مرور.</td></tr>
+<tr><td>Authorization</td><td>التحقق مما يُسمح للمستخدم بفعله بعد معرفة هويته.</td></tr>
+<tr><td>Backend</td><td>الجزء الذي يعمل على Server: ينفذ المنطق ويتحقق من البيانات ويتعامل مع Database.</td></tr>
+<tr><td>Boolean</td><td>نوع بيانات له قيمتان فقط: True أو False.</td></tr>
+<tr><td>Branch</td><td>خط تطوير منفصل للتجربة دون التأثير على النسخة الرئيسية.</td></tr>
+<tr><td>Bug</td><td>خطأ يجعل البرنامج يتصرف بشكل غير متوقع.</td></tr>
+<tr><td>Build</td><td>تحويل كود المشروع إلى ملفات جاهزة للنشر.</td></tr>
+<tr><td>Callback</td><td>Function تمرر لتُستدعى لاحقًا عند Event أو Operation.</td></tr>
+<tr><td>Claim</td><td>قيمة داخل JWT مثل <code>sub</code> أو <code>exp</code>.</td></tr>
+<tr><td>Client</td><td>الطرف الذي يرسل Request، مثل Browser أو تطبيق الهاتف.</td></tr>
+<tr><td>Commit</td><td>نقطة محفوظة في تاريخ المشروع مع رسالة تصف التغيير.</td></tr>
+<tr><td>Component</td><td>جزء مستقل من الواجهة في React، يُكتب غالبًا كـFunction.</td></tr>
+<tr><td>Context Manager</td><td>نمط <code>with</code> لإدارة Resource وضمان Cleanup.</td></tr>
+<tr><td>CORS</td><td>قواعد Browser تحدد هل يُسمح لصفحة من Origin بطلب بيانات من Origin آخر.</td></tr>
+<tr><td>CRUD</td><td>Create, Read, Update, Delete.</td></tr>
+<tr><td>Database</td><td>مكان التخزين الدائم للبيانات، تبقى فيه بعد إغلاق التطبيق.</td></tr>
+<tr><td>Debugging</td><td>البحث عن سبب Bug وفهمه ثم إصلاحه.</td></tr>
 <tr><td>Decorator</td><td>صيغة <code>@...</code> تربط Function بسلوك/Metadata؛ FastAPI Routes مثال.</td></tr>
+<tr><td>Dependency</td><td>مكتبة أو أداة يحتاجها المشروع ليعمل.</td></tr>
 <tr><td>Dependency Injection</td><td>Framework توفر Dependency للFunction بدل إنشائها داخلها.</td></tr>
 <tr><td>Depends</td><td>أداة FastAPI لتعريف Dependency مثل Current User.</td></tr>
-<tr><td>Annotated</td><td>Type Hint مع Metadata إضافية تستفيد منها FastAPI.</td></tr>
-<tr><td>yield</td><td>توقف Function مؤقتًا؛ في Lifespan يفصل Startup عن Shutdown.</td></tr>
-<tr><td>Context Manager</td><td>نمط <code>with</code> لإدارة Resource وضمان Cleanup.</td></tr>
-<tr><td>Middleware</td><td>طبقة تمر بها Requests/Responses؛ CORS مثال.</td></tr>
-<tr><td>ASGI</td><td>Standard بين Python Web App وServer مثل Uvicorn.</td></tr>
-<tr><td>Claim</td><td>قيمة داخل JWT مثل <code>sub</code> أو <code>exp</code>.</td></tr>
-<tr><td>Origin</td><td>Scheme + Host + Port؛ أساسي في CORS.</td></tr>
-<tr><td>Hook</td><td>Function React خاصة مثل <code>useState</code> و<code>useEffect</code>.</td></tr>
+<tr><td>Deployment</td><td>نشر التطبيق على Server ليصل إليه المستخدمون.</td></tr>
+<tr><td>Dictionary</td><td>بيانات على شكل Key وValue في Python، مثل title وdone لمهمة.</td></tr>
+<tr><td>Diff</td><td>عرض الفروق بين نسختين: ما أُضيف وما حُذف سطرًا بسطر.</td></tr>
+<tr><td>DOM</td><td>تمثيل الصفحة داخل Browser تقرؤه JavaScript وتغيّره.</td></tr>
+<tr><td>Edge Case</td><td>حالة غير عادية أو على الحدود، مثل قائمة فارغة أو قسمة على صفر.</td></tr>
+<tr><td>Endpoint</td><td>عنوان محدد داخل API مع Method، مثل GET /tasks.</td></tr>
+<tr><td>Environment Variable</td><td>قيمة إعدادات تُقرأ من بيئة التشغيل بدل كتابتها في الكود، مثل DATABASE_URL.</td></tr>
+<tr><td>Event</td><td>حدث في الصفحة مثل click أو submit تستجيب له JavaScript.</td></tr>
+<tr><td>Exception</td><td>خطأ يحدث أثناء تشغيل البرنامج ويمكن التعامل معه بـtry وexcept.</td></tr>
 <tr><td>Fixture</td><td>Setup قابلة لإعادة الاستخدام في pytest.</td></tr>
+<tr><td>Framework</td><td>هيكل جاهز يفرض طريقة لبناء التطبيق، مثل FastAPI أو React.</td></tr>
+<tr><td>Frontend</td><td>الجزء الذي يراه المستخدم ويتفاعل معه في Browser، مثل الأزرار والنماذج.</td></tr>
+<tr><td>Function</td><td>مجموعة أوامر لها اسم، نستدعيها لتنفيذ مهمة محددة وقد تعيد قيمة.</td></tr>
+<tr><td>Git</td><td>أداة Version Control تحفظ تاريخ تغييرات المشروع على جهازك.</td></tr>
+<tr><td>GitHub</td><td>خدمة على الإنترنت لاستضافة Repositories والتعاون عليها.</td></tr>
+<tr><td>Hashing</td><td>تحويل كلمة المرور إلى قيمة لا يمكن إرجاعها، للتحقق منها دون حفظها كما هي.</td></tr>
+<tr><td>Hook</td><td>Function React خاصة مثل <code>useState</code> و<code>useEffect</code>.</td></tr>
+<tr><td>HTTP</td><td>البروتوكول الذي تتبادل به Browser وServer الطلبات والردود.</td></tr>
+<tr><td>HTTPS</td><td>HTTP مشفّر يحمي البيانات أثناء انتقالها.</td></tr>
+<tr><td>IDOR</td><td>ثغرة تسمح بالوصول إلى بيانات مستخدم آخر بمجرد تغيير id في Request.</td></tr>
+<tr><td>JSON</td><td>صيغة نصية لتبادل البيانات على شكل Keys وValues.</td></tr>
+<tr><td>JSX</td><td>صيغة لكتابة شكل الواجهة داخل JavaScript في React.</td></tr>
+<tr><td>JWT</td><td>نوع من Tokens موقّع يحمل بيانات مثل هوية المستخدم وموعد الانتهاء.</td></tr>
+<tr><td>List</td><td>مجموعة عناصر مرتبة في Python، يبدأ ترقيمها من 0.</td></tr>
+<tr><td>Loop</td><td>تكرار مجموعة أوامر لكل عنصر أو حتى يتحقق شرط.</td></tr>
+<tr><td>Middleware</td><td>طبقة تمر بها Requests/Responses؛ CORS مثال.</td></tr>
 <tr><td>Migration</td><td>تغيير Versioned في Database Schema مع الحفاظ على الانتقال المنظم.</td></tr>
-<tr><td>Reverse Proxy</td><td>Service أمام Backend قد تدير HTTPS وتمرير Traffic.</td></tr>
-<tr><td>API Contract</td><td>اتفاق Method/Path/Request/Response/Status بين Client وServer.</td></tr>
-<tr><td>CRUD</td><td>Create, Read, Update, Delete.</td></tr>
+<tr><td>Mock</td><td>بديل مزيف لخدمة حقيقية نستعمله في الاختبار.</td></tr>
+<tr><td>Module</td><td>ملف Python يمكن استيراده بـimport.</td></tr>
+<tr><td>Object</td><td>في JavaScript: بيانات على شكل Keys وValues تصف شيئًا واحدًا.</td></tr>
+<tr><td>Origin</td><td>Scheme + Host + Port؛ أساسي في CORS.</td></tr>
+<tr><td>Package</td><td>مكتبة جاهزة نثبتها لنستعمل كودها، مثل fastapi.</td></tr>
+<tr><td>Parameter</td><td>اسم داخل تعريف Function يستقبل قيمة عند الاستدعاء.</td></tr>
+<tr><td>pip</td><td>أداة تثبيت Packages في Python.</td></tr>
+<tr><td>Port</td><td>رقم يحدد أي برنامج على الجهاز يستقبل الاتصال، مثل 8000 أو 5173.</td></tr>
+<tr><td>Primary Key</td><td>قيمة فريدة تميز كل Row في Table، غالبًا id.</td></tr>
+<tr><td>Production</td><td>النسخة المنشورة التي يستخدمها الناس فعلًا.</td></tr>
+<tr><td>Promise</td><td>قيمة JavaScript تمثل نتيجة Async ستكتمل لاحقًا.</td></tr>
+<tr><td>Prompt</td><td>التعليمات التي نكتبها للذكاء الاصطناعي.</td></tr>
+<tr><td>Props</td><td>قيم تمررها Component أب إلى Component ابن في React.</td></tr>
+<tr><td>Query</td><td>أمر SQL يُرسل إلى Database، مثل SELECT.</td></tr>
+<tr><td>Refactor</td><td>تحسين بنية الكود دون تغيير ما يفعله.</td></tr>
 <tr><td>Regression</td><td>Behavior كانت تعمل ثم انكسرت بعد تغيير جديد.</td></tr>
+<tr><td>Repository</td><td>مجلد مشروع يتتبع Git تاريخ تغييراته.</td></tr>
+<tr><td>Request</td><td>طلب يرسله Client إلى Server، فيه Method وPath وأحيانًا بيانات.</td></tr>
+<tr><td>Response</td><td>رد Server على Request، فيه Status Code وبيانات غالبًا بصيغة JSON.</td></tr>
+<tr><td>Reverse Proxy</td><td>Service أمام Backend قد تدير HTTPS وتمرير Traffic.</td></tr>
+<tr><td>Rollback</td><td>الرجوع إلى نسخة سابقة مستقرة بعد فشل إصدار جديد.</td></tr>
+<tr><td>Route</td><td>ربط Method وPath بـFunction تنفذ الطلب داخل Backend.</td></tr>
+<tr><td>Router</td><td>تنظيم Routes في ملفات مستقلة ثم تسجيلها في التطبيق.</td></tr>
+<tr><td>Schema</td><td>وصف شكل البيانات وأنواعها، مثل Pydantic Model في FastAPI.</td></tr>
+<tr><td>Scope</td><td>حدود التغيير المطلوب: ما يجوز تعديله وما لا يجوز.</td></tr>
+<tr><td>Server</td><td>الطرف الذي يستقبل Request ويعالجه ثم يعيد Response.</td></tr>
 <tr><td>Source of Truth</td><td>المصدر المرجعي النهائي للبيانات؛ PostgreSQL مثال.</td></tr>
-<tr><td>Callback</td><td>Function تمرر لتُستدعى لاحقًا عند Event أو Operation.</td></tr>
-<tr><td>Promise</td><td>قيمة JavaScript تمثل نتيجة Async ستكتمل لاحقًا.</td></tr></table>
+<tr><td>SQL</td><td>لغة التعامل مع قواعد البيانات: إضافة وقراءة وتعديل وحذف.</td></tr>
+<tr><td>SQL Injection</td><td>ثغرة يُحقن فيها نص المستخدم داخل SQL فيغيّر معناه؛ نمنعها بـParameterized Queries.</td></tr>
+<tr><td>State</td><td>بيانات تملكها Component وتتغير، فتعيد React رسم الواجهة.</td></tr>
+<tr><td>Status Code</td><td>رقم في Response يلخص النتيجة: 200 نجاح، 404 غير موجود، 500 خطأ في Server.</td></tr>
+<tr><td>String</td><td>نوع بيانات للنص.</td></tr>
+<tr><td>Terminal</td><td>نافذة نكتب فيها أوامر نصية للتحكم في الجهاز وتشغيل الأدوات.</td></tr>
+<tr><td>Token</td><td>قيمة يحصل عليها المستخدم بعد تسجيل الدخول ويرسلها مع كل Request لإثبات هويته.</td></tr>
+<tr><td>Traceback</td><td>رسالة Python التي تبين مكان الخطأ ونوعه؛ نقرؤها من آخر سطر.</td></tr>
+<tr><td>Transaction</td><td>مجموعة عمليات في Database تنجح معًا أو تُلغى معًا.</td></tr>
+<tr><td>URL</td><td>العنوان الكامل لمورد على الويب، مثل https://example.com/tasks.</td></tr>
+<tr><td>Validation</td><td>التحقق من أن البيانات المدخلة صحيحة قبل استعمالها.</td></tr>
+<tr><td>Variable</td><td>اسم يحفظ قيمة لنستعملها لاحقًا في البرنامج.</td></tr>
+<tr><td>Virtual Environment</td><td>بيئة Python معزولة لكل مشروع بـPackages خاصة به.</td></tr>
+<tr><td>XSS</td><td>ثغرة تجعل Browser ينفذ كودًا أدخله مهاجم داخل الصفحة.</td></tr>
+<tr><td>yield</td><td>توقف Function مؤقتًا؛ في Lifespan يفصل Startup عن Shutdown.</td></tr></table>
 <div class="note">إذا ظهر مصطلح غامض، ارجع هنا ثم إلى الدرس الذي يطبقه فعليًا.</div>
 </section>

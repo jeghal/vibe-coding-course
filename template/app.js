@@ -122,6 +122,29 @@ function showPart(l,i,scroll){if(!l.parts)return;i=Math.max(0,Math.min(i,l.parts
 const partOf=el=>{const p=el.closest('.part');return p?+p.dataset.p:null};
 // last part read when its end is reached
 const partEndObs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const l=e.target.closest('.lesson');const p=e.target.closest('.part');if(l&&p&&p.classList.contains('on'))markRead(l,+p.dataset.p)}}),{threshold:.6});
+// glossary terms: the first mention of each term in a part becomes a tap target that shows its meaning
+const GL={};$$('#glossary table tr').forEach(tr=>{const td=tr.querySelectorAll('td');if(td.length===2)GL[td[0].textContent.trim()]=td[1].innerHTML});
+const glKeys=Object.keys(GL).sort((a,b)=>b.length-a.length);
+const glRe=glKeys.length?new RegExp('(?<![A-Za-z_])('+glKeys.map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')(s?)(?![A-Za-z_])','g'):null;
+const SKIP='pre,code,h1,h2,h3,h4,a,button,summary,label,th,textarea,.qz,.qz-src,.pbar-l,.part-end,.note-box,.lesson-meta,.ltoc,.flow,.done-box,.lesson-nav,.term';
+function linkTerms(l){if(!glRe||l._terms||l.id==='glossary')return;l._terms=true;
+ const nodes=[],w=document.createTreeWalker(l,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest(SKIP)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+ while(w.nextNode())nodes.push(w.currentNode);
+ const seen=new Map();
+ for(const n of nodes){const unit=n.parentElement.closest('.part')||l;if(!seen.has(unit))seen.set(unit,new Set());const got=seen.get(unit);
+  const t=n.nodeValue;glRe.lastIndex=0;let m,last=0,frag=null;
+  while((m=glRe.exec(t))){const k=m[1];if(got.has(k))continue;got.add(k);frag=frag||document.createDocumentFragment();
+   frag.append(t.slice(last,m.index));const b=document.createElement('button');b.type='button';b.className='term';b.dataset.k=k;b.textContent=m[0];frag.append(b);last=m.index+m[0].length}
+  if(frag){frag.append(t.slice(last));n.replaceWith(frag)}}}
+const sheet=document.createElement('div');sheet.className='term-sheet';sheet.setAttribute('role','dialog');sheet.hidden=true;
+sheet.innerHTML='<div class="ts-head"><b></b><button type="button" class="ts-x" aria-label="إغلاق">✕</button></div><div class="ts-def"></div><a href="#glossary" class="ts-all">القاموس كاملًا</a>';
+document.body.append(sheet);
+const closeSheet=()=>{sheet.hidden=true;$$('.term.on').forEach(x=>x.classList.remove('on'))};
+document.addEventListener('click',e=>{const t=e.target.closest('.term');
+ if(t){closeSheet();t.classList.add('on');sheet.querySelector('b').textContent=t.dataset.k;sheet.querySelector('.ts-def').innerHTML=GL[t.dataset.k];sheet.hidden=false;return}
+ if(!e.target.closest('.term-sheet')||e.target.closest('.ts-x,.ts-all'))closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+addEventListener('hashchange',closeSheet);
 // copy buttons
 $$('pre').forEach(p=>{const b=document.createElement('button');b.className='copy';b.type='button';b.dataset.t='نسخ';b.setAttribute('aria-label','نسخ الكود');
  b.onclick=async()=>{const t=p.querySelector('code')?.innerText??p.innerText;try{await navigator.clipboard.writeText(t)}catch(_){const x=document.createElement('textarea');x.value=t;document.body.append(x);x.select();document.execCommand('copy');x.remove()}b.dataset.t='تم ✓';b.classList.add('ok');setTimeout(()=>{b.dataset.t='نسخ';b.classList.remove('ok')},1400)};p.append(b)});
@@ -136,7 +159,7 @@ refresh();
 let cur=null,pendingPart=null;
 function setCurrent(id,scroll){
  if(!ids.includes(id))return;cur=id;st.last=id;save();
- lessons.forEach(l=>l.classList.toggle('current',l.id===id));document.body.classList.remove('home');makeParts(document.getElementById(id));
+ lessons.forEach(l=>l.classList.toggle('current',l.id===id));document.body.classList.remove('home');makeParts(document.getElementById(id));linkTerms(document.getElementById(id));
  $$('.sidebar a').forEach(a=>a.classList.toggle('active',a.dataset.id===id));
  const k=ids.indexOf(id);$('#bPrev').disabled=k<=0;$('#bNext').disabled=k>=ids.length-1;
  $('#bPrev').title=k>0?title(ids[k-1]):'';$('#bNext').title=k<ids.length-1?title(ids[k+1]):'';
