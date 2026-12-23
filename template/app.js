@@ -81,6 +81,38 @@ function renderSaved(){
   try{await navigator.clipboard.writeText(txt);toast('نُسخت الملاحظات')}catch(_){toast('تعذّر النسخ')}});
  savedEl.open=open}
 renderSaved();
+// text flow diagrams → drawn diagrams: chains of boxes with arrows, key/value rows and definitions
+const FL_SEP=/\s*(→|↔|(?<=\s)(?:=|≠|>)(?=\s))\s*/;
+function flKind(t){
+ if(/^(GET|POST|PUT|DELETE|PATCH)\s+\//.test(t)||/\b(Request|Response|JSON|HTTP|Bearer|token|Token)\b/.test(t))return 'msg';
+ if(/(Database|SQLite|PostgreSQL|\bSQL\b|database\.py|INSERT|SELECT|UPDATE|DELETE|COMMIT|ROLLBACK|BEGIN|RETURNING|users\.|tasks\.|Tables?\b|\bRow\b|Storage|mytasks_)/.test(t))return 'db';
+ if(/(FastAPI|Backend|\bAPI\b|Route|Server|Pydantic|main\.py|auth\.py|routers|Validation|validates|get_current_user|Current User|current user|Business Logic|Server Logic)/.test(t))return 'be';
+ if(/(React|Frontend|Browser|\bUI\b|DOM|HTML|CSS|JavaScript|Vite|TaskForm|TaskItem|TaskList|\bApp\b|main\.jsx|fetch|useEffect|setTasks|Login Form|render)/i.test(t))return 'fe';
+ return '';
+}
+function flNode(t){const s=document.createElement('span');s.className='fn '+flKind(t);s.textContent=t;return s}
+function flSym(sym){const s=document.createElement('span');s.className='fa';s.setAttribute('aria-hidden','true');
+ s.dataset.s=sym;s.textContent=sym==='→'?'→':sym==='↔'?'⇄':sym==='>'?'أفضل من':sym;return s}
+function drawFlow(el){
+ if(el._drawn)return;el._drawn=true;
+ const tmp=el.innerHTML.replace(/&nbsp;/g,' ').replace(/<br\s*\/?>\s*↓/gi,' → ').replace(/<br\s*\/?>/gi,'\n\n');
+ const txt=new DOMParser().parseFromString('<p>'+tmp+'</p>','text/html').body.textContent;
+ const rows=txt.split(/\n\s*\n|\s\|\s/).map(r=>r.replace(/\s+/g,' ').trim()).filter(Boolean);
+ const parsed=rows.map(r=>{const parts=r.split(FL_SEP);const nodes=[],syms=[];parts.forEach((p,i)=>i%2?syms.push(p):nodes.push(p.trim()));return {nodes,syms}});
+ const out=document.createElement('div');out.className='fd';out.setAttribute('role','img');out.setAttribute('aria-label',rows.join('، '));
+ const pairs=parsed.every(r=>r.nodes.length===2);
+ parsed.forEach(r=>{
+  const row=document.createElement('div');
+  if(r.nodes.length===1){const m=r.nodes[0].match(/^(.+?):\s+(.+)$/);
+   if(m&&rows.length>1){row.className='fr kv';row.append(flNode(m[1]),flSym(':'),Object.assign(document.createElement('span'),{className:'fv',textContent:m[2]}))}
+   else{row.className='fr one';row.append(flNode(r.nodes[0]))}}
+  else if(pairs&&r.syms[0]!=='≠'&&r.syms[0]!=='>'&&r.syms[0]!=='↔'){row.className='fr kv';const v=document.createElement('span');v.className='fv';v.textContent=r.nodes[1];row.append(flNode(r.nodes[0]),flSym(r.syms[0]),v)}
+  else{const len=r.nodes.join('').length,n=r.nodes.length,cmp=r.syms.every(s=>s!=='→');
+   row.className='fr chain '+(n<=3&&(cmp?len<=40:len<=22)?'h':n<=6&&len<=60?'hv':'v');
+   r.nodes.forEach((t,i)=>{if(i)row.append(flSym(r.syms[i-1]));row.append(flNode(t))})}
+  out.append(row)});
+ el.classList.add('drawn');el.replaceChildren(out)}
+$$('.flow').forEach(drawFlow);
 // lesson parts: long lessons are shown a few sections at a time (about 5 minutes each)
 st.part=st.part||{};st.read=st.read||{};
 const PART_SCREENS=5,wc=el=>(el.textContent.match(/\S+/g)||[]).length;
