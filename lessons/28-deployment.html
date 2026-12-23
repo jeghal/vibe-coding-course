@@ -1,5 +1,5 @@
 <article class="lesson" id="lesson-28">
-<h1>الدرس الثامن والعشرون: Deployment — نقل MyTasks من جهازك إلى Production</h1>
+<h1>الدرس الثامن والعشرون (أ): تجهيز التطبيق للإنتاج</h1>
 
 <div class="objectives">
 <strong>المكتسبات القبلية:</strong> React وFastAPI وPostgreSQL وSecurity وTesting وGit.<br><br>
@@ -18,8 +18,6 @@
 <li>فهم Health Checks وLogs وBackups.</li>
 <li>فهم Startup وRestarts وWorkers.</li>
 <li>فهم Database Migrations قبل النشر.</li>
-<li>إجراء Pre-deployment Checklist.</li>
-<li>فهم Rollback عندما يفشل إصدار جديد.</li>
 </ul>
 </div>
 
@@ -830,428 +828,7 @@ Production Install:
 لا تحذفها بلا سبب.
 </p>
 
-<h2>61. Domain</h2>
-
-<p>
-يمكن أن يكون لدينا:
-</p>
-
-<pre><code>https://app.example.com
-https://api.example.com</code></pre>
-
-<p>
-أو Frontend وAPI تحت نفس Domain حسب Architecture.
-</p>
-
-<h2>62. DNS — المفهوم</h2>
-
-<p>
-DNS تربط Domain بعنوان Service أو Provider.
-</p>
-
-<div class="flow">
-api.example.com
-→ DNS
-→ deployed backend
-</div>
-
-<h2>63. CORS مع Domain النهائية</h2>
-
-<p>
-بعد تغيير Frontend URL:
-</p>
-
-<pre><code>ALLOWED_ORIGINS=
-https://app.example.com</code></pre>
-
-<p>
-ولا تترك localhost فقط.
-</p>
-
-<h2>64. Mixed Content</h2>
-
-<p>
-إذا Frontend:
-</p>
-
-<pre><code>https://</code></pre>
-
-<p>
-وAPI:
-</p>
-
-<pre><code>http://</code></pre>
-
-<p>
-Browser قد تمنع Requests.
-</p>
-
-<p>
-استخدم HTTPS للطرفين في Production.
-</p>
-
-<h2>65. JWT Secret عند Deploy جديد</h2>
-
-<p>
-إذا غيّرت Secret بلا قصد، Tokens الحالية ستصبح غير صالحة.
-</p>
-
-<p>
-قد يكون ذلك مقصودًا عند Rotation، لكنه يجب أن يكون قرارًا واعيًا.
-</p>
-
-<h2>66. Rollback</h2>
-
-<p>
-إذا Version جديدة كسرت التطبيق:
-</p>
-
-<div class="flow">
-detect issue
-→ stop rollout
-→ restore previous app version
-→ verify
-</div>
-
-<p>
-هذا Rollback.
-</p>
-
-<h2>67. لماذا Git مهمة للRollback؟</h2>
-
-<p>
-كل Deployment يجب أن ترتبط بـCommit أو Version واضحة.
-</p>
-
-<p>
-مثلاً:
-</p>
-
-<pre><code>deployed commit:
-abc1234</code></pre>
-
-<p>
-فتعرف بالضبط ما تعمل عليه Production.
-</p>
-
-<h2>68. Database Rollback أصعب من Code Rollback</h2>
-
-<p>
-يمكن إعادة Code بسهولة نسبيًا، لكن Migration حذفت بيانات قد لا يمكن التراجع عنها بسهولة.
-</p>
-
-<div class="danger">
-لهذا نراجع Migrations بعناية ونأخذ Backups قبل تغييرات خطرة.
-</div>
-
-<h2>69. Staging — المفهوم</h2>
-
-<p>
-يمكن أن توجد Environment بين Development وProduction:
-</p>
-
-<pre><code>Staging</code></pre>
-
-<p>
-تشبه Production لكن ببيانات اختبار.
-</p>
-
-<p>
-مفيدة لاختبار Deployment قبل المستخدمين الحقيقيين.
-</p>
-
-<h2>70. لا تحتاج Staging دائمًا في أول مشروع</h2>
-
-<p>
-لكن افهم الفكرة.
-كلما زادت أهمية التطبيق، تصبح أكثر فائدة.
-</p>
-
-<h2>71. Monitoring — المفهوم</h2>
-
-<p>
-بعد Deploy لا ينتهي العمل.
-</p>
-
-<p>راقب:</p>
-
-<ul>
-<li>هل API متاحة؟</li>
-<li>هل Error rate ارتفعت؟</li>
-<li>هل Database متاحة؟</li>
-<li>هل Memory/CPU غير طبيعية؟</li>
-</ul>
-
-<h2>72. Alerting</h2>
-
-<p>
-Monitoring تخبرك ماذا يحدث.
-Alerting تخبرك عندما يحدث شيء يحتاج تدخلًا.
-</p>
-
-<h2>73. لا تراقب كل Metric في البداية</h2>
-
-<p>
-ابدأ بما يهم:
-</p>
-
-<pre><code>uptime
-5xx errors
-database availability
-resource usage</code></pre>
-
-<h2>74. Health Endpoint لا تكشف أسرارًا</h2>
-
-<p>جيد:</p>
-
-<pre><code>{
-  "status": "ok"
-}</code></pre>
-
-<p>سيئ:</p>
-
-<pre><code>{
-  "database_url": "...",
-  "jwt_secret": "..."
-}</code></pre>
-
-<h2>75. Debugging Production</h2>
-
-<p>
-لا تعتمد على:
-</p>
-
-<pre><code>print everywhere</code></pre>
-
-<p>
-استخدم Logs المنظمة التي توفرها Platform أو Server.
-</p>
-
-<h2>76. لا تصلح Production مباشرة دون إعادة إنتاج</h2>
-
-<p>
-حاول:
-</p>
-
-<div class="flow">
-Production evidence
-→ reproduce locally/staging
-→ test
-→ fix
-→ deploy
-</div>
-
-<p>
-إلا إذا كان Incident عاجلًا جدًا وله إجراءات خاصة.
-</p>
-
-<h2>77. AI في Deployment</h2>
-
-<div class="warning">
-لا تسمح لـAI بتغيير DNS أو Secrets أو Production Database أو حذف Resources بدون أن تعرف ما ستفعله الأوامر.
-</div>
-
-<h2>78. Prompt جيد لإعداد Deployment Plan</h2>
-
-<pre><code>Context:
-I have:
-- Vite React frontend
-- FastAPI backend
-- PostgreSQL
-- JWT auth
-- pytest suite
-
-Goal:
-Create a provider-neutral deployment plan.
-
-Include:
-1. production environment variables
-2. frontend build command
-3. backend production command
-4. PostgreSQL setup
-5. CORS production origin
-6. HTTPS
-7. health check
-8. logs
-9. backups
-10. rollback
-
-Do not add Docker or Kubernetes
-unless required by the chosen platform.</code></pre>
-<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>السياق:<br>لدي:<br>- Frontend بـReact وVite<br>- Backend بـFastAPI<br>- PostgreSQL<br>- تسجيل دخول بـJWT<br>- مجموعة اختبارات pytest</p><p>الهدف:<br>أنشئ خطة نشر لا ترتبط بمزوّد معيّن.</p><p>ضمّن:<br>1. الـEnvironment Variables للإنتاج<br>2. أمر بناء الـFrontend<br>3. أمر تشغيل الـBackend في الإنتاج<br>4. إعداد PostgreSQL<br>5. الـOrigin المسموح في CORS للإنتاج<br>6. HTTPS<br>7. فحص الصحة (Health Check)<br>8. السجلات<br>9. النسخ الاحتياطية<br>10. الرجوع إلى نسخة سابقة (Rollback)</p><p>لا تضف Docker أو Kubernetes<br>إلا إذا تطلّبتهما المنصة المختارة.</p></div></details>
-
-<h2>79. Prompt لمراجعة Environment Variables</h2>
-
-<pre><code>Review my production configuration.
-
-Variables:
-- DATABASE_URL
-- JWT_SECRET_KEY
-- ALLOWED_ORIGINS
-- VITE_API_URL
-
-For each:
-- backend or frontend?
-- secret or public config?
-- when is it read?
-- what breaks if missing?
-
-Do not ask me to paste real secret values.</code></pre>
-<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع إعدادات الإنتاج عندي.</p><p>المتغيرات:<br>- DATABASE_URL<br>- JWT_SECRET_KEY<br>- ALLOWED_ORIGINS<br>- VITE_API_URL</p><p>لكل متغير:<br>- هل هو للـBackend أم للـFrontend؟<br>- هل هو سر أم إعداد عام؟<br>- متى يُقرأ؟<br>- ماذا يتعطل إذا غاب؟</p><p>لا تطلب مني لصق قيم الأسرار الحقيقية.</p></div></details>
-
-<h2>80. Prompt لمراجعة Deploy Command</h2>
-
-<pre><code>Review these commands for production.
-
-Frontend:
-npm run build
-
-Backend:
-fastapi run app/main.py
-
-Check:
-- whether any command is development-only
-- whether reload is enabled
-- whether required environment variables are present
-- whether health check exists
-- whether the commands fit this project
-
-Do not add process managers unless needed.</code></pre>
-<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع هذه الأوامر للإنتاج.</p><p>الـFrontend:<br>npm run build</p><p>الـBackend:<br>fastapi run app/main.py</p><p>افحص:<br>- هل أي أمر خاص بالتطوير فقط<br>- هل إعادة التحميل التلقائي (Reload) مفعّلة<br>- هل الـEnvironment Variables المطلوبة موجودة<br>- هل يوجد فحص للصحة (Health Check)<br>- هل الأوامر تناسب هذا المشروع</p><p>لا تضف مديري عمليات (Process Managers) إلا عند الحاجة.</p></div></details>
-
-<h2>81. Prompt لمراجعة Migration</h2>
-
-<pre><code>Review this database migration before production.
-
-Check:
-1. data loss risk
-2. locking risk
-3. backward compatibility
-4. whether backup is required
-5. rollback possibility
-6. whether frontend/backend deploy order matters
-
-Do not execute anything.</code></pre>
-<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع هذا الـMigration لقاعدة البيانات قبل الإنتاج.</p><p>افحص:<br>1. خطر فقدان البيانات<br>2. خطر قفل الجداول (Locking)<br>3. التوافق مع النسخة السابقة<br>4. هل نحتاج نسخة احتياطية<br>5. إمكانية التراجع<br>6. هل ترتيب نشر الـFrontend والـBackend مهم</p><p>لا تنفّذ أي شيء.</p></div></details>
-
-<h2>82. Prompt Incident Debugging</h2>
-
-<pre><code>Production deployment failed.
-
-Evidence:
-- deployed commit:
-- backend logs:
-- health status:
-- frontend build status:
-- database status:
-- last migration:
-
-Please identify the first failing layer.
-
-Do not propose destructive commands.
-Give the safest diagnostic step first.</code></pre>
-<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>فشل النشر في الإنتاج.</p><p>الأدلة:<br>- الـCommit المنشور:<br>- سجلات الـBackend:<br>- حالة فحص الصحة:<br>- حالة بناء الـFrontend:<br>- حالة قاعدة البيانات:<br>- آخر Migration:</p><p>من فضلك حدّد أول طبقة تفشل.</p><p>لا تقترح أوامر تحذف أو تُتلف.<br>أعطني أكثر خطوة تشخيص أمانًا أولًا.</p></div></details>
-
-
-<h2>مختبر عملي كامل: نشر MyTasks على Render</h2>
-<p>حتى لا يبقى Deployment نظريًا، ننفذ مرة واحدة مسارًا حقيقيًا. Render تستطيع استضافة React كـStatic Site، FastAPI كـWeb Service، وPostgreSQL مُدارة.</p>
-<div class="note">المنصات والخطط تتغير. الهدف فهم الخطوات الفعلية، لا الالتزام بـRender مستقبلًا.</div>
-<h3>1) Push النسخة الجاهزة</h3>
-<pre><code>git status
-python -m pytest -v
-npm run build</code></pre>
-<p>بعد النجاح، Push للCommit التي ستنشرها.</p>
-<h3>2) Create Postgres</h3>
-<pre><code>Render Dashboard
-→ New
-→ Postgres</code></pre>
-<p>اختر Database مثل <code>mytasks-prod</code> وRegion نفسها للBackend قدر الإمكان. بعد الإنشاء ستجد Internal URL وExternal URL.</p>
-<div class="checkpoint">Backend على Render في نفس Region تستخدم Internal URL قدر الإمكان، وتوضع في <code>DATABASE_URL</code> لا في Source Code.</div>
-<h3>3) Create Backend Web Service</h3>
-<pre><code>New → Web Service → connect repository</code></pre>
-<p>إذا Repository Monorepo:</p>
-<pre><code>Root Directory: backend</code></pre>
-<p>Build Command:</p>
-<pre><code>pip install -r requirements.txt</code></pre>
-<p>Start Command:</p>
-<pre><code>uvicorn app.main:app \
-  --host 0.0.0.0 \
-  --port $PORT</code></pre>
-<p>هذه الصيغة تجعل Service تستمع على Host وPort التي تحتاجها منصة الاستضافة.</p>
-<div class="note">نستخدم <code>uvicorn</code> مباشرة لأن Render تمرر Port عبر <code>$PORT</code>. الأمر <code>fastapi run app/main.py --host 0.0.0.0 --port $PORT</code> يعمل أيضًا؛ الاثنان يشغلان Uvicorn دون Auto Reload، فلا تناقض مع ما تعلمته في هذا الدرس.</div>
-<h3>4) Backend Environment</h3>
-<pre><code>DATABASE_URL=[Render internal Postgres URL]
-JWT_SECRET_KEY=[strong secret]
-ALLOWED_ORIGINS=[frontend URL بعد إنشائها]</code></pre>
-<p>لا تسجل هذه القيم في Git أو Screenshots عامة.</p>
-<h3>5) Health Check</h3>
-<p>بعد Deploy افتح:</p>
-<pre><code>https://YOUR-BACKEND.onrender.com/health</code></pre>
-<p>المتوقع:</p>
-<pre><code>{
-  "status": "ok"
-}</code></pre>
-<p>إذا فشل، راجع Backend Logs قبل الانتقال للFrontend.</p>
-<h3>6) Create React Static Site</h3>
-<pre><code>New → Static Site → same repository</code></pre>
-<pre><code>Root Directory: frontend
-Build Command: npm install &amp;&amp; npm run build
-Publish Directory: dist</code></pre>
-<h3>7) VITE_API_URL</h3>
-<p>في Environment للStatic Site:</p>
-<pre><code>VITE_API_URL=https://YOUR-BACKEND.onrender.com</code></pre>
-<div class="warning">Vite تقرأ <code>VITE_*</code> أثناء Build. إذا غيرت القيمة أعد Build/Deploy. لا تضع Secret في Variable تبدأ بـVITE_.</div>
-<h3>8) اضبط CORS بعد معرفة Frontend URL</h3>
-<pre><code>ALLOWED_ORIGINS=https://YOUR-FRONTEND.onrender.com</code></pre>
-<p>أعد Deploy/Restart للBackend إذا لزم.</p>
-<h3>9) Smoke Test حقيقي</h3>
-<ol><li>افتح Frontend عبر HTTPS.</li><li>Register.</li><li>Login.</li><li>Create Task.</li><li>Reload وسجل الدخول من جديد إذا Token في Memory.</li><li>تأكد أن Task ما زالت في PostgreSQL.</li><li>Edit Title وToggle وDelete.</li><li>راجع Network وتأكد أن Requests تذهب إلى Backend المنشورة.</li></ol>
-<h3>10) لو أضفت React Router لاحقًا</h3>
-<p>قد تحتاج Rewrite في Static Hosting:</p>
-<pre><code>/* → /index.html</code></pre>
-<p>حتى Routes التي يديرها Client لا تعود 404 من Static Server.</p>
-<h3>مشاكل شائعة</h3>
-<table><tr><th>المشكلة</th><th>افحص أولًا</th></tr><tr><td>Backend لا تبدأ</td><td>Build/Start logs وrequirements.</td></tr><tr><td>DB connection failed</td><td>DATABASE_URL وInternal/External URL وRegion.</td></tr><tr><td>CORS error</td><td>Origin الفعلية مقابل ALLOWED_ORIGINS.</td></tr><tr><td>Frontend تستدعي localhost</td><td>VITE_API_URL ثم rebuild.</td></tr><tr><td>401</td><td>JWT_SECRET_KEY وAuthorization header.</td></tr><tr><td>404 API</td><td>VITE_API_URL وPath.</td></tr></table>
-<div class="success">بعد نجاح المختبر تكون نفذت نشرًا حقيقيًا: Git → PostgreSQL → FastAPI → React Static Site → HTTPS → CORS → Smoke Test.</div>
-
-
-<h2>83. Pre-deployment Checklist</h2>
-
-<div class="checklist">
-<ul>
-<li>كل Tests ناجحة.</li>
-<li><code>npm run build</code> ناجحة.</li>
-<li><code>fastapi run</code> تعمل محليًا.</li>
-<li>Production Database جاهزة.</li>
-<li>Migration مراجعة.</li>
-<li>Backup متاحة إذا لزم.</li>
-<li>Secrets غير موجودة في Git.</li>
-<li>CORS تشير إلى Production Frontend.</li>
-<li><code>VITE_API_URL</code> تشير إلى Production API.</li>
-<li>HTTPS متاحة.</li>
-<li>Health endpoint تعمل.</li>
-<li>Rollback version معروفة.</li>
-</ul>
-</div>
-
-<h2>84. Post-deployment Checklist</h2>
-
-<div class="checklist">
-<ul>
-<li>Frontend تفتح عبر HTTPS.</li>
-<li>API Health = 200.</li>
-<li>Login تعمل.</li>
-<li>GET Tasks تعمل.</li>
-<li>Create/Update/Delete تعمل.</li>
-<li>Reload يحفظ البيانات.</li>
-<li>لا CORS Errors.</li>
-<li>لا Mixed Content.</li>
-<li>لا 500 غير مفسرة.</li>
-<li>Logs لا تحتوي Secrets.</li>
-</ul>
-</div>
-
-<h2>85. تمرين سهل</h2>
+<h2>61. تمرين سهل</h2>
 
 <div class="exercise">
 شغّل:
@@ -1259,7 +836,7 @@ Publish Directory: dist</code></pre>
 ثم افتح محتويات <code>dist</code> واشرح الفرق بينها وبين <code>src</code>.
 </div>
 
-<h2>86. تمرين Backend</h2>
+<h2>62. تمرين Backend</h2>
 
 <div class="exercise">
 شغّل محليًا:
@@ -1267,7 +844,7 @@ Publish Directory: dist</code></pre>
 وتأكد أن التطبيق يعمل بدون Development Reload.
 </div>
 
-<h2>87. تمرين Config</h2>
+<h2>63. تمرين Config</h2>
 
 <div class="exercise">
 أنشئ جدولًا يصنف:
@@ -1280,7 +857,7 @@ VITE_API_URL</code></pre>
 Secret/Public config</code></pre>
 </div>
 
-<h2>88. تمرين Health</h2>
+<h2>64. تمرين Health</h2>
 
 <div class="exercise">
 أضف:
@@ -1292,26 +869,7 @@ Secret/Public config</code></pre>
 ولا تكشف أي معلومات حساسة.
 </div>
 
-<h2>89. تحدٍّ Deployment Plan</h2>
-
-<div class="exercise">
-اكتب Plan من 12 خطوة لنشر MyTasks بدون ذكر Provider محددة.
-يجب أن تشمل Frontend وBackend وPostgreSQL وHTTPS وCORS وSecrets وBackup وRollback.
-</div>
-
-<h2>90. تحدٍّ Failure Scenario</h2>
-
-<div class="exercise">
-افترض أن Frontend تعمل لكن كل Requests تعطي CORS Error.
-لا تغير الكود مباشرة.
-اكتب تسلسل Diagnosis يبدأ من:
-<pre><code>browser origin
-→ API URL
-→ allowed origins
-→ backend logs</code></pre>
-</div>
-
-<h2>91. اختبار ذاتي</h2>
+<h2>65. اختبار ذاتي</h2>
 
 <ol class="quiz">
 <li data-choices="Development للتطوير والتجريب، وProduction لخدمة المستخدمين باستقرار وأمان|Development للمستخدمين، وProduction للتجريب|لا فرق بينهما" data-answer="0">ما الفرق بين Development وProduction؟</li>
@@ -1322,7 +880,6 @@ Secret/Public config</code></pre>
 <li data-choices="تحمي Credentials وTokens والبيانات أثناء النقل|تسرّع الموقع فقط|تمنع كل الهجمات" data-answer="0">لماذا HTTPS مهمة؟</li>
 <li data-choices="لأن Origin النهائية مختلفة عن localhost|لأن CORS لا تعمل في Production|لأن Production لا تستخدم Browser" data-answer="0">لماذا CORS في Production تختلف عن Development؟</li>
 <li data-choices="Endpoint أو Check تعرف منها المنصة هل التطبيق يعمل|اختبار وحدة|نسخة احتياطية" data-answer="0">ما هو Health Check؟</li>
-<li data-choices="الرجوع إلى Version سابقة مستقرة بعد فشل إصدار|حذف Database|إعادة كتابة الكود" data-answer="0">ما هو Rollback؟</li>
 <li data-choices="لأن Code يمكن إرجاعها، أما حذف البيانات أو تغييرها فقد لا يُعكس بسهولة|لأنها أبطأ|لأنها تحتاج Internet" data-answer="0">لماذا Database Migration أخطر من Code Deploy أحيانًا؟</li>
 </ol>
 
@@ -1337,103 +894,50 @@ Secret/Public config</code></pre>
 <li>تحمي Credentials وTokens والبيانات أثناء النقل.</li>
 <li>لأن Origin النهائية مختلفة عن localhost.</li>
 <li>Endpoint أو Check تعرف منها المنصة هل التطبيق يعمل.</li>
-<li>الرجوع إلى Version سابقة مستقرة بعد فشل إصدار.</li>
 <li>لأن Code يمكن إرجاعها، أما حذف أو تغيير البيانات فقد لا يكون قابلًا للعكس بسهولة.</li>
 </ol>
 </details>
 
-<h2>92. مهمة المشروع</h2>
+<h2>66. مهمة المشروع</h2>
 
 <div class="exercise">
-<p>جهّز MyTasks للنشر دون اختيار Provider محددة بعد.</p>
-
-<p><strong>Frontend:</strong></p>
+<p>جهّز MyTasks للإنتاج دون نشر بعد:</p>
 <ul>
-<li><code>npm run build</code> تعمل.</li>
-<li><code>VITE_API_URL</code> قابلة للتبديل إلى Production.</li>
-<li>No secrets.</li>
+<li><code>npm run build</code> تعمل، وVITE_API_URL قابلة للتبديل.</li>
+<li><code>fastapi run app/main.py</code> تعمل، و<code>/health</code> موجودة.</li>
+<li>CORS وDATABASE_URL وJWT_SECRET_KEY تُقرأ من Environment.</li>
+<li>خطة Migration وBackup مكتوبة.</li>
 </ul>
-
-<p><strong>Backend:</strong></p>
-<ul>
-<li><code>fastapi run app/main.py</code> تعمل.</li>
-<li><code>/health</code> موجودة.</li>
-<li>Production CORS Config من Environment.</li>
-<li>Errors لا تكشف internals.</li>
-</ul>
-
-<p><strong>Database:</strong></p>
-<ul>
-<li>Production PostgreSQL منفصلة.</li>
-<li>Credentials منفصلة.</li>
-<li>Backup Strategy.</li>
-<li>Migration Plan.</li>
-</ul>
-
-<p><strong>Operational:</strong></p>
-<ul>
-<li>HTTPS.</li>
-<li>Logs.</li>
-<li>Automatic restart.</li>
-<li>Rollback plan.</li>
-<li>Deployed commit معروف.</li>
-</ul>
-
-<p>ثم نفذ:</p>
-
 <pre><code>git add .
 git diff --staged
-git commit -m "Prepare MyTasks for production deployment"</code></pre>
+git commit -m "Prepare MyTasks for production"</code></pre>
 </div>
 
-<h2>93. جسر إلى الدرس القادم</h2>
+<h2>67. جسر إلى الدرس القادم</h2>
 
 <p>
-أصبح بإمكانك الآن بناء التطبيق وتشغيله ونشره.
-لكن بقيت مهارة حاسمة في Vibe Coding:
+التطبيق جاهز للإنتاج على جهازك: Build وأوامر تشغيل وإعدادات من Environment وHealth Check وخطة Migration.
 </p>
-
-<pre><code>كيف تعمل مع AI على Repository حقيقية
-بدون أن تفقد السيطرة؟
-</code></pre>
 
 <p>
-في الدرس القادم سنتعلم Workflow احترافية تشمل:
+في الدرس القادم (28ب) ننشره فعليًا: Domain وDNS وHTTPS، ثم Rollback عند الفشل، والمراقبة، ومختبر نشر كامل.
 </p>
 
-<pre><code>inspect
-plan
-small diff
-review
-refactor
-debug
-tests
-git
-rollback
-AI agents
-</code></pre>
-
-<h2>94. خلاصة الدرس</h2>
+<h2>68. خلاصة الدرس</h2>
 
 <div class="summary">
 <strong>Deployment</strong> → جعل التطبيق متاحًا للمستخدمين.<br>
-<strong>npm run build</strong> → إنشاء Frontend Production Build.<br>
-<strong>dist</strong> → Static Assets الجاهزة للنشر.<br>
+<strong>npm run build / dist</strong> → Frontend Production Build وملفاتها الجاهزة.<br>
 <strong>vite preview</strong> → Preview محلية وليست Production Server.<br>
 <strong>fastapi run</strong> → تشغيل FastAPI في وضع Production.<br>
-<strong>HTTPS</strong> → حماية الاتصال أثناء النقل.<br>
-<strong>Reverse Proxy</strong> → طبقة أمام التطبيق قد تدير HTTPS والمرور.<br>
+<strong>Production Config</strong> → Secrets وCORS وDATABASE_URL من Environment.<br>
 <strong>Health Check</strong> → التحقق من أن التطبيق متاح.<br>
-<strong>Migration</strong> → تغيير Versioned في Database Schema.<br>
-<strong>Backup</strong> → نسخة قابلة للاسترجاع من البيانات.<br>
-<strong>Workers</strong> → Processes متعددة عند الحاجة للقدرة.<br>
-<strong>Rollback</strong> → العودة إلى Version سابقة مستقرة.<br>
-<strong>Monitoring</strong> → مراقبة صحة التطبيق بعد النشر.<br>
-<strong>قاعدة Vibe Coding:</strong> لا تسمح لـAI بتنفيذ تغييرات Production حساسة دون Plan واضحة وBackup وRollback ومعرفة دقيقة بالأوامر وتأثيرها.
+<strong>Migration وBackup</strong> → تغيير Schema مرقّم، ونسخة مجرَّبة قبله.<br>
+<strong>قاعدة Vibe Coding:</strong> لا تقبل من AI إعداد إنتاج يشغّل dev أو reload، أو يضع Secret في الكود أو في VITE_*.
 </div>
 
 <div class="lesson-nav">
 <a class="nav-btn nav-next" href="#lesson-27">الدرس السابق: مشروع Full-Stack كامل</a>
-<a class="nav-btn nav-next" href="#lesson-29">الدرس التالي: Workflow احترافية مع AI</a>
+<a class="nav-btn nav-next" href="#lesson-28b">الدرس التالي: النشر الفعلي والـRollback والمراقبة</a>
 </div>
 </article>

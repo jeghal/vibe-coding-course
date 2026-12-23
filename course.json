@@ -1,7 +1,7 @@
 {
   "title": "دورة Vibe Coding من الصفر",
   "short": "Vibe Coding",
-  "search": "دورة عربية لتعلم البرمجة بمساعدة الذكاء الاصطناعي من الصفر في 35 درسًا، من HTML وPython إلى FastAPI وReact والنشر. يتنقل المتعلم درسًا درسًا عبر فهرس جانبي وشريط سفلي، ويضع علامة على الدروس المنتهية، وينسخ الكود بزر.",
+  "search": "دورة عربية لتعلم البرمجة بمساعدة الذكاء الاصطناعي من الصفر في 38 درسًا، من HTML وPython إلى FastAPI وReact والنشر. يتنقل المتعلم درسًا درسًا عبر فهرس جانبي وشريط سفلي، ويضع علامة على الدروس المنتهية، وينسخ الكود بزر.",
   "groups": [
     {
       "title": "البداية",
@@ -130,7 +130,12 @@
         {
           "id": "lesson-20",
           "file": "20-react-fastapi.html",
-          "nav": "20. React + FastAPI"
+          "nav": "20أ. React + FastAPI: CRUD"
+        },
+        {
+          "id": "lesson-20b",
+          "file": "20b-react-fastapi-debugging.html",
+          "nav": "20ب. React + FastAPI: التنظيم وDebugging"
         }
       ]
     },
@@ -155,7 +160,12 @@
         {
           "id": "lesson-22",
           "file": "22-authorization.html",
-          "nav": "22. Permissions وAuthorization"
+          "nav": "22أ. Authorization: Ownership"
+        },
+        {
+          "id": "lesson-22b",
+          "file": "22b-authorization-testing.html",
+          "nav": "22ب. Authorization: الاختبار والحماية"
         },
         {
           "id": "lesson-23",
@@ -200,7 +210,12 @@
         {
           "id": "lesson-28",
           "file": "28-deployment.html",
-          "nav": "28. Deployment"
+          "nav": "28أ. Deployment: التجهيز"
+        },
+        {
+          "id": "lesson-28b",
+          "file": "28b-deployment-live.html",
+          "nav": "28ب. Deployment: النشر والـRollback"
         },
         {
           "id": "lesson-29",

@@ -1,5 +1,5 @@
 <article class="lesson" id="lesson-22">
-<h1>الدرس الثاني والعشرون: Permissions وAuthorization — كل مستخدم يرى بياناته فقط</h1>
+<h1>الدرس الثاني والعشرون (أ): Ownership في SQL والـRoutes</h1>
 
 <div class="objectives">
 <strong>المكتسبات القبلية:</strong> Authentication وJWT وCurrent User وFastAPI وSQLite.<br><br>
@@ -14,8 +14,6 @@
 <li>تطبيق Authorization داخل Data Layer وHTTP Layer بشكل واضح.</li>
 <li>استخدام Current User في جميع Routes المحمية.</li>
 <li>إضافة Foreign Key بشكل مبسط.</li>
-<li>اختبار Cross-user access بشكل يدوي.</li>
-<li>مراجعة كود AI لمنع IDOR ومشاكل Ownership.</li>
 </ul>
 </div>
 
@@ -762,516 +760,7 @@ find user...
 Backend يجب أن ترسل فقط ما يسمح للمستخدم برؤيته.
 </div>
 
-<h2>34. Test مع User A وUser B</h2>
-
-<p>
-أنشئ:
-</p>
-
-<pre><code>user_a
-user_b</code></pre>
-
-<p>
-وسجل الدخول لكل واحد للحصول على Token منفصلة.
-</p>
-
-<h2>35. User A تنشئ Task</h2>
-
-<pre><code>POST /tasks
-Authorization: Bearer TOKEN_A
-
-{
-  "title": "Task A"
-}</code></pre>
-
-<h2>36. User B تنشئ Task</h2>
-
-<pre><code>POST /tasks
-Authorization: Bearer TOKEN_B
-
-{
-  "title": "Task B"
-}</code></pre>
-
-<h2>37. GET /tasks لكل مستخدم</h2>
-
-<p>
-Token A يجب أن ترى:
-</p>
-
-<pre><code>[
-  {
-    "title": "Task A"
-  }
-]</code></pre>
-
-<p>
-Token B يجب أن ترى:
-</p>
-
-<pre><code>[
-  {
-    "title": "Task B"
-  }
-]</code></pre>
-
-<h2>38. اختبار Cross-user GET</h2>
-
-<p>
-إذا Task A لها id = 1:
-</p>
-
-<pre><code>GET /tasks/1
-Authorization: Bearer TOKEN_B</code></pre>
-
-<p>
-المتوقع:
-</p>
-
-<pre><code>404</code></pre>
-
-<h2>39. اختبار Cross-user PUT</h2>
-
-<p>
-User B تحاول تعديل Task A:
-</p>
-
-<pre><code>PUT /tasks/1
-Authorization: Bearer TOKEN_B</code></pre>
-
-<p>
-المتوقع:
-</p>
-
-<pre><code>404</code></pre>
-
-<h2>40. اختبار Cross-user DELETE</h2>
-
-<p>
-User B تحاول حذف Task A:
-</p>
-
-<pre><code>DELETE /tasks/1
-Authorization: Bearer TOKEN_B</code></pre>
-
-<p>
-المتوقع:
-</p>
-
-<pre><code>404</code></pre>
-
-<h2>41. أهم Test في هذا الدرس</h2>
-
-<div class="checkpoint">
-لا يكفي اختبار أن المستخدم يستطيع الوصول إلى بياناته. يجب اختبار أنه <strong>لا يستطيع</strong> الوصول إلى بيانات غيره.
-</div>
-
-<h2>42. Principle of Least Privilege</h2>
-
-<p>
-مبدأ مهم:
-</p>
-
-<pre><code>Give only the permissions needed.</code></pre>
-
-<p>
-MyTasks User تحتاج:
-</p>
-
-<ul>
-<li>قراءة Tasks الخاصة بها.</li>
-<li>إنشاء Tasks لها.</li>
-<li>تعديل Tasks الخاصة بها.</li>
-<li>حذف Tasks الخاصة بها.</li>
-</ul>
-
-<p>
-ولا تحتاج الوصول إلى جميع المستخدمين.
-</p>
-
-<h2>43. Roles — مقدمة</h2>
-
-<p>
-قد نضيف لاحقًا:
-</p>
-
-<pre><code>role = "admin"
-role = "user"</code></pre>
-
-<p>
-لكن Ownership هي Permission الأساسية الآن.
-</p>
-
-<h2>44. لماذا لا نضيف Admin الآن؟</h2>
-
-<p>
-حتى لا نخلط:
-</p>
-
-<ul>
-<li>Ownership.</li>
-<li>Roles.</li>
-<li>Permissions.</li>
-<li>Policies.</li>
-</ul>
-
-<p>
-نثبت الأساس أولًا.
-</p>
-
-<h2>45. Data Layer أم HTTP Layer؟</h2>
-
-<p>
-لدينا نوعان من المسؤولية:
-</p>
-
-<table>
-<tr><th>الطبقة</th><th>المهمة</th></tr>
-<tr><td>Data Layer</td><td>تقييد Query بـuser_id.</td></tr>
-<tr><td>HTTP Layer</td><td>تحويل Missing/Forbidden إلى Status مناسبة.</td></tr>
-</table>
-
-<h2>46. Defense in Depth</h2>
-
-<p>
-كل طبقة تساعد:
-</p>
-
-<div class="flow">
-Token
-→ Current User
-→ Route protected
-→ SQL filtered by user_id
-</div>
-
-<p>
-لا تعتمد على خطوة واحدة فقط.
-</p>
-
-<h2>47. لا تثق في user_id من JSON</h2>
-
-<p>حتى لو Model تحتوي:</p>
-
-<pre><code>user_id: int</code></pre>
-
-<p>
-لا تستخدمها لتحديد Owner.
-</p>
-
-<p>
-Owner تأتي من:
-</p>
-
-<pre><code>current_user["id"]</code></pre>
-
-<h2>48. تعديل React بعد Authorization</h2>
-
-<p>
-React الآن يجب أن ترسل Token مع Requests المحمية:
-</p>
-
-<pre><code>Authorization:
-Bearer TOKEN</code></pre>
-
-<p>
-مثال:
-</p>
-
-<pre><code>fetch(
-  `${API_URL}/tasks`,
-  {
-    headers: {
-      Authorization:
-        `Bearer ${token}`
-    }
-  }
-)</code></pre>
-
-<h2>49. Helper للHeaders</h2>
-
-<pre><code>function authHeaders(token) {
-  return {
-    Authorization:
-      `Bearer ${token}`
-  }
-}</code></pre>
-
-<p>
-ولـPOST JSON:
-</p>
-
-<pre><code>{
-  ...authHeaders(token),
-  "Content-Type":
-    "application/json"
-}</code></pre>
-
-<h2>50. لا ترسل user_id من React</h2>
-
-<p>
-Frontend ترسل:
-</p>
-
-<pre><code>{
-  "title": "My task"
-}</code></pre>
-
-<p>
-Backend هي التي تضيف Owner من Current User.
-</p>
-
-<h2>51. ماذا يحدث عند 401 في React؟</h2>
-
-<p>
-يمكن أن تعني:
-</p>
-
-<ul>
-<li>Token مفقودة.</li>
-<li>Token منتهية.</li>
-<li>Token غير صالحة.</li>
-</ul>
-
-<p>
-وعادة تحتاج UI لإعادة المستخدم إلى Login أو طلب مصادقة جديدة حسب Architecture.
-</p>
-
-<h2>52. ماذا عن 403 في React؟</h2>
-
-<p>
-تعني أن User معروفة لكن Action غير مسموحة.
-</p>
-
-<p>
-يمكن عرض:
-</p>
-
-<pre><code>You do not have permission
-to perform this action.</code></pre>
-
-<h2>53. لا تخفِ Security Error فقط</h2>
-
-<p>
-لا تفعل:
-</p>
-
-<pre><code>catch {
-  return
-}</code></pre>
-
-<p>
-بل تعامل مع Status بوضوح.
-</p>
-
-<h2>54. Debugging Authorization</h2>
-
-<p>
-إذا User A ترى Task B:
-</p>
-
-<ol>
-<li>افحص SQL Query.</li>
-<li>هل فيها <code>WHERE user_id = ?</code>؟</li>
-<li>هل تمرر <code>current_user["id"]</code>؟</li>
-<li>هل Route محمية بـ<code>get_current_user</code>؟</li>
-</ol>
-
-<h2>55. Debugging 404 غريبة</h2>
-
-<p>
-إذا Owner الحقيقية لا تستطيع الوصول إلى Task:
-</p>
-
-<ul>
-<li>افحص user_id المخزنة في Row.</li>
-<li>افحص current_user id.</li>
-<li>افحص Parameters ترتيبها صحيح.</li>
-</ul>
-
-<h2>56. Debugging Token صحيحة لكن User غير موجودة</h2>
-
-<p>
-قد تكون User حُذفت بعد إصدار Token.
-</p>
-
-<p>
-<code>get_current_user</code> يجب أن يعيد 401 إذا لم تعد User موجودة.
-</p>
-
-<h2>57. Security: لا تستخدم Client-side owner check فقط</h2>
-
-<div class="danger">
-أي Check في React يمكن تجاوزها بإرسال Request يدويًا. Authorization الحقيقية يجب أن تكون في Backend.
-</div>
-
-<h2>58. Security: لا تعتمد على ID عشوائية</h2>
-
-<p>
-حتى لو IDs صعبة التخمين، لا تعتبر ذلك Permission.
-</p>
-
-<p>
-الحماية:
-</p>
-
-<pre><code>resource.owner_id
-==
-current_user.id</code></pre>
-
-<h2>59. Security: لا تستخدم username من Request كOwner</h2>
-
-<p>سيئ:</p>
-
-<pre><code>POST /tasks?username=alice</code></pre>
-
-<p>
-ثم تصدق أن صاحب Request هو Alice.
-</p>
-
-<p>
-الهوية تأتي من Token verified.
-</p>
-
-<h2>60. Security: Mass Assignment</h2>
-
-<p>
-لا تجعل Client تتحكم في Fields حساسة مثل:
-</p>
-
-<pre><code>user_id
-role
-is_admin</code></pre>
-
-<p>
-إذا لم تكن جزءًا مقصودًا من API Contract.
-</p>
-
-<h2>61. Response Models</h2>
-
-<p>
-يمكن لاحقًا استخدام Pydantic Response Models حتى نضمن أن Fields الحساسة لا تخرج بالخطأ.
-</p>
-
-<p>
-مثلاً Task Public Model لا تحتاج:
-</p>
-
-<pre><code>user_id</code></pre>
-
-<p>
-إذا Frontend لا تحتاجها.
-</p>
-
-<h2>62. Prompt جيد لإضافة Ownership</h2>
-
-<pre><code>Context:
-I have FastAPI + SQLite authentication.
-get_current_user returns:
-{id, username}
-
-Goal:
-Make every task belong to one user.
-
-Requirements:
-- add user_id ownership to tasks
-- derive owner from current_user only
-- never trust user_id from client input
-- filter every SELECT by user_id
-- filter UPDATE and DELETE by task_id + user_id
-- cross-user access must fail
-- keep public task response unchanged if possible
-
-Constraints:
-- no roles yet
-- no admin endpoints
-- no ORM
-- do not move authorization to frontend
-
-Before coding:
-show every query that must change.</code></pre>
-<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>السياق:<br>لدي تسجيل دخول في FastAPI مع SQLite.<br>get_current_user تعيد:<br>{id, username}</p><p>الهدف:<br>اجعل كل مهمة تابعة لمستخدم واحد.</p><p>المتطلبات:<br>- أضف ملكية user_id إلى المهام<br>- استخرج المالك من current_user فقط<br>- لا تثق أبدًا بـuser_id القادم من مدخلات الـClient<br>- رشّح كل SELECT بـuser_id<br>- رشّح UPDATE وDELETE بـtask_id مع user_id<br>- يجب أن يفشل وصول مستخدم إلى بيانات مستخدم آخر<br>- أبقِ شكل رد المهام كما هو إن أمكن</p><p>القيود:<br>- بدون أدوار الآن<br>- بدون Endpoints خاصة بالمدير (Admin)<br>- بدون ORM<br>- لا تنقل التحقق من الصلاحيات إلى الـFrontend</p><p>قبل كتابة الكود:<br>اعرض كل Query يجب أن يتغير.</p></div></details>
-
-<h2>63. Prompt لمراجعة IDOR</h2>
-
-<pre><code>Review these task endpoints for IDOR.
-
-For each:
-GET /tasks
-GET /tasks/{id}
-POST /tasks
-PUT /tasks/{id}
-DELETE /tasks/{id}
-
-Check:
-1. current user is required
-2. owner id comes from verified identity
-3. SQL is filtered by user_id
-4. another user's id cannot be used
-5. client cannot assign ownership
-
-Report any endpoint that leaks cross-user data.</code></pre>
-<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع Endpoints المهام هذه بحثًا عن ثغرة IDOR.</p><p>لكل منها:<br>GET /tasks<br>GET /tasks/{id}<br>POST /tasks<br>PUT /tasks/{id}<br>DELETE /tasks/{id}</p><p>افحص:<br>1. أن المستخدم الحالي مطلوب<br>2. أن id المالك يأتي من هوية تم التحقق منها<br>3. أن SQL مرشّح بـuser_id<br>4. أنه لا يمكن استخدام id مستخدم آخر<br>5. أن الـClient لا يستطيع تحديد المالك</p><p>أبلغ عن أي Endpoint يكشف بيانات مستخدم لمستخدم آخر.</p></div></details>
-
-<h2>64. Prompt Debugging Cross-user Bug</h2>
-
-<pre><code>User B can access User A's task.
-
-Current user B id:
-[paste non-sensitive id]
-
-Task owner id:
-[paste]
-
-Route:
-[paste]
-
-Database query:
-[paste]
-
-Trace:
-token → current_user → route → SQL parameters
-
-Find where ownership validation is missing.
-Suggest the smallest safe fix.</code></pre>
-<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>المستخدم B يستطيع الوصول إلى مهمة المستخدم A.</p><p>id المستخدم الحالي B:<br>[الصق id غير حساس]</p><p>id مالك المهمة:<br>[الصقه]</p><p>الـRoute:<br>[الصقه]</p><p>الـQuery في قاعدة البيانات:<br>[الصقه]</p><p>تتبّع:<br>الـToken ← current_user ← الـRoute ← Parameters الـSQL</p><p>اعثر على المكان الذي ينقصه التحقق من الملكية.<br>اقترح أصغر إصلاح آمن.</p></div></details>
-
-<h2>65. تمرين سهل</h2>
-
-<div class="exercise">
-عدل <code>get_tasks()</code> لتستقبل <code>user_id</code> وتعيد فقط Rows الخاصة بها.
-</div>
-
-<h2>66. تمرين POST</h2>
-
-<div class="exercise">
-اجعل <code>POST /tasks</code> تستخدم <code>current_user["id"]</code> كOwner، ولا تقبل <code>user_id</code> من JSON.
-</div>
-
-<h2>67. تمرين Cross-user GET</h2>
-
-<div class="exercise">
-أنشئ مستخدمين وTask لكل واحد، ثم تأكد أن Token المستخدم الثاني لا تستطيع قراءة Task الأول.
-</div>
-
-<h2>68. تمرين Cross-user DELETE</h2>
-
-<div class="exercise">
-حاول حذف Task مستخدم آخر بواسطة id صحيحة. يجب أن تفشل العملية ولا تتغير Database.
-</div>
-
-<h2>69. تحدٍّ</h2>
-
-<div class="exercise">
-نفذ Ownership على CRUD كاملة:
-<pre><code>GET
-GET by id
-POST
-PUT
-DELETE</code></pre>
-ثم اكتب جدول اختبار من 10 حالات يتضمن حالات السماح والمنع.
-</div>
-
-<h2>70. اختبار ذاتي</h2>
+<h2>34. اختبار ذاتي</h2>
 
 <ol class="quiz">
 <li data-choices="Authentication تثبت الهوية، وAuthorization تتحقق من السماح|Authentication تتحقق من السماح، وAuthorization تثبت الهوية|كلاهما يشفّر البيانات" data-answer="0">ما الفرق بين Authentication وAuthorization؟</li>
@@ -1283,7 +772,6 @@ DELETE</code></pre>
 <li data-choices="عندما تكون الهوية غير مثبتة أو Token غير صالحة|عندما تكون الهوية معروفة لكن Permission مرفوضة|عندما يتوقف Server" data-answer="0">متى نستخدم 401؟</li>
 <li data-choices="عندما تكون الهوية معروفة لكن Permission غير مسموحة|عندما تكون Token مفقودة|عندما ينجح الطلب" data-answer="0">متى قد نستخدم 403؟</li>
 <li data-choices="حتى لا نكشف وجود Resource خاصة لا يحق له معرفتها|لأن 403 غير موجودة|لأن Resource حُذفت دائمًا" data-answer="0">لماذا نعيد 404 أحيانًا عند Resource تخص مستخدمًا آخر؟</li>
-<li data-choices="إعطاء أقل صلاحيات يحتاجها المستخدم فقط|إعطاء كل المستخدمين صلاحيات Admin|حذف الصلاحيات كلها" data-answer="0">ما معنى Least Privilege؟</li>
 </ol>
 
 <details class="details">
@@ -1298,97 +786,47 @@ DELETE</code></pre>
 <li>عندما الهوية غير مثبتة أو Token غير صالحة.</li>
 <li>عندما الهوية معروفة لكن Permission غير مسموحة.</li>
 <li>حتى لا نكشف وجود Resource خاصة لا يحق له معرفتها.</li>
-<li>إعطاء أقل صلاحيات يحتاجها المستخدم فقط.</li>
 </ol>
 </details>
 
-<h2>71. مهمة المشروع</h2>
+<h2>35. مهمة المشروع</h2>
 
 <div class="exercise">
-<p>حوّل MyTasks إلى تطبيق متعدد المستخدمين فعليًا.</p>
-
-<p><strong>Database:</strong></p>
+<p>اجعل كل Task تخص صاحبها:</p>
 <ul>
-<li>كل Task تحتوي <code>user_id</code>.</li>
-<li>ربط منطقي بـ<code>users.id</code>.</li>
+<li>عمود <code>user_id</code> في tasks مرتبط بـusers.id.</li>
+<li>كل Query في Data Layer مرشّحة بـ<code>user_id</code>، وPUT وDELETE بـ<code>task_id</code> و<code>user_id</code> معًا.</li>
+<li>كل Task Route تستخدم <code>get_current_user</code>.</li>
+<li>Resource خاصة بغيرك → 404.</li>
 </ul>
-
-<p><strong>Backend:</strong></p>
-<ul>
-<li>كل Task Route محمية.</li>
-<li>GET تعرض Tasks الخاصة بالمستخدم فقط.</li>
-<li>POST تربط Task بالمستخدم الحالي.</li>
-<li>GET/PUT/DELETE حسب <code>task_id + user_id</code>.</li>
-<li>Cross-user access لا تنجح.</li>
-</ul>
-
-<p><strong>Tests:</strong></p>
-<ul>
-<li>User A لا ترى Tasks User B.</li>
-<li>User A لا تعدل Tasks User B.</li>
-<li>User A لا تحذف Tasks User B.</li>
-<li>User بدون Token → 401.</li>
-<li>User صحيحة + Resource خاصة بغيرها → 404 حسب Contract الحالية.</li>
-</ul>
-
-<p>بعد النجاح:</p>
-
 <pre><code>git add .
 git diff --staged
-git commit -m "Add task ownership and authorization"</code></pre>
+git commit -m "Scope tasks to their owner"</code></pre>
 </div>
 
-<h2>72. جسر إلى الدرس القادم</h2>
+<h2>36. جسر إلى الدرس القادم</h2>
 
 <p>
-لدينا الآن:
-</p>
-
-<div class="flow">
-Authentication
-+
-Ownership Authorization
-</div>
-
-<p>
-لكن Security أوسع من ذلك.
+كتبنا Ownership في SQL وفي Routes. لكن Security لا نثبتها بقراءة الكود فقط.
 </p>
 
 <p>
-في الدرس القادم سنتعلم:
+في الدرس القادم (22ب) نختبر بمستخدمين A وB أن أحدهما لا يرى ولا يعدّل ولا يحذف Tasks الآخر، ثم نعدّل React، ونتعلم Defense in Depth وDebugging أخطاء Authorization.
 </p>
 
-<pre><code>Security fundamentals
-Secrets
-XSS
-SQL injection
-CORS
-HTTPS
-CSRF concept
-Rate limiting concept
-Input validation
-Security headers
-Dependency risks
-Logging
-Error disclosure
-</code></pre>
-
-<h2>73. خلاصة الدرس</h2>
+<h2>37. خلاصة الدرس</h2>
 
 <div class="summary">
 <strong>Authorization</strong> → التحقق مما يسمح للمستخدم فعله.<br>
 <strong>Ownership</strong> → ربط Resource بصاحبها.<br>
-<strong>user_id</strong> → هوية Owner داخل Data Model.<br>
+<strong>user_id</strong> → هوية Owner داخل Data Model، تأتي من current_user فقط.<br>
 <strong>IDOR</strong> → الوصول غير الآمن إلى Resource بتغيير Identifier.<br>
-<strong>401</strong> → الهوية غير مثبتة.<br>
-<strong>403</strong> → الهوية معروفة لكن Permission مرفوضة.<br>
-<strong>404</strong> → Resource غير موجودة أو لا نكشفها للمستخدم الحالي.<br>
-<strong>Least Privilege</strong> → أقل صلاحيات لازمة فقط.<br>
-<strong>قاعدة Vibe Coding:</strong> لا تقبل أي CRUD متعددة المستخدمين من AI قبل اختبار Cross-user access صراحةً.
+<strong>401 / 403 / 404</strong> → هوية غير مثبتة / صلاحية مرفوضة / Resource غير موجودة أو مخفية.<br>
+<strong>قاعدة Vibe Coding:</strong> لا تقبل من AI أي Query للمهام دون <code>user_id</code> في WHERE.
 </div>
 
 <div class="lesson-nav">
 <a class="nav-btn nav-next" href="#lesson-21c">الدرس السابق: ربط React بتسجيل الدخول</a>
-<a class="nav-btn nav-next" href="#lesson-23">الدرس التالي: Security Fundamentals</a>
+<a class="nav-btn nav-next" href="#lesson-22b">الدرس التالي: اختبار Cross-user وDefense in Depth</a>
 </div>
 </article>

@@ -1,0 +1,635 @@
+<article class="lesson" id="lesson-20b">
+<h1>الدرس العشرون (ب): تنظيم الطلبات وVITE_API_URL وDebugging الشبكة</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> الدرس 20أ (GET وPOST وPUT وDELETE من React، وCORSMiddleware).<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>وضع Base URL في <code>VITE_API_URL</code>.</li>
+<li>فهم أن قيم <code>VITE_*</code> ظاهرة للFrontend وليست مكانًا للأسرار.</li>
+<li>استخدام Browser Network Tab لتشخيص المشاكل.</li>
+<li>تشخيص Failed to fetch و404 و422 و500 من تبويب Network.</li>
+<li>إدارة Loading أثناء POST وتعطيل الزر.</li>
+<li>فهم Source of Truth بعد ربط Frontend بـBackend.</li>
+</ul>
+</div>
+
+<h2>1. API Functions في ملف مستقل</h2>
+
+<p>
+بعد أن تفهم Flow، يمكن إنشاء:
+</p>
+
+<pre><code>src/
+├── api/
+│   └── tasks.js
+├── components/
+└── App.jsx</code></pre>
+
+<p>
+هذا يفصل Network Calls عن UI.
+</p>
+
+<h2>2. tasks.js</h2>
+
+<pre><code>const API_URL =
+  import.meta.env.VITE_API_URL
+
+
+export async function getTasks() {
+  const response = await fetch(
+    `${API_URL}/tasks`
+  )
+
+  if (!response.ok) {
+    throw new Error(
+      `GET failed: ${
+        response.status
+      }`
+    )
+  }
+
+  return response.json()
+}
+
+
+export async function createTask(
+  title
+) {
+  const response = await fetch(
+    `${API_URL}/tasks`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type":
+          "application/json"
+      },
+      body: JSON.stringify({
+        title
+      })
+    }
+  )
+
+  if (!response.ok) {
+    throw new Error(
+      `POST failed: ${
+        response.status
+      }`
+    )
+  }
+
+  return response.json()
+}</code></pre>
+
+<h2>3. .env في Vite</h2>
+
+<p>
+في Root مشروع React:
+</p>
+
+<pre><code>.env</code></pre>
+
+<p>واكتب:</p>
+
+<pre><code>VITE_API_URL=http://127.0.0.1:8000</code></pre>
+
+<h2>4. قراءتها</h2>
+
+<pre><code>const API_URL =
+  import.meta.env.VITE_API_URL</code></pre>
+
+<h2>5. يجب إعادة تشغيل Vite بعد تغيير .env</h2>
+
+<p>
+لأن Environment Files تُقرأ عند بدء Development Server.
+</p>
+
+<h2>6. VITE_ ليست Secret</h2>
+
+<div class="danger">
+أي Variable تبدأ بـ<code>VITE_</code> يمكن أن تُضمّن في Frontend النهائية وتصبح مرئية للمستخدم. لا تضع فيها Password أو Database Secret أو Private API Key.
+</div>
+
+<h2>7. ما الذي يصلح في VITE_API_URL؟</h2>
+
+<p>
+عنوان Public Configuration مثل:
+</p>
+
+<pre><code>https://api.example.com</code></pre>
+
+<p>
+هذا ليس Secret.
+</p>
+
+<h2>8. Environment مختلفة</h2>
+
+<p>
+لاحقًا يمكن أن يكون:
+</p>
+
+<pre><code>Development API
+Production API</code></pre>
+
+<p>
+بدون تغيير كل ملفات الكود.
+</p>
+
+<h2>9. Network Tab — أهم أداة الآن</h2>
+
+<p>
+افتح DevTools → Network.
+</p>
+
+<p>
+لكل Request افحص:
+</p>
+
+<ul>
+<li>Method.</li>
+<li>URL.</li>
+<li>Status.</li>
+<li>Request Payload.</li>
+<li>Response Body.</li>
+<li>Timing.</li>
+</ul>
+
+<h2>10. إذا UI تقول Failed to fetch</h2>
+
+<p>
+افحص بالترتيب:
+</p>
+
+<ol>
+<li>هل FastAPI تعمل؟</li>
+<li>هل URL صحيحة؟</li>
+<li>هل Port صحيحة؟</li>
+<li>هل CORS تسمح بالOrigin؟</li>
+<li>هل Network Request ظهرت أصلًا؟</li>
+</ol>
+
+<h2>11. CORS Error ليست Error في SQL</h2>
+
+<p>
+إذا Browser تقول CORS، المشكلة قبل أن تتمكن Frontend من قراءة Response بالشكل المسموح.
+</p>
+
+<p>
+لا تبدأ بتعديل Database.
+</p>
+
+<h2>12. 404</h2>
+
+<p>
+إذا:
+</p>
+
+<pre><code>GET /task</code></pre>
+
+<p>
+لكن Backend لديها:
+</p>
+
+<pre><code>GET /tasks</code></pre>
+
+<p>
+Network Tab ستظهر 404.
+</p>
+
+<h2>13. 422</h2>
+
+<p>
+إذا POST ترسل:
+</p>
+
+<pre><code>{
+  "name": "Test"
+}</code></pre>
+
+<p>
+بينما Pydantic تتوقع:
+</p>
+
+<pre><code>{
+  "title": "Test"
+}</code></pre>
+
+<p>
+سترى Validation Response.
+</p>
+
+<h2>14. 500</h2>
+
+<p>
+إذا Status = 500:
+</p>
+
+<div class="flow">
+Browser Network
+→ confirms server error
+→ FastAPI Terminal
+→ read traceback
+</div>
+
+<h2>15. لماذا لا نكتفي بـconsole.log؟</h2>
+
+<p>
+<code>console.log</code> ترى قيم JavaScript.
+لكن Network Tab ترى HTTP نفسها.
+</p>
+
+<p>
+استخدم الأداة المناسبة للطبقة.
+</p>
+
+<h2>16. Strict Mode وGET مرتان في التطوير</h2>
+
+<p>
+إذا رأيت GET تتكرر أثناء Development، افحص هل تطبيقك داخل:
+</p>
+
+<pre><code>&lt;StrictMode&gt;</code></pre>
+
+<p>
+React قد تعيد تشغيل Effects دورة إضافية في Development لاكتشاف مشاكل Cleanup.
+</p>
+
+<div class="warning">
+لا تعالج ذلك بحذف Strict Mode تلقائيًا. اجعل Effect قابلة للتنظيف ولا تجعل GET المكررة تفسد التطبيق.
+</div>
+
+<h2>17. لا تستخدم useEffect لكل شيء</h2>
+
+<p>
+GET عند فتح الصفحة مرتبطة بظهور Component، لذلك Effect منطقية.
+</p>
+
+<p>
+أما POST عند Click/Submit فتحدث بسبب Event، لذلك ضعها في Event Handler.
+</p>
+
+<div class="flow">
+Render caused synchronization → Effect
+<br>
+User action → Event Handler
+</div>
+
+<h2>18. Loading أثناء POST</h2>
+
+<p>
+يمكن لاحقًا إنشاء:
+</p>
+
+<pre><code>const [saving, setSaving] =
+  useState(false)</code></pre>
+
+<p>
+وتعطيل Button أثناء الإرسال.
+</p>
+
+<pre><code>&lt;button
+  disabled={saving}
+&gt;
+  {saving
+    ? "Adding..."
+    : "Add Task"}
+&lt;/button&gt;</code></pre>
+
+<h2>19. لماذا Disable؟</h2>
+
+<p>
+تمنع Clicks سريعة متعددة قد تنشئ Tasks مكررة.
+</p>
+
+<h2>20. Loading لكل Delete؟</h2>
+
+<p>
+للمشروع البسيط يمكن الاكتفاء بحالة عامة.
+لاحقًا إذا احتجنا UX أدق يمكن تتبع:
+</p>
+
+<pre><code>deletingTaskId</code></pre>
+
+<p>
+لكن لا نعقدها الآن.
+</p>
+
+<h2>21. Error Message من Backend</h2>
+
+<p>
+في نسخة أكثر تقدمًا يمكن قراءة:
+</p>
+
+<pre><code>const errorData =
+  await response.json()</code></pre>
+
+<p>
+ثم عرض <code>detail</code> المناسب.
+</p>
+
+<p>
+لكن لا تعرض Stack Trace أو معلومات داخلية للمستخدم.
+</p>
+
+<h2>22. لا تثق في Frontend فقط</h2>
+
+<p>
+React تمنع Title فارغة لتحسين UX.
+لكن FastAPI أيضًا يجب أن تمنعها.
+</p>
+
+<div class="checkpoint">
+Frontend Validation + Backend Validation، وليس واحدة بدل الأخرى.
+</div>
+
+<h2>23. Source of Truth بعد الربط</h2>
+
+<p>
+Database هي التخزين الدائم.
+React State هي صورة حالية للبيانات داخل UI.
+</p>
+
+<div class="flow">
+SQLite = persistent truth
+→ API
+→ React state = current UI snapshot
+</div>
+
+<h2>24. Reload ماذا يحدث؟</h2>
+
+<p>
+React State تبدأ فارغة، ثم:
+</p>
+
+<div class="flow">
+useEffect
+→ GET /tasks
+→ SQLite data
+→ setTasks
+→ UI restored
+</div>
+
+<h2>25. App Architecture الآن</h2>
+
+<pre><code>mytasks-react/
+└── src/
+    ├── App.jsx
+    ├── api/
+    │   └── tasks.js
+    └── components/
+        ├── TaskForm.jsx
+        ├── TaskList.jsx
+        └── TaskItem.jsx
+
+mytasks-api/
+├── main.py
+├── database.py
+└── tasks.db</code></pre>
+
+<h2>26. هل ندمج Frontend وBackend في Folder واحدة الآن؟</h2>
+
+<p>
+ليس ضروريًا.
+إبقاؤهما منفصلين في مرحلة التعلم يجعل الحدود واضحة.
+</p>
+
+<h2>27. Vibe Coding — Prompt جيد للربط</h2>
+
+<pre><code>Context:
+I have:
+- a Vite React frontend
+- a FastAPI + SQLite backend
+- working CRUD endpoints
+
+Goal:
+Connect React to GET /tasks only.
+
+Scope:
+- frontend only
+- App.jsx
+- api/tasks.js if needed
+
+Constraints:
+- do not change backend
+- use fetch
+- check response.ok
+- show loading and error states
+- use useEffect only for initial GET
+- no React Query
+- no Axios
+
+Tests:
+1. backend running → tasks appear
+2. backend stopped → error appears
+3. empty database → empty state appears
+
+Explain the request flow before coding.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>السياق:<br>لدي:<br>- Frontend بـReact وVite<br>- Backend بـFastAPI وSQLite<br>- Endpoints للـCRUD تعمل</p><p>الهدف:<br>اربط React بـGET /tasks فقط.</p><p>النطاق:<br>- الـFrontend فقط<br>- App.jsx<br>- api/tasks.js عند الحاجة</p><p>القيود:<br>- لا تغيّر الـBackend<br>- استخدم fetch<br>- تحقّق من response.ok<br>- اعرض حالة التحميل وحالة الخطأ<br>- استخدم useEffect فقط لطلب GET الأول<br>- بدون React Query<br>- بدون Axios</p><p>الاختبارات:<br>1. الـBackend يعمل ← تظهر المهام<br>2. الـBackend متوقف ← تظهر رسالة خطأ<br>3. قاعدة البيانات فارغة ← تظهر حالة "لا توجد مهام"</p><p>اشرح مسار الطلب قبل كتابة الكود.</p></div></details>
+
+<h2>28. Prompt لإضافة POST فقط</h2>
+
+<pre><code>Goal:
+Replace the local add-task logic
+with POST /tasks.
+
+Constraints:
+- do not generate ids in React
+- use the task returned by backend
+- keep current components
+- do not change GET or DELETE
+- do not add libraries
+
+Tests:
+- valid title creates task
+- empty title rejected
+- backend failure does not add fake local task</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>الهدف:<br>استبدل منطق إضافة المهمة المحلي<br>بـPOST /tasks.</p><p>القيود:<br>- لا تولّد الـids داخل React<br>- استخدم المهمة التي يعيدها الـBackend<br>- احتفظ بالـComponents الحالية<br>- لا تغيّر GET ولا DELETE<br>- لا تضف مكتبات</p><p>الاختبارات:<br>- عنوان صحيح ينشئ مهمة<br>- عنوان فارغ يُرفض<br>- فشل الـBackend لا يضيف مهمة وهمية محليًا</p></div></details>
+
+<h2>29. Prompt لمراجعة CORS</h2>
+
+<pre><code>Review my FastAPI CORS configuration.
+
+Frontend origin:
+[paste exact browser origin]
+
+Backend origin:
+[paste]
+
+Check:
+1. exact allowed origin
+2. allowed methods
+3. allowed headers
+4. whether credentials are actually needed
+5. whether wildcard usage is unnecessarily broad
+
+Do not change authentication architecture.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع إعدادات CORS في FastAPI.</p><p>الـOrigin الخاص بالـFrontend:<br>[الصق الـOrigin كما يظهر في المتصفح بالضبط]</p><p>الـOrigin الخاص بالـBackend:<br>[الصقه]</p><p>افحص:<br>1. الـOrigin المسموح به بالضبط<br>2. الـMethods المسموح بها<br>3. الـHeaders المسموح بها<br>4. هل نحتاج فعلًا إلى Credentials<br>5. هل استخدام * أوسع من اللازم</p><p>لا تغيّر بنية تسجيل الدخول.</p></div></details>
+
+<h2>30. Prompt Debugging Full-Stack</h2>
+
+<pre><code>Expected:
+...
+
+Actual:
+...
+
+Frontend URL:
+...
+
+Backend URL:
+...
+
+Network request:
+- method:
+- URL:
+- status:
+- request body:
+- response body:
+
+Browser console:
+[paste]
+
+FastAPI traceback:
+[paste if any]
+
+Trace the failure through:
+React → fetch → CORS → FastAPI route → database → response
+
+Identify the first failing layer only.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>المتوقع:<br>...</p><p>الفعلي:<br>...</p><p>رابط الـFrontend:<br>...</p><p>رابط الـBackend:<br>...</p><p>طلب الشبكة (من تبويب Network):<br>- الـMethod:<br>- الـURL:<br>- الـStatus:<br>- محتوى الطلب:<br>- محتوى الرد:</p><p>Console المتصفح:<br>[الصقه]</p><p>الـTraceback من FastAPI:<br>[الصقه إن وُجد]</p><p>تتبّع الفشل عبر:<br>React ← fetch ← CORS ← Route في FastAPI ← قاعدة البيانات ← الرد</p><p>حدّد أول طبقة تفشل فقط.</p></div></details>
+
+<h2>31. تحدٍّ Network</h2>
+
+<div class="exercise">
+لكل عملية CRUD، افتح Network Tab وسجل:
+<pre><code>Method
+URL
+Status
+Request Body
+Response Body</code></pre>
+ثم اشرح بنفسك المسار الكامل للعملية.
+</div>
+
+<h2>32. تحدٍّ Error Handling</h2>
+
+<div class="exercise">
+أوقف FastAPI عمدًا بينما React تعمل.
+تأكد أن التطبيق:
+<ul>
+<li>لا ينهار.</li>
+<li>لا يعرض بيانات مزيفة.</li>
+<li>يعرض رسالة Error مفهومة.</li>
+</ul>
+ثم أعد Backend وشخص المشكلة من Network Tab.
+</div>
+
+<h2>33. اختبار ذاتي</h2>
+
+<ol class="quiz">
+<li data-choices="نعم، يجب إخفاؤه|نعم، وهو كلمة مرور Database|لا، هو Configuration مرئية في Client" data-answer="2">هل VITE_API_URL سر؟</li>
+<li data-choices="في تبويب Network في أدوات المتصفح|في ملف package.json|في Terminal الخاصة بـVite فقط" data-answer="0">أين ترى Status Code وBody لطلب فشل من React؟</li>
+<li data-choices="البيانات المرسلة لا تطابق ما ينتظره Pydantic Model|Server متوقف|CORS ممنوع" data-answer="0">ماذا يعني Status Code 422 هنا غالبًا؟</li>
+<li data-choices="لأن React Strict Mode يشغّل Effect مرتين للتطوير فقط|لأن fetch تكرر الطلب دائمًا|لأن Backend بطيء" data-answer="0">لماذا يُرسل GET مرتين في Development أحيانًا؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>لا؛ هي Configuration مرئية في Client.</li>
+<li>في تبويب Network: تظهر الـMethod والـURL والـStatus والـBody.</li>
+<li>البيانات لا تطابق Model، مثل حقل ناقص أو نوع خاطئ.</li>
+<li>Strict Mode في Development فقط، ولهذا نستخدم ignore في Effect.</li>
+</ol>
+</details>
+
+<h2>34. مهمة المشروع</h2>
+
+<div class="exercise">
+<p>حوّل MyTasks إلى تطبيق Full-Stack يعمل فعليًا:</p>
+
+<p><strong>Frontend:</strong></p>
+<ul>
+<li>React + Vite.</li>
+<li>GET عند فتح التطبيق.</li>
+<li>POST لإضافة Task.</li>
+<li>PUT للتبديل Complete/Undo.</li>
+<li>DELETE للحذف.</li>
+<li>Loading + Error + Empty states.</li>
+<li><code>VITE_API_URL</code>.</li>
+</ul>
+
+<p><strong>Backend:</strong></p>
+<ul>
+<li>FastAPI.</li>
+<li>SQLite.</li>
+<li>CORS للـFrontend Origin فقط.</li>
+<li>CRUD الحالية.</li>
+</ul>
+
+<p><strong>اختبارات:</strong></p>
+<ol>
+<li>Reload لا يفقد Tasks.</li>
+<li>Restart للBackend لا يفقد Tasks.</li>
+<li>POST تظهر وتبقى بعد Reload.</li>
+<li>DELETE تبقى محذوفة بعد Reload.</li>
+<li>PUT تبقى محفوظة بعد Reload.</li>
+<li>Backend متوقفة → Error واضحة.</li>
+</ol>
+
+<p>بعد نجاحها:</p>
+
+<pre><code>git add .
+git commit -m "Connect React frontend to FastAPI backend"</code></pre>
+</div>
+
+<h2>35. جسر إلى الدرس القادم</h2>
+
+<p>
+لدينا الآن Full-Stack App تعمل، لكن أي شخص يستطيع استخدام كل Endpoints.
+</p>
+
+<p>
+الخطوة التالية:
+</p>
+
+<pre><code>Authentication
+Users
+Passwords
+Password Hashing
+Login
+Tokens
+Current User
+</code></pre>
+
+<p>
+وسنبدأ في الدرس 21 بفصل سؤالين مهمين:
+</p>
+
+<div class="flow">
+Authentication → من أنت؟
+<br>
+Authorization → ماذا يسمح لك أن تفعل؟
+</div>
+
+<h2>36. خلاصة الدرس</h2>
+
+<div class="summary">
+<strong>fetch()</strong> → إرسال HTTP Request من Browser.<br>
+<strong>Promise</strong> → نتيجة غير متزامنة ستتوفر لاحقًا.<br>
+<strong>async/await</strong> → كتابة منطق Async بشكل واضح.<br>
+<strong>response.ok</strong> → فحص نجاح HTTP Response.<br>
+<strong>useEffect</strong> → مزامنة Component مع نظام خارجي مثل API.<br>
+<strong>Loading</strong> → Request قيد الانتظار.<br>
+<strong>Error</strong> → Request فشلت.<br>
+<strong>CORS</strong> → التحكم بتواصل Browser بين Origins مختلفة.<br>
+<strong>CORSMiddleware</strong> → إعداد CORS في FastAPI.<br>
+<strong>VITE_API_URL</strong> → Configuration لعنوان API وليست Secret.<br>
+<strong>Network Tab</strong> → أفضل مكان لفحص HTTP Requests من Frontend.<br>
+<strong>قاعدة Vibe Coding:</strong> عند Bug Full-Stack، لا تغير الكود عشوائيًا؛ تتبع المسار React → Network → FastAPI → Database → Response.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-20">الدرس السابق: GET وCORS وCRUD من React</a>
+<a class="nav-btn nav-next" href="#lesson-21">الدرس التالي: Authentication</a>
+</div>
+</article>
