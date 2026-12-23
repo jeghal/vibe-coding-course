@@ -1162,16 +1162,16 @@ Test</code></pre>
 <h2>82. اختبار ذاتي</h2>
 
 <ol class="quiz">
-<li>لماذا لا نثق في Frontend وحدها؟</li>
-<li>ما الفرق بين XSS وSQL Injection؟</li>
-<li>لماذا Parameterized Queries مهمة؟</li>
-<li>هل CORS تعتبر Authentication؟</li>
-<li>ما دور HTTPS؟</li>
-<li>ما معنى CSRF؟</li>
-<li>ما دور CSP؟</li>
-<li>لماذا لا نطبع Tokens في Logs؟</li>
-<li>لماذا تقل Dependencies كلما أمكن؟</li>
-<li>ما فائدة Negative Security Tests؟</li>
+<li data-choices="لأن Client يمكن تعديلها أو تجاوزها وإرسال Requests مباشرة|لأن Frontend أبطأ من Backend|لأن Frontend لا تعرض الأخطاء" data-answer="0">لماذا لا نثق في Frontend وحدها؟</li>
+<li data-choices="XSS تستهدف تنفيذ Code في Browser، وSQL Injection تستهدف بنية SQL|XSS تستهدف SQL، وSQL Injection تستهدف Browser|كلاهما يستهدف كلمات المرور فقط" data-answer="0">ما الفرق بين XSS وSQL Injection؟</li>
+<li data-choices="تفصل القيم عن SQL Structure وتقلل خطر Injection|تسرّع Database|تشفّر البيانات المخزنة" data-answer="0">لماذا Parameterized Queries مهمة؟</li>
+<li data-choices="لا، هي سياسة Browser للتواصل بين Origins فقط|نعم، تحمي كل Endpoints|نعم، إذا فعّلناها في Production" data-answer="0">هل CORS تعتبر Authentication؟</li>
+<li data-choices="حماية البيانات أثناء انتقالها|تسريع تحميل الصفحة|تخزين البيانات بأمان في Database" data-answer="0">ما دور HTTPS؟</li>
+<li data-choices="إجبار Browser على إرسال Request غير مقصودة باستغلال Credentials تلقائية مثل Cookies|حقن SQL داخل Form|سرقة ملفات Server مباشرة" data-answer="0">ما معنى CSRF؟</li>
+<li data-choices="تقييد ما يُسمح للـBrowser بتحميله وتشغيله كطبقة Defense in Depth|تشفير كلمات المرور|ضغط ملفات الموقع" data-answer="0">ما دور CSP؟</li>
+<li data-choices="لأن Logs قد تُحفظ أو تُشارك وقد تكشف Session Credentials|لأن Logs لا تقبل النصوص الطويلة|لأن ذلك يبطئ Server" data-answer="0">لماذا لا نطبع Tokens في Logs؟</li>
+<li data-choices="لتقليل التعقيد وسطح الهجوم ومخاطر Supply Chain|لأن Packages مدفوعة|لأن Python تمنع الكثير منها" data-answer="0">لماذا تقل Dependencies كلما أمكن؟</li>
+<li data-choices="إثبات أن العمليات الممنوعة تفشل فعلًا، لا فقط أن المسموحة تعمل|تسريع الاختبارات|اختبار الواجهة فقط" data-answer="0">ما فائدة Negative Security Tests؟</li>
 </ol>
 
 <details class="details">

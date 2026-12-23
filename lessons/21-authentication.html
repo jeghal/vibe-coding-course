@@ -2145,16 +2145,16 @@ git status</code></pre>
 <h2>96. اختبار ذاتي</h2>
 
 <ol class="quiz">
-<li>ما الفرق بين Authentication وAuthorization؟</li>
-<li>لماذا لا نخزن Password كنص عادي؟</li>
-<li>ما الفرق بين Hashing وEncryption؟</li>
-<li>ما فائدة pwdlib؟</li>
-<li>ما هي Bearer Token؟</li>
-<li>هل JWT هنا مشفرة؟</li>
-<li>ما فائدة <code>exp</code>؟</li>
-<li>أين يجب أن تكون JWT Secret؟</li>
-<li>ما وظيفة <code>OAuth2PasswordBearer</code>؟</li>
-<li>لماذا نعيد User من Database بعد فك Token؟</li>
+<li data-choices="Authentication تثبت الهوية، وAuthorization تحدد الصلاحيات|Authentication تحدد الصلاحيات، وAuthorization تثبت الهوية|كلاهما اسم لتسجيل الدخول" data-answer="0">ما الفرق بين Authentication وAuthorization؟</li>
+<li data-choices="حتى لا تنكشف مباشرة إذا تسربت Database|لأن Database لا تقبل النصوص|لتسريع تسجيل الدخول" data-answer="0">لماذا لا نخزن Password كنص عادي؟</li>
+<li data-choices="Hashing للتحقق دون استرجاع الأصل، وEncryption يمكن فكها بمفتاح|Hashing يمكن فكها بمفتاح، وEncryption لا يمكن عكسها|لا فرق بينهما" data-answer="0">ما الفرق بين Hashing وEncryption؟</li>
+<li data-choices="Password Hashing والتحقق منها بطريقة مناسبة|إرسال رسائل البريد|إنشاء Database للمستخدمين" data-answer="0">ما فائدة pwdlib؟</li>
+<li data-choices="Token تُرسل في Authorization Header لإثبات جلسة المصادقة|كلمة مرور المستخدم بنص عادي|Cookie يحفظ لغة الواجهة" data-answer="0">ما هي Bearer Token؟</li>
+<li data-choices="لا، Signed JWT لا تعني أن محتواها مشفر|نعم، كل JWT مشفرة دائمًا|نعم، إذا كانت قصيرة" data-answer="0">هل JWT هنا مشفرة؟</li>
+<li data-choices="تحديد انتهاء صلاحية Token|تحديد اسم المستخدم|تشفير Token" data-answer="0">ما فائدة <code>exp</code>؟</li>
+<li data-choices="في Backend داخل Secrets أو Environment فقط|في Frontend ليستعملها Browser|في Git حتى لا تضيع" data-answer="0">أين يجب أن تكون JWT Secret؟</li>
+<li data-choices="استخراج Bearer Token ودمج Security Scheme مع FastAPI وOpenAPI|تشفير كلمات المرور|إنشاء حسابات المستخدمين" data-answer="0">ما وظيفة <code>OAuth2PasswordBearer</code>؟</li>
+<li data-choices="للتأكد أن المستخدم ما زال موجودًا والحصول على بياناته الحالية|لأن Token تحتوي كلمة المرور|لتجديد Token تلقائيًا" data-answer="0">لماذا نعيد User من Database بعد فك Token؟</li>
 </ol>
 
 <details class="details">

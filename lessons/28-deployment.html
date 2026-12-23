@@ -1309,16 +1309,16 @@ Secret/Public config</code></pre>
 <h2>91. اختبار ذاتي</h2>
 
 <ol class="quiz">
-<li>ما الفرق بين Development وProduction؟</li>
-<li>ماذا يفعل <code>npm run build</code>؟</li>
-<li>ما هو مجلد <code>dist</code>؟</li>
-<li>هل <code>vite preview</code> Production Server؟</li>
-<li>ما الأمر الحالي لتشغيل FastAPI في Production؟</li>
-<li>لماذا HTTPS مهمة؟</li>
-<li>لماذا CORS في Production تختلف عن Development؟</li>
-<li>ما هو Health Check؟</li>
-<li>ما هو Rollback؟</li>
-<li>لماذا Database Migration أخطر من Code Deploy أحيانًا؟</li>
+<li data-choices="Development للتطوير والتجريب، وProduction لخدمة المستخدمين باستقرار وأمان|Development للمستخدمين، وProduction للتجريب|لا فرق بينهما" data-answer="0">ما الفرق بين Development وProduction؟</li>
+<li data-choices="ينتج Build محسّنة للـFrontend|يشغّل Backend|يثبّت Node.js" data-answer="0">ماذا يفعل <code>npm run build</code>؟</li>
+<li data-choices="مخرجات Vite الجاهزة للنشر كـStatic Assets|مجلد Packages|مجلد الاختبارات" data-answer="0">ما هو مجلد <code>dist</code>؟</li>
+<li data-choices="لا، هي Preview محلية للـBuild|نعم، هي الطريقة الموصى بها للنشر|نعم، إذا فعّلنا HTTPS" data-answer="0">هل <code>vite preview</code> Production Server؟</li>
+<li data-choices="fastapi run|fastapi dev|python main.py --debug" data-answer="0">ما الأمر الحالي لتشغيل FastAPI في Production؟</li>
+<li data-choices="تحمي Credentials وTokens والبيانات أثناء النقل|تسرّع الموقع فقط|تمنع كل الهجمات" data-answer="0">لماذا HTTPS مهمة؟</li>
+<li data-choices="لأن Origin النهائية مختلفة عن localhost|لأن CORS لا تعمل في Production|لأن Production لا تستخدم Browser" data-answer="0">لماذا CORS في Production تختلف عن Development؟</li>
+<li data-choices="Endpoint أو Check تعرف منها المنصة هل التطبيق يعمل|اختبار وحدة|نسخة احتياطية" data-answer="0">ما هو Health Check؟</li>
+<li data-choices="الرجوع إلى Version سابقة مستقرة بعد فشل إصدار|حذف Database|إعادة كتابة الكود" data-answer="0">ما هو Rollback؟</li>
+<li data-choices="لأن Code يمكن إرجاعها، أما حذف البيانات أو تغييرها فقد لا يُعكس بسهولة|لأنها أبطأ|لأنها تحتاج Internet" data-answer="0">لماذا Database Migration أخطر من Code Deploy أحيانًا؟</li>
 </ol>
 
 <details class="details">

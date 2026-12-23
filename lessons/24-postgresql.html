@@ -1467,16 +1467,16 @@ WHERE id = ?</code></pre>
 <h2>88. اختبار ذاتي</h2>
 
 <ol class="quiz">
-<li>ما الفرق الأساسي بين SQLite وPostgreSQL؟</li>
-<li>ما هي Connection String؟</li>
-<li>لماذا DATABASE_URL لا توضع في الكود؟</li>
-<li>ما Package الحالية التي نستخدمها في Python؟</li>
-<li>ما Placeholder في Psycopg؟</li>
-<li>ما فائدة dict_row؟</li>
-<li>ما فائدة RETURNING؟</li>
-<li>ما وظيفة Transaction؟</li>
-<li>ما الفرق بين COMMIT وROLLBACK؟</li>
-<li>لماذا لا يستخدم التطبيق PostgreSQL Superuser؟</li>
+<li data-choices="SQLite قاعدة بيانات في ملف، وPostgreSQL Database Server مستقلة|SQLite Server مستقلة، وPostgreSQL ملف|لا فرق بينهما" data-answer="0">ما الفرق الأساسي بين SQLite وPostgreSQL؟</li>
+<li data-choices="بيانات الاتصال مثل host وport وdatabase وuser وpassword|نص Query SQL|اسم Table" data-answer="0">ما هي Connection String؟</li>
+<li data-choices="لأنها تحتوي Credentials ويجب أن تبقى في Environment أو Secrets|لأنها طويلة جدًا|لأن Python لا تقرأ الروابط" data-answer="0">لماذا DATABASE_URL لا توضع في الكود؟</li>
+<li data-choices="Psycopg 3 عبر Package اسمها psycopg|sqlite3|pandas" data-answer="0">ما Package الحالية التي نستخدمها في Python؟</li>
+<li data-choices="%s مع القيم كـParameters منفصلة|علامة ? فقط|كتابة القيم مباشرة داخل النص" data-answer="0">ما Placeholder في Psycopg؟</li>
+<li data-choices="إرجاع Rows كـDictionaries بأسماء Columns|حذف Rows المكررة|ترتيب النتائج" data-answer="0">ما فائدة dict_row؟</li>
+<li data-choices="إرجاع بيانات Row بعد INSERT أو UPDATE أو DELETE مباشرة|إلغاء العملية|إعادة تشغيل Database" data-answer="0">ما فائدة RETURNING؟</li>
+<li data-choices="جمع عدة عمليات كوحدة واحدة تنجح أو تفشل معًا|نسخ Database|تسريع Query واحدة" data-answer="0">ما وظيفة Transaction؟</li>
+<li data-choices="COMMIT تثبت التغييرات، وROLLBACK تلغي Transaction غير المكتملة|COMMIT تلغي، وROLLBACK تثبت|كلاهما يحذف Table" data-answer="0">ما الفرق بين COMMIT وROLLBACK؟</li>
+<li data-choices="لأن Least Privilege أفضل ويقلل أثر أي اختراق للتطبيق|لأنه أبطأ|لأن Superuser لا يستطيع القراءة" data-answer="0">لماذا لا يستخدم التطبيق PostgreSQL Superuser؟</li>
 </ol>
 
 <details class="details">

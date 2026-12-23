@@ -1426,16 +1426,16 @@ JWT_SECRET_KEY</code></pre>
 <h2>79. اختبار ذاتي</h2>
 
 <ol class="quiz">
-<li>لماذا لا نضع كل شيء في main.py بعد أن يكبر المشروع؟</li>
-<li>ما دور APIRouter؟</li>
-<li>ما الفرق بين Router وSchema؟</li>
-<li>ما مسؤولية database.py؟</li>
-<li>متى نحتاج Service Layer؟</li>
-<li>ما هي Circular Import؟</li>
-<li>لماذا Config مركزية مفيدة؟</li>
-<li>لماذا Refactor يجب أن تحافظ على API Contract؟</li>
-<li>ما هو Overengineering؟</li>
-<li>لماذا نستخدم Commits صغيرة أثناء Refactor؟</li>
+<li data-choices="لأن المسؤوليات تصبح مختلطة والملف يصعب فهمه وصيانته|لأن Python تمنع الملفات الطويلة|لأن FastAPI لا تقرأ main.py" data-answer="0">لماذا لا نضع كل شيء في main.py بعد أن يكبر المشروع؟</li>
+<li data-choices="تنظيم Endpoints في Modules مستقلة ثم تسجيلها في التطبيق|الاتصال بـDatabase|تشفير Tokens" data-answer="0">ما دور APIRouter؟</li>
+<li data-choices="Router تتعامل مع HTTP، وSchema تصف شكل البيانات وValidation|Router تصف البيانات، وSchema تتعامل مع HTTP|كلاهما يتصل بـDatabase" data-answer="0">ما الفرق بين Router وSchema؟</li>
+<li data-choices="الاتصال بقاعدة البيانات وتنفيذ SQL وTransactions|عرض الواجهة|تعريف Routes" data-answer="0">ما مسؤولية database.py؟</li>
+<li data-choices="عندما يوجد Business Logic حقيقي مشترك أو معقد يحتاج فصلًا|دائمًا من أول يوم|أبدًا" data-answer="0">متى نحتاج Service Layer؟</li>
+<li data-choices="عندما تستورد Module A الـModule B وB تستورد A بشكل يسبب مشكلة تحميل|Loop لا تتوقف|استيراد نفس Module مرتين في ملف واحد" data-answer="0">ما هي Circular Import؟</li>
+<li data-choices="تجمع Environment Variables وتفشل مبكرًا إذا كانت ناقصة|تسرّع التطبيق|تخفي الأخطاء" data-answer="0">لماذا Config مركزية مفيدة؟</li>
+<li data-choices="حتى لا تنكسر Frontend بسبب تغيير داخلي فقط|لأن Refactor ممنوع|لتقليل عدد الملفات" data-answer="0">لماذا Refactor يجب أن تحافظ على API Contract؟</li>
+<li data-choices="إضافة تعقيد أو Layers بلا مشكلة حقيقية تحلها|كتابة كود سريع جدًا|استخدام Python بدل JavaScript" data-answer="0">ما هو Overengineering؟</li>
+<li data-choices="لتحديد مكان الكسر والرجوع بسهولة ومراجعة Diff صغيرة|لأن Git لا يقبل Commits كبيرة|لزيادة عدد Commits" data-answer="0">لماذا نستخدم Commits صغيرة أثناء Refactor؟</li>
 </ol>
 
 <details class="details">

@@ -878,16 +878,16 @@ Do not rewrite production code.</code></pre>
 
 <h2>69. اختبار ذاتي</h2>
 <ol class="quiz">
-<li>ما معنى Regression؟</li>
-<li>ما الفرق بين Unit وIntegration Test؟</li>
-<li>ما معنى Arrange/Act/Assert؟</li>
-<li>لماذا TestClient مفيدة؟</li>
-<li>ما الفرق بين <code>json=</code> و<code>data=</code>؟</li>
-<li>ما هي Fixture؟</li>
-<li>لماذا نحتاج Test Database منفصلة؟</li>
-<li>لماذا Tests يجب أن تكون مستقلة؟</li>
-<li>متى نستخدم Mock؟</li>
-<li>هل Passing Tests تعني أن التطبيق خالٍ من Bugs؟</li>
+<li data-choices="انكسار Behavior كانت تعمل سابقًا|تحسين الأداء|إضافة Feature جديدة" data-answer="0">ما معنى Regression؟</li>
+<li data-choices="Unit تختبر وحدة صغيرة، وIntegration تختبر عدة أجزاء معًا|Unit تختبر كل التطبيق، وIntegration دالة واحدة|لا فرق بينهما" data-answer="0">ما الفرق بين Unit وIntegration Test؟</li>
+<li data-choices="حضّر الحالة، نفّذ العملية، ثم تحقق من النتيجة|أنشئ، احذف، أعد التشغيل|اكتب، انشر، راقب" data-answer="0">ما معنى Arrange/Act/Assert؟</li>
+<li data-choices="لاختبار FastAPI دون فتح Server شبكة حقيقية|لنشر التطبيق|لتصميم الواجهة" data-answer="0">لماذا TestClient مفيدة؟</li>
+<li data-choices="json= لـJSON، وdata= لـForm Data في أمثلتنا|json= لـForm Data، وdata= لـJSON|لا فرق بينهما" data-answer="0">ما الفرق بين <code>json=</code> و<code>data=</code>؟</li>
+<li data-choices="Setup موثوقة وقابلة لإعادة الاستخدام للاختبارات|اختبار فاشل|خطأ في Database" data-answer="0">ما هي Fixture؟</li>
+<li data-choices="حتى لا تمسح أو تعدّل بيانات Development أو Production|لأنها أسرع دائمًا|لأن pytest تشترط ذلك" data-answer="0">لماذا نحتاج Test Database منفصلة؟</li>
+<li data-choices="حتى لا تعتمد النتيجة على ترتيب التشغيل|لتقليل عددها|لأنها تعمل أسرع" data-answer="0">لماذا Tests يجب أن تكون مستقلة؟</li>
+<li data-choices="لعزل خدمة خارجية أو مكلفة أو بطيئة عند الحاجة|في كل اختبار دون استثناء|لاختبار Database الحقيقية" data-answer="0">متى نستخدم Mock؟</li>
+<li data-choices="لا، فقط السيناريوهات المكتوبة اجتازت الاختبار|نعم، دائمًا|نعم، إذا كانت أكثر من 10" data-answer="0">هل Passing Tests تعني أن التطبيق خالٍ من Bugs؟</li>
 </ol>
 
 <details class="details">

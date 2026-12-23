@@ -1271,16 +1271,16 @@ DELETE</code></pre>
 <h2>70. اختبار ذاتي</h2>
 
 <ol class="quiz">
-<li>ما الفرق بين Authentication وAuthorization؟</li>
-<li>ما هو Ownership؟</li>
-<li>من أين يجب أن تأتي user_id عند إنشاء Task؟</li>
-<li>لماذا نستخدم WHERE id = ? AND user_id = ؟</li>
-<li>ما هو IDOR؟</li>
-<li>لماذا لا تكفي حماية Frontend؟</li>
-<li>متى نستخدم 401؟</li>
-<li>متى قد نستخدم 403؟</li>
-<li>لماذا نعيد 404 أحيانًا عند Resource تخص مستخدمًا آخر؟</li>
-<li>ما معنى Least Privilege؟</li>
+<li data-choices="Authentication تثبت الهوية، وAuthorization تتحقق من السماح|Authentication تتحقق من السماح، وAuthorization تثبت الهوية|كلاهما يشفّر البيانات" data-answer="0">ما الفرق بين Authentication وAuthorization؟</li>
+<li data-choices="ربط Resource بصاحب محدد|نسخ Resource لكل المستخدمين|حذف Resource بعد مدة" data-answer="0">ما هو Ownership؟</li>
+<li data-choices="من Current User المستخرجة من Token موثقة|من Request Body التي يرسلها Frontend|من رقم عشوائي" data-answer="0">من أين يجب أن تأتي user_id عند إنشاء Task؟</li>
+<li data-choices="حتى تكون العملية على Resource المطلوبة وصاحبها الصحيح معًا|لتسريع Query|لأن SQL تتطلب شرطين دائمًا" data-answer="0">لماذا نستخدم WHERE id = ? AND user_id = ؟</li>
+<li data-choices="ثغرة تسمح بالوصول إلى Object آخر بمجرد تغيير Identifier|نوع من Databases|طريقة لتشفير IDs" data-answer="0">ما هو IDOR؟</li>
+<li data-choices="لأن Client يمكن تجاوزها وإرسال Requests مباشرة|لأنها بطيئة|لأن Browser يحذفها" data-answer="0">لماذا لا تكفي حماية Frontend؟</li>
+<li data-choices="عندما تكون الهوية غير مثبتة أو Token غير صالحة|عندما تكون الهوية معروفة لكن Permission مرفوضة|عندما يتوقف Server" data-answer="0">متى نستخدم 401؟</li>
+<li data-choices="عندما تكون الهوية معروفة لكن Permission غير مسموحة|عندما تكون Token مفقودة|عندما ينجح الطلب" data-answer="0">متى قد نستخدم 403؟</li>
+<li data-choices="حتى لا نكشف وجود Resource خاصة لا يحق له معرفتها|لأن 403 غير موجودة|لأن Resource حُذفت دائمًا" data-answer="0">لماذا نعيد 404 أحيانًا عند Resource تخص مستخدمًا آخر؟</li>
+<li data-choices="إعطاء أقل صلاحيات يحتاجها المستخدم فقط|إعطاء كل المستخدمين صلاحيات Admin|حذف الصلاحيات كلها" data-answer="0">ما معنى Least Privilege؟</li>
 </ol>
 
 <details class="details">
