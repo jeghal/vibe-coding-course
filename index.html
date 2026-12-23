@@ -3,6 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f3d63">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vibe Coding">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap">
 <title>دورة Vibe Coding من الصفر — V3</title>
 <meta name="claude:search" content="دورة عربية لتعلم البرمجة بمساعدة الذكاء الاصطناعي من الصفر في 30 درسًا، من HTML وPython إلى FastAPI وReact والنشر. يتنقل المتعلم درسًا درسًا عبر فهرس جانبي وشريط سفلي، ويضع علامة على الدروس المنتهية، وينسخ الكود بزر.">
 <style>
@@ -97,7 +105,7 @@ a:focus-visible,summary:focus-visible,button:focus-visible{outline:3px solid #f5
 
 /* ===== V4: Mobile-first UX layer ===== */
 :root{--bottom:64px;--fs:17px}
-body{font-family:"Segoe UI","Noto Naskh Arabic","Noto Sans Arabic","Geeza Pro",Tahoma,system-ui,sans-serif;font-size:var(--fs);line-height:1.85;-webkit-text-size-adjust:100%}
+body{font-family:"IBM Plex Sans Arabic","Segoe UI","Noto Naskh Arabic","Noto Sans Arabic","Geeza Pro",Tahoma,system-ui,sans-serif;font-size:var(--fs);line-height:1.85;-webkit-text-size-adjust:100%}
 :not(pre)>code{direction:ltr;unicode-bidi:isolate;background:#eef2f7;padding:1px 6px;border-radius:6px;font-size:.88em}
 .topbar{position:sticky!important;top:0;padding:8px 12px!important}
 .topbar-inner{flex-direction:row!important;align-items:center!important}
@@ -127,6 +135,7 @@ a.done .ck{background:#16a34a;border-color:#16a34a;color:#fff}a.done .ck::after{
 .ltoc a{color:var(--text);text-decoration:none;display:block;padding:6px 0;font-size:.92rem}
 pre{position:relative;padding-top:38px!important}
 .copy{position:absolute;top:6px;right:6px;border:0;border-radius:8px;background:#374151;color:#f9fafb;font:600 .78rem system-ui;padding:6px 10px;cursor:pointer}
+.copy::after{content:attr(data-t)}
 .copy.ok{background:#16a34a}
 .done-box{margin-top:26px;text-align:center}
 .done-btn{border:2px solid #16a34a;background:#fff;color:#15803d;font:700 1rem/1 inherit;font-family:inherit;padding:14px 22px;border-radius:14px;cursor:pointer;min-height:50px;width:100%;max-width:420px}
@@ -168,6 +177,21 @@ body.dark :not(pre)>code{background:#1e293b}
 body.dark .sidebar a.active{background:#1e3a8a!important;color:#fff!important}
 body.dark .done-btn:not(.is-done){background:transparent}
 body.dark table{background:none}
+body.dark .topbar{background:linear-gradient(135deg,#0f2a4a,#1e3a8a)}
+body.dark .bnav button.mid{background:#2563eb!important;color:#fff}
+.sidebar input{font-size:16px!important}
+#sbResults .sr-count{font-size:.85rem;color:var(--muted);margin:4px 4px 8px}
+#sbResults a.sr{display:block!important;min-height:0;padding:10px 12px;border-bottom:1px solid var(--border);border-radius:0!important}
+#sbResults a.sr small{display:block;color:var(--muted);font-size:.75rem}
+#sbResults a.sr b{display:block;font-size:.92rem}
+#sbResults a.sr span{display:block;font-size:.8rem;color:var(--muted);line-height:1.6;margin-top:2px}
+.sb-group h3{display:flex;justify-content:space-between}.gc{font-weight:500}
+.exercise::before,.ai::before,.checkpoint::before{display:table;font-size:.75rem;font-weight:700;padding:1px 10px;border-radius:999px;margin-bottom:6px}
+.exercise::before{content:"تمرين";background:#fed7aa;color:#9a3412}
+.ai::before{content:"مع الذكاء الاصطناعي";background:#ddd6fe;color:#5b21b6}
+.checkpoint::before{content:"نقطة تحقق";background:#a5f3fc;color:#155e75}
+.lesson h2{scroll-margin-top:70px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 @media print{.topbar,.sidebar,.bnav,.copy,.done-box,.ltoc,.scrim{display:none!important}body.single .lesson{display:block!important}.layout{display:block}}
 </style>
 </head>
@@ -189,14 +213,15 @@ body.dark table{background:none}
 <div class="layout">
 <aside class="sidebar" id="sidebar" aria-label="فهرس الدورة">
 <div class="sb-head"><h2>فهرس الدورة</h2><button class="tb-btn sb-close" id="btnClose" aria-label="إغلاق">✕</button></div>
-<input type="search" id="sbSearch" placeholder="ابحث عن درس…" aria-label="بحث في الفهرس">
-<div class="sb-group"><h3>البداية</h3><a href="#setup" data-id="setup"><span class="ck"></span>قبل البداية: تجهيز بيئة العمل</a></div>
-<div class="sb-group"><h3>أساسيات الويب والأدوات</h3><a href="#lesson-1" data-id="lesson-1"><span class="ck"></span>1. Architecture: كيف تعمل التطبيقات؟</a><a href="#lesson-2" data-id="lesson-2"><span class="ck"></span>2. HTML وCSS</a><a href="#lesson-3" data-id="lesson-3"><span class="ck"></span>3. JavaScript</a><a href="#lesson-4" data-id="lesson-4"><span class="ck"></span>4. Terminal</a><a href="#lesson-5" data-id="lesson-5"><span class="ck"></span>5. Git وGitHub</a></div>
-<div class="sb-group"><h3>Python وAutomation وAI</h3><a href="#lesson-6" data-id="lesson-6"><span class="ck"></span>6. أساسيات Python</a><a href="#lesson-7" data-id="lesson-7"><span class="ck"></span>7. Conditions وLoops</a><a href="#lesson-8" data-id="lesson-8"><span class="ck"></span>8. Functions وModules</a><a href="#lesson-9" data-id="lesson-9"><span class="ck"></span>9. Files وExceptions</a><a href="#lesson-10" data-id="lesson-10"><span class="ck"></span>10. Virtual Environments وpip</a><a href="#lesson-11" data-id="lesson-11"><span class="ck"></span>11. مشروع Python عملي</a><a href="#lesson-12" data-id="lesson-12"><span class="ck"></span>12. Automation وFile Organizer</a><a href="#lesson-13" data-id="lesson-13"><span class="ck"></span>13. Prompts قوية للبرمجة بالذكاء الاصطناعي</a><a href="#lesson-14" data-id="lesson-14"><span class="ck"></span>14. Debugging وقراءة الأخطاء</a></div>
-<div class="sb-group"><h3>APIs وقواعد البيانات وReact</h3><a href="#lesson-15" data-id="lesson-15"><span class="ck"></span>15. APIs من الصفر</a><a href="#lesson-16" data-id="lesson-16"><span class="ck"></span>16. FastAPI من الصفر</a><a href="#lesson-17" data-id="lesson-17"><span class="ck"></span>17. SQLite وقواعد البيانات</a><a href="#lesson-18" data-id="lesson-18"><span class="ck"></span>18. FastAPI + SQLite</a><a href="#lesson-19" data-id="lesson-19"><span class="ck"></span>19. React من الصفر</a><a href="#lesson-20" data-id="lesson-20"><span class="ck"></span>20. React + FastAPI</a></div>
-<div class="sb-group"><h3>الأمان والتنظيم والاختبارات</h3><a href="#lesson-21" data-id="lesson-21"><span class="ck"></span>21. Authentication</a><a href="#lesson-22" data-id="lesson-22"><span class="ck"></span>22. Permissions وAuthorization</a><a href="#lesson-23" data-id="lesson-23"><span class="ck"></span>23. Security Fundamentals</a><a href="#lesson-24" data-id="lesson-24"><span class="ck"></span>24. PostgreSQL</a><a href="#lesson-25" data-id="lesson-25"><span class="ck"></span>25. تنظيم مشروع Full-Stack</a><a href="#lesson-26" data-id="lesson-26"><span class="ck"></span>26. Testing</a></div>
-<div class="sb-group"><h3>المشروع والنشر</h3><a href="#lesson-27" data-id="lesson-27"><span class="ck"></span>27. مشروع Full-Stack كامل</a><a href="#lesson-28" data-id="lesson-28"><span class="ck"></span>28. Deployment</a><a href="#lesson-29" data-id="lesson-29"><span class="ck"></span>29. Workflow احترافية مع AI</a><a href="#lesson-30" data-id="lesson-30"><span class="ck"></span>30. المشروع النهائي من الفكرة إلى النشر</a></div>
-<div class="sb-group"><h3>ملاحق</h3><a href="#reference-snapshot" data-id="reference-snapshot"><span class="ck"></span>ملحق: Snapshot MyTasks النهائية</a><a href="#glossary" data-id="glossary"><span class="ck"></span>ملحق: قاموس المصطلحات</a></div>
+<input type="search" id="sbSearch" placeholder="ابحث في كل الدروس…" aria-label="بحث في الدروس">
+<div id="sbResults"></div>
+<div class="sb-group"><h3>البداية<span class="gc"></span></h3><a href="#setup" data-id="setup"><span class="ck"></span>قبل البداية: تجهيز بيئة العمل</a></div>
+<div class="sb-group"><h3>أساسيات الويب والأدوات<span class="gc"></span></h3><a href="#lesson-1" data-id="lesson-1"><span class="ck"></span>1. Architecture: كيف تعمل التطبيقات؟</a><a href="#lesson-2" data-id="lesson-2"><span class="ck"></span>2. HTML وCSS</a><a href="#lesson-3" data-id="lesson-3"><span class="ck"></span>3. JavaScript</a><a href="#lesson-4" data-id="lesson-4"><span class="ck"></span>4. Terminal</a><a href="#lesson-5" data-id="lesson-5"><span class="ck"></span>5. Git وGitHub</a></div>
+<div class="sb-group"><h3>Python وAutomation وAI<span class="gc"></span></h3><a href="#lesson-6" data-id="lesson-6"><span class="ck"></span>6. أساسيات Python</a><a href="#lesson-7" data-id="lesson-7"><span class="ck"></span>7. Conditions وLoops</a><a href="#lesson-8" data-id="lesson-8"><span class="ck"></span>8. Functions وModules</a><a href="#lesson-9" data-id="lesson-9"><span class="ck"></span>9. Files وExceptions</a><a href="#lesson-10" data-id="lesson-10"><span class="ck"></span>10. Virtual Environments وpip</a><a href="#lesson-11" data-id="lesson-11"><span class="ck"></span>11. مشروع Python عملي</a><a href="#lesson-12" data-id="lesson-12"><span class="ck"></span>12. Automation وFile Organizer</a><a href="#lesson-13" data-id="lesson-13"><span class="ck"></span>13. Prompts قوية للبرمجة بالذكاء الاصطناعي</a><a href="#lesson-14" data-id="lesson-14"><span class="ck"></span>14. Debugging وقراءة الأخطاء</a></div>
+<div class="sb-group"><h3>APIs وقواعد البيانات وReact<span class="gc"></span></h3><a href="#lesson-15" data-id="lesson-15"><span class="ck"></span>15. APIs من الصفر</a><a href="#lesson-16" data-id="lesson-16"><span class="ck"></span>16. FastAPI من الصفر</a><a href="#lesson-17" data-id="lesson-17"><span class="ck"></span>17. SQLite وقواعد البيانات</a><a href="#lesson-18" data-id="lesson-18"><span class="ck"></span>18. FastAPI + SQLite</a><a href="#lesson-19" data-id="lesson-19"><span class="ck"></span>19. React من الصفر</a><a href="#lesson-20" data-id="lesson-20"><span class="ck"></span>20. React + FastAPI</a></div>
+<div class="sb-group"><h3>الأمان والتنظيم والاختبارات<span class="gc"></span></h3><a href="#lesson-21" data-id="lesson-21"><span class="ck"></span>21. Authentication</a><a href="#lesson-22" data-id="lesson-22"><span class="ck"></span>22. Permissions وAuthorization</a><a href="#lesson-23" data-id="lesson-23"><span class="ck"></span>23. Security Fundamentals</a><a href="#lesson-24" data-id="lesson-24"><span class="ck"></span>24. PostgreSQL</a><a href="#lesson-25" data-id="lesson-25"><span class="ck"></span>25. تنظيم مشروع Full-Stack</a><a href="#lesson-26" data-id="lesson-26"><span class="ck"></span>26. Testing</a></div>
+<div class="sb-group"><h3>المشروع والنشر<span class="gc"></span></h3><a href="#lesson-27" data-id="lesson-27"><span class="ck"></span>27. مشروع Full-Stack كامل</a><a href="#lesson-28" data-id="lesson-28"><span class="ck"></span>28. Deployment</a><a href="#lesson-29" data-id="lesson-29"><span class="ck"></span>29. Workflow احترافية مع AI</a><a href="#lesson-30" data-id="lesson-30"><span class="ck"></span>30. المشروع النهائي من الفكرة إلى النشر</a></div>
+<div class="sb-group"><h3>ملاحق<span class="gc"></span></h3><a href="#reference-snapshot" data-id="reference-snapshot"><span class="ck"></span>ملحق: Snapshot MyTasks النهائية</a><a href="#glossary" data-id="glossary"><span class="ck"></span>ملحق: قاموس المصطلحات</a></div>
 </aside>
 <div class="scrim" id="scrim"></div>
 
@@ -33709,7 +33734,7 @@ form, .task-item {
 <script>
 (()=>{
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const KEY='vibe-course-v4',st=Object.assign({done:{},last:null,fs:17,dark:false,single:true},(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(_){return {}}})());
+const KEY='vibe-course-v4',st=Object.assign({done:{},last:null,pos:{},fs:17,dark:matchMedia('(prefers-color-scheme: dark)').matches,single:true},(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(_){return {}}})());
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(_){}};
 const lessons=$$('.main > .lesson');const ids=lessons.map(l=>l.id);
 const countable=ids.filter(i=>/^lesson-\d+$/.test(i));
@@ -33724,11 +33749,25 @@ $('#btnFont').onclick=()=>{st.fs=st.fs>=20?15:st.fs+1;save();applyPrefs();toast(
 const menu=o=>{document.body.classList.toggle('menu-open',o);$('#btnMenu').setAttribute('aria-expanded',o)};
 $('#btnMenu').onclick=$('#bMenu2').onclick=()=>menu(true);$('#btnClose').onclick=$('#scrim').onclick=()=>menu(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
-$('#sbSearch').oninput=e=>{const q=e.target.value.trim().toLowerCase();$$('.sidebar a').forEach(a=>a.style.display=a.textContent.toLowerCase().includes(q)?'':'none');$$('.sb-group').forEach(g=>g.style.display=[...g.querySelectorAll('a')].some(a=>a.style.display!=='none')?'':'none')};
+const norm=t=>t.toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
+const esc=t=>t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let IDX=null;
+function buildIdx(){IDX=[];lessons.forEach(l=>{let sec={id:l.id,h:l.querySelector('h1').textContent,t:''};const push=()=>{sec.n=norm(sec.h+' '+sec.t);IDX.push(sec)};
+ for(const c of l.children){if(c.tagName==='H2'){push();sec={id:c.id,h:c.textContent,t:'',l:l.id}}else if(!c.matches('.lesson-meta,.ltoc,.done-box,.lesson-nav'))sec.t+=' '+c.textContent}push();
+ IDX.forEach(x=>{if(!x.l)x.l=l.id})})}
+const sres=$('#sbResults');
+$('#sbSearch').oninput=e=>{const raw=e.target.value.trim(),q=norm(raw);const groups=$$('.sb-group');
+ if(q.length<2){sres.innerHTML='';groups.forEach(g=>g.style.display='');return}
+ if(!IDX)buildIdx();const words=q.split(/\s+/);const hits=[];
+ for(const x of IDX){if(words.every(w=>x.n.includes(w))){hits.push(x);if(hits.length>=40)break}}
+ groups.forEach(g=>g.style.display='none');
+ sres.innerHTML=hits.length?`<p class="sr-count">${hits.length>=40?'أكثر من 40':hits.length} نتيجة</p>`+hits.map(x=>{const t=x.t.replace(/\s+/g,' ');const i=norm(t).indexOf(words[0]);
+  const snip=i<0?'':(i>40?'…':'')+t.slice(Math.max(0,i-40),i+90)+'…';
+  return `<a class="sr" href="#${x.id}"><small>${esc(title(x.l))}</small><b>${esc(x.h.replace(/^\d+\.\s*/,''))}</b>${snip?`<span>${esc(snip)}</span>`:''}</a>`}).join(''):'<p class="sr-count">لا نتائج. جرّب كلمة أخرى.</p>'};
 // per lesson: meta, toc, done button
 lessons.forEach(l=>{
  const h1=l.querySelector('h1');const words=l.innerText.split(/\s+/).length;
- const h2s=[...l.querySelectorAll('h2')];
+ const h2s=[...l.querySelectorAll('h2')];h2s.forEach((h,i)=>{if(!h.id)h.id=l.id+'-s'+(i+1)});
  const meta=document.createElement('div');meta.className='lesson-meta';
  meta.innerHTML=`<span>⏱ ~${Math.max(1,Math.round(words/130))} دقيقة قراءة</span><span>${h2s.length} قسمًا</span>`;
  h1.after(meta);
@@ -33743,11 +33782,12 @@ lessons.forEach(l=>{
   const nav=l.querySelector('.lesson-nav');nav?nav.before(b):l.append(b)}
 });
 // copy buttons
-$$('pre').forEach(p=>{const b=document.createElement('button');b.className='copy';b.type='button';b.textContent='نسخ';
- b.onclick=async()=>{const t=p.querySelector('code')?.innerText??p.innerText;try{await navigator.clipboard.writeText(t)}catch(_){const x=document.createElement('textarea');x.value=t;document.body.append(x);x.select();document.execCommand('copy');x.remove()}b.textContent='تم ✓';b.classList.add('ok');setTimeout(()=>{b.textContent='نسخ';b.classList.remove('ok')},1400)};p.append(b)});
+$$('pre').forEach(p=>{const b=document.createElement('button');b.className='copy';b.type='button';b.dataset.t='نسخ';b.setAttribute('aria-label','نسخ الكود');
+ b.onclick=async()=>{const t=p.querySelector('code')?.innerText??p.innerText;try{await navigator.clipboard.writeText(t)}catch(_){const x=document.createElement('textarea');x.value=t;document.body.append(x);x.select();document.execCommand('copy');x.remove()}b.dataset.t='تم ✓';b.classList.add('ok');setTimeout(()=>{b.dataset.t='نسخ';b.classList.remove('ok')},1400)};p.append(b)});
 // progress
 function refresh(){const n=countable.filter(i=>st.done[i]).length;$('#progText').textContent=`${n} من ${countable.length}`;
- $$('.sidebar a').forEach(a=>a.classList.toggle('done',!!st.done[a.dataset.id]))}
+ $$('.sidebar a').forEach(a=>a.classList.toggle('done',!!st.done[a.dataset.id]));
+ $$('.sb-group').forEach(g=>{const ls=[...g.querySelectorAll('a[data-id^="lesson-"]')];const c=g.querySelector('.gc');if(c&&ls.length)c.textContent=ls.filter(a=>st.done[a.dataset.id]).length+' من '+ls.length})}
 refresh();
 // current lesson / routing
 let cur=null;
@@ -33761,16 +33801,19 @@ function setCurrent(id,scroll){
 function route(){const h=decodeURIComponent(location.hash.slice(1));
  if(!h){if(st.single){document.body.classList.add('home');lessons.forEach((l,i)=>l.classList.toggle('current',i===0));cur=ids[0];$('#bPrev').disabled=true;$('#bNext').disabled=false}return}
  const el=document.getElementById(h);if(!el)return;const les=el.closest('.main > .lesson');menu(false);
- if(les){const changed=les.id!==cur;setCurrent(les.id,false);requestAnimationFrame(()=>{if(el!==les)el.scrollIntoView();else if(changed)window.scrollTo({top:0,behavior:'instant'})})}}
+ if(les){const changed=les.id!==cur;setCurrent(les.id,false);requestAnimationFrame(()=>{if(el!==les)el.scrollIntoView(changed?{behavior:'instant'}:undefined);else if(changed)window.scrollTo({top:0,behavior:'instant'})})}}
 window.addEventListener('hashchange',route);route();
 const go=d=>{const k=ids.indexOf(cur)+d;if(ids[k])location.hash=ids[k]};
 $('#bPrev').onclick=()=>go(-1);$('#bNext').onclick=()=>go(1);
-// resume
-if(st.last&&st.last!==ids[0]&&!location.hash){$('#resume').innerHTML=`<div class="resume"><span>تابع من حيث توقفت: <b></b></span><a href="#${st.last}">متابعة</a></div>`;$('#resume b').textContent=title(st.last)}
+// resume (lesson + position)
+let posT;addEventListener('scroll',()=>{clearTimeout(posT);posT=setTimeout(()=>{if(cur&&!document.body.classList.contains('home')){st.pos[cur]=Math.round(scrollY);save()}},400)},{passive:true});
+if(st.last&&st.last!==ids[0]&&!location.hash){$('#resume').innerHTML=`<div class="resume"><span>تابع من حيث توقفت: <b></b></span><a href="#${st.last}" id="resumeGo">متابعة</a></div>`;$('#resume b').textContent=title(st.last);
+ $('#resumeGo').onclick=e=>{e.preventDefault();const y=st.pos[st.last]||0;location.hash=st.last;setTimeout(()=>scrollTo({top:y,behavior:'instant'}),60)}}
 // reading bar + active in full-page mode
 let tick=false;addEventListener('scroll',()=>{if(tick)return;tick=true;requestAnimationFrame(()=>{tick=false;
  const d=document.documentElement,p=d.scrollTop/(d.scrollHeight-d.clientHeight||1);$('#readFill').style.width=(p*100)+'%';
  if(!st.single){const y=innerHeight*.3;const l=lessons.find(l=>{const r=l.getBoundingClientRect();return r.top<=y&&r.bottom>y});if(l&&l.id!==cur)setCurrent(l.id)}})},{passive:true});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 // swipe between lessons (RTL: swipe left = next)
 let sx=0,sy=0;document.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
 document.addEventListener('touchend',e=>{if(!st.single||document.body.classList.contains('menu-open')||e.target.closest('pre,table,.flow'))return;
