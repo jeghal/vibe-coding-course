@@ -19,7 +19,7 @@ const norm=t=>t.toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أ�
 const esc=t=>t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let IDX=null;
 function buildIdx(){IDX=[];lessons.forEach(l=>{let sec={id:l.id,h:l.querySelector('h1').textContent,t:''};const push=()=>{sec.n=norm(sec.h+' '+sec.t);IDX.push(sec)};
- for(const c of l.children){if(c.tagName==='H2'){push();sec={id:c.id,h:c.textContent,t:'',l:l.id}}else if(!c.matches('.lesson-meta,.ltoc,.done-box,.lesson-nav,.qz'))sec.t+=' '+c.textContent}push();
+ for(const c of [...l.children].flatMap(c=>c.matches('.part')?[...c.children]:[c])){if(c.tagName==='H2'){push();sec={id:c.id,h:c.textContent,t:'',l:l.id}}else if(!c.matches('.lesson-meta,.ltoc,.done-box,.lesson-nav,.qz,.pbar-l,.part-end'))sec.t+=' '+c.textContent}push();
  IDX.forEach(x=>{if(!x.l)x.l=l.id})})}
 const sres=$('#sbResults');
 $('#sbSearch').oninput=e=>{const raw=e.target.value.trim(),q=norm(raw);const groups=$$('.sb-group');
@@ -47,6 +47,47 @@ lessons.forEach(l=>{
   btn.onclick=()=>{st.done[l.id]=!st.done[l.id];save();upd();refresh();if(st.done[l.id])toast('أحسنت! 🎉')};
   const nav=l.querySelector('.lesson-nav');nav?nav.before(b):l.append(b)}
 });
+// lesson parts: long lessons are shown a few sections at a time (about 5 minutes each)
+st.part=st.part||{};st.read=st.read||{};
+const PART_SCREENS=5,wc=el=>(el.textContent.match(/\S+/g)||[]).length;
+const partTitle=p=>{const h=p.querySelector(':scope > h2');return h?h.textContent.replace(/^\d+\.\s*/,''):'مقدمة الدرس'};
+// parts are cut the first time a lesson is shown, by measured height on this screen
+function makeParts(l){if(l._parted||!l.offsetHeight)return;l._parted=true;
+ const kids=[...l.children];const head=kids.filter(c=>c.matches('h1,.lesson-meta,.ltoc'));
+ const body=kids.filter(c=>!head.includes(c));
+ const secs=[];for(const c of body){if(c.tagName==='H2'||!secs.length)secs.push([]);secs[secs.length-1].push(c)}
+ const H=innerHeight*PART_SCREENS,top=e=>e.getBoundingClientRect().top;
+ const hs=secs.map((s,k)=>(k<secs.length-1?top(secs[k+1][0]):l.getBoundingClientRect().bottom)-top(s[0])),total=hs.reduce((a,b)=>a+b,0);
+ if(total<H*1.5)return;
+ const groups=[[]],gh=[0];
+ secs.forEach((s,k)=>{if(gh.at(-1)>0&&gh.at(-1)+hs[k]>H*1.15){groups.push([]);gh.push(0)}groups.at(-1).push(...s);gh[gh.length-1]+=hs[k]});
+ if(groups.length>1&&gh.at(-1)<H*.4){const g=groups.pop();groups.at(-1).push(...g)}
+ if(groups.length<2)return;
+ const parts=groups.map((g,i)=>{const p=document.createElement('div');p.className='part';p.dataset.p=i;g[0].before(p);p.append(...g);return p});
+ l.parts=parts;l.classList.add('has-parts');
+ const bar=document.createElement('div');bar.className='pbar-l';
+ bar.innerHTML=`<div class="pb-top"><b></b></div><div class="pb-seg">${parts.map((p,i)=>`<button data-p="${i}" aria-label="الجزء ${i+1}"><i></i></button>`).join('')}</div>`;
+ (l.querySelector(':scope > .ltoc')||l.querySelector(':scope > .lesson-meta')).after(bar);
+ bar.querySelectorAll('.pb-seg button').forEach(b=>b.onclick=()=>showPart(l,+b.dataset.p,true));
+ parts.forEach((p,i)=>{if(i===parts.length-1)return;const e=document.createElement('div');e.className='part-end';
+  e.innerHTML=`<button class="qz-btn qz-main pe-next"><small>الجزء ${i+2} من ${parts.length}</small><span></span></button>${i?'<button class="pe-prev">الجزء السابق</button>':''}`;
+  e.querySelector('.pe-next span').textContent=partTitle(parts[i+1]);
+  e.querySelector('.pe-next').onclick=()=>{markRead(l,i);showPart(l,i+1,true)};
+  e.querySelector('.pe-prev')?.addEventListener('click',()=>showPart(l,i-1,true));p.append(e)});
+ const meta=l.querySelector(':scope > .lesson-meta');meta.lastElementChild.textContent=parts.length+' أجزاء';
+ showPart(l,Math.min(st.part[l.id]||0,parts.length-1),false);
+ partEndObs.observe(parts.at(-1).lastElementChild);
+}
+function markRead(l,i){const r=st.read[l.id]=st.read[l.id]||[];if(!r.includes(i)){r.push(i);save()}paintBar(l)}
+function paintBar(l){if(!l.parts)return;const i=+l.dataset.part,r=st.read[l.id]||[],bar=l.querySelector('.pbar-l');
+ bar.querySelector('.pb-top b').textContent=`الجزء ${i+1} من ${l.parts.length}: ${partTitle(l.parts[i])}`;
+ bar.querySelectorAll('.pb-seg button').forEach((b,j)=>{b.classList.toggle('on',j===i);b.classList.toggle('read',r.includes(j))})}
+function showPart(l,i,scroll){if(!l.parts)return;i=Math.max(0,Math.min(i,l.parts.length-1));l.dataset.part=i;
+ l.parts.forEach((p,j)=>p.classList.toggle('on',j===i));st.part[l.id]=i;save();paintBar(l);
+ if(scroll)window.scrollTo({top:0,behavior:'instant'})}
+const partOf=el=>{const p=el.closest('.part');return p?+p.dataset.p:null};
+// last part read when its end is reached
+const partEndObs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const l=e.target.closest('.lesson');const p=e.target.closest('.part');if(l&&p&&p.classList.contains('on'))markRead(l,+p.dataset.p)}}),{threshold:.6});
 // copy buttons
 $$('pre').forEach(p=>{const b=document.createElement('button');b.className='copy';b.type='button';b.dataset.t='نسخ';b.setAttribute('aria-label','نسخ الكود');
  b.onclick=async()=>{const t=p.querySelector('code')?.innerText??p.innerText;try{await navigator.clipboard.writeText(t)}catch(_){const x=document.createElement('textarea');x.value=t;document.body.append(x);x.select();document.execCommand('copy');x.remove()}b.dataset.t='تم ✓';b.classList.add('ok');setTimeout(()=>{b.dataset.t='نسخ';b.classList.remove('ok')},1400)};p.append(b)});
@@ -58,10 +99,10 @@ const n=countable.filter(i=>st.done[i]).length;$('#progText').textContent=`${n} 
  $$('.sb-group').forEach(g=>{const ls=[...g.querySelectorAll('a[data-id^="lesson-"]')];const c=g.querySelector('.gc');if(c&&ls.length)c.textContent=ls.filter(a=>st.done[a.dataset.id]).length+' من '+ls.length})}
 refresh();
 // current lesson / routing
-let cur=null;
+let cur=null,pendingPart=null;
 function setCurrent(id,scroll){
  if(!ids.includes(id))return;cur=id;st.last=id;save();
- lessons.forEach(l=>l.classList.toggle('current',l.id===id));document.body.classList.remove('home');
+ lessons.forEach(l=>l.classList.toggle('current',l.id===id));document.body.classList.remove('home');makeParts(document.getElementById(id));
  $$('.sidebar a').forEach(a=>a.classList.toggle('active',a.dataset.id===id));
  const k=ids.indexOf(id);$('#bPrev').disabled=k<=0;$('#bNext').disabled=k>=ids.length-1;
  $('#bPrev').title=k>0?title(ids[k-1]):'';$('#bNext').title=k<ids.length-1?title(ids[k+1]):'';
@@ -69,9 +110,15 @@ function setCurrent(id,scroll){
 function route(){const h=decodeURIComponent(location.hash.slice(1));
  if(!h){if(st.single){document.body.classList.add('home');lessons.forEach(l=>l.classList.remove('current'));cur=null;$$('.sidebar a').forEach(a=>a.classList.remove('active'));$('#bPrev').disabled=true;$('#bNext').disabled=false}return}
  const el=document.getElementById(h);if(!el)return;const les=el.closest('.main > .lesson');menu(false);
- if(les){const changed=les.id!==cur;setCurrent(les.id,false);requestAnimationFrame(()=>{if(el!==les)el.scrollIntoView(changed?{behavior:'instant'}:undefined);else if(changed)window.scrollTo({top:0,behavior:'instant'})})}}
+ if(les){const changed=les.id!==cur;setCurrent(les.id,false);
+  if(el!==les&&partOf(el)!==null)showPart(les,partOf(el),false);
+  else if(el===les&&pendingPart!==null&&les.parts){showPart(les,pendingPart==='last'?les.parts.length-1:pendingPart,false)}
+  pendingPart=null;
+  requestAnimationFrame(()=>{if(el!==les)el.scrollIntoView(changed?{behavior:'instant'}:undefined);else if(changed)window.scrollTo({top:0,behavior:'instant'})})}}
 window.addEventListener('hashchange',route);route();
-const go=d=>{const k=ids.indexOf(cur)+d;if(ids[k])location.hash=ids[k]};
+const go=d=>{const l=cur&&document.getElementById(cur);
+ if(l&&l.parts){const i=+l.dataset.part+d;if(i>=0&&i<l.parts.length){if(d>0)markRead(l,i-1);showPart(l,i,true);return}if(d>0)markRead(l,l.parts.length-1)}
+ const k=ids.indexOf(cur)+d;if(ids[k]){pendingPart=d>0?0:'last';location.hash=ids[k]}};
 $('#bPrev').onclick=()=>go(-1);$('#bNext').onclick=()=>go(1);
 // resume (lesson + position)
 let posT;addEventListener('scroll',()=>{clearTimeout(posT);posT=setTimeout(()=>{if(cur&&!document.body.classList.contains('home')){st.pos[cur]=Math.round(scrollY);save()}},400)},{passive:true});
