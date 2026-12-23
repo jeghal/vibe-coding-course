@@ -222,7 +222,14 @@ else if(!location.hash){$('#resume').innerHTML=`<div class="resume"><span>تاب
 let tick=false;addEventListener('scroll',()=>{if(tick)return;tick=true;requestAnimationFrame(()=>{tick=false;
  const d=document.documentElement,p=d.scrollTop/(d.scrollHeight-d.clientHeight||1);$('#readFill').style.width=(p*100)+'%';
  if(!st.single){const y=innerHeight*.3;const l=lessons.find(l=>{const r=l.getBoundingClientRect();return r.top<=y&&r.bottom>y});if(l&&l.id!==cur)setCurrent(l.id)}})},{passive:true});
-if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
+ navigator.serviceWorker.register('sw.js').then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{});
+ // a new version of the course was installed in the background: offer to open it
+ navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type!=='updated'||$('#updBar'))return;
+  const bar=document.createElement('div');bar.id='updBar';bar.className='upd-bar';bar.setAttribute('role','status');
+  bar.innerHTML='<span>نسخة جديدة من الدورة جاهزة.</span><button type="button" class="upd-go">تحديث الآن</button><button type="button" class="upd-x" aria-label="لاحقًا">✕</button>';
+  bar.querySelector('.upd-go').onclick=()=>location.reload();bar.querySelector('.upd-x').onclick=()=>bar.remove();document.body.append(bar)});
+}
 // interactive quizzes: one question at a time, built from each lesson's <ol class="quiz">
 // - <li data-choices="A|B|C" data-answer="1"> : multiple choice, instant feedback
 // - otherwise, with answers in the next <details class="details">: think, reveal, self-mark

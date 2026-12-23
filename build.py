@@ -12,6 +12,7 @@ import argparse
 import html
 import json
 import re
+import hashlib
 import shutil
 import sys
 from pathlib import Path
@@ -86,7 +87,11 @@ def build(out):
     out.mkdir(parents=True, exist_ok=True)
     (out / "index.html").write_text(page, encoding="utf-8")
     for name in STATIC:
-        shutil.copyfile(ROOT / name, out / name)
+        if name == "sw.js":
+            version = hashlib.sha256(page.encode("utf-8")).hexdigest()[:10]
+            (out / name).write_text(read(name).replace("{{VERSION}}", version), encoding="utf-8")
+        else:
+            shutil.copyfile(ROOT / name, out / name)
     print(f"built {out / 'index.html'}: {len(lessons)} sections, {count} lessons, {len(page.encode()) // 1024} KB")
 
 

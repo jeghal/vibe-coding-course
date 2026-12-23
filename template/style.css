@@ -334,3 +334,8 @@ pre.ex-bad{box-shadow:inset 0 0 0 2px #ef4444}pre.ex-good{box-shadow:inset 0 0 0
 pre[data-ex]::before{content:attr(data-ex);position:absolute;top:10px;left:12px;font:700 .78rem system-ui;direction:rtl;color:#fca5a5}
 pre.ex-good::before{color:#86efac}
 pre.ex-bad .copy{display:none}
+.upd-bar{position:fixed;left:10px;right:10px;top:68px;z-index:95;max-width:560px;margin:auto;display:flex;align-items:center;gap:8px;background:#0f3d63;color:#fff;border-radius:14px;padding:8px 8px 8px 8px;padding-inline-start:14px;box-shadow:0 10px 30px rgba(15,23,42,.3)}
+.upd-bar span{flex:1;font-size:.92rem}
+.upd-go{border:0;border-radius:10px;background:#facc15;color:#0f172a;font:inherit;font-weight:700;min-height:44px;padding:0 14px;cursor:pointer}
+.upd-x{border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:10px;width:44px;height:44px;cursor:pointer}
+@media print{.upd-bar{display:none}}
