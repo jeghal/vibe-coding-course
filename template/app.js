@@ -19,7 +19,7 @@ const norm=t=>t.toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أ�
 const esc=t=>t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let IDX=null;
 function buildIdx(){IDX=[];lessons.forEach(l=>{let sec={id:l.id,h:l.querySelector('h1').textContent,t:''};const push=()=>{sec.n=norm(sec.h+' '+sec.t);IDX.push(sec)};
- for(const c of [...l.children].flatMap(c=>c.matches('.part')?[...c.children]:[c])){if(c.tagName==='H2'){push();sec={id:c.id,h:c.textContent,t:'',l:l.id}}else if(!c.matches('.lesson-meta,.ltoc,.done-box,.lesson-nav,.qz,.pbar-l,.part-end'))sec.t+=' '+c.textContent}push();
+ for(const c of [...l.children].flatMap(c=>c.matches('.part')?[...c.children]:[c])){if(c.tagName==='H2'){push();sec={id:c.id,h:c.textContent,t:'',l:l.id}}else if(!c.matches('.lesson-meta,.ltoc,.done-box,.lesson-nav,.qz,.pbar-l,.part-end,.note-box'))sec.t+=' '+c.textContent}push();
  IDX.forEach(x=>{if(!x.l)x.l=l.id})})}
 const sres=$('#sbResults');
 $('#sbSearch').oninput=e=>{const raw=e.target.value.trim(),q=norm(raw);const groups=$$('.sb-group');
@@ -47,6 +47,40 @@ lessons.forEach(l=>{
   btn.onclick=()=>{st.done[l.id]=!st.done[l.id];save();upd();refresh();if(st.done[l.id])toast('أحسنت! 🎉')};
   const nav=l.querySelector('.lesson-nav');nav?nav.before(b):l.append(b)}
 });
+// bookmarks on sections and a note per lesson, listed under "محفوظاتي" in the sidebar
+st.bm=st.bm||{};st.notes=st.notes||{};
+const clean=t=>t.replace(/^\d+\.\s*/,'').trim();
+function bmBtn(h){const b=document.createElement('button');b.type='button';b.className='bm';
+ const upd=()=>{const on=!!st.bm[h.id];b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'إزالة القسم من المحفوظات':'حفظ القسم')};upd();
+ b.onclick=e=>{e.stopPropagation();const l=h.closest('.lesson');
+  if(st.bm[h.id])delete st.bm[h.id];else st.bm[h.id]={l:l.id,t:clean(h.textContent),at:Date.now()};
+  save();upd();renderSaved();toast(st.bm[h.id]?'حُفظ القسم في محفوظاتي':'أُزيل من المحفوظات')};
+ h.append(b)}
+lessons.forEach(l=>{
+ l.querySelectorAll('h2').forEach(bmBtn);
+ const box=document.createElement('div');box.className='note-box';
+ box.innerHTML=`<label for="note-${l.id}">ملاحظاتي على هذا الدرس</label><textarea id="note-${l.id}" rows="3" placeholder="اكتب ما تريد تذكّره، سؤالًا أو فكرة…"></textarea><small></small>`;
+ const ta=box.querySelector('textarea'),msg=box.querySelector('small');ta.value=st.notes[l.id]?.t||'';
+ let nt;ta.addEventListener('input',()=>{clearTimeout(nt);msg.textContent='';nt=setTimeout(()=>{const v=ta.value.trim();
+  if(v)st.notes[l.id]={t:ta.value,at:Date.now()};else delete st.notes[l.id];save();renderSaved();msg.textContent='حُفظت على هذا الجهاز'},500)});
+ const anchor=l.querySelector('.done-box')||l.querySelector('.lesson-nav');anchor?anchor.before(box):l.append(box)});
+const savedEl=document.createElement('details');savedEl.className='sb-saved';savedEl.id='sbSaved';
+$('#sbResults').after(savedEl);
+function renderSaved(){
+ const bms=Object.entries(st.bm).sort((a,b)=>ids.indexOf(a[1].l)-ids.indexOf(b[1].l));
+ const notes=ids.filter(i=>st.notes[i]);const n=bms.length+notes.length;
+ const open=savedEl.open;
+ savedEl.innerHTML=`<summary>محفوظاتي <span>${n}</span></summary>`+(n?'':'<p class="sv-empty">اضغط ☆ بجانب عنوان أي قسم لحفظه، واكتب ملاحظاتك في آخر كل درس.</p>')
+  +(bms.length?`<h4>أقسام محفوظة</h4>`+bms.map(([id,b])=>`<a class="sv" href="#${id}"><small></small><b></b></a>`).join(''):'')
+  +(notes.length?`<h4>ملاحظات</h4>`+notes.map(i=>`<a class="sv" href="#note-${i}"><small></small><b></b></a>`).join('')+'<button class="sv-copy" type="button">نسخ كل الملاحظات</button>':'');
+ const links=[...savedEl.querySelectorAll('a.sv')];
+ bms.forEach(([id,b],k)=>{links[k].querySelector('small').textContent=title(b.l);links[k].querySelector('b').textContent=b.t});
+ notes.forEach((i,k)=>{const a=links[bms.length+k];a.querySelector('small').textContent=title(i);a.querySelector('b').textContent=st.notes[i].t.trim().slice(0,80)});
+ savedEl.querySelector('.sv-copy')?.addEventListener('click',async()=>{
+  const txt=notes.map(i=>`${title(i)}\n${st.notes[i].t.trim()}`).join('\n\n');
+  try{await navigator.clipboard.writeText(txt);toast('نُسخت الملاحظات')}catch(_){toast('تعذّر النسخ')}});
+ savedEl.open=open}
+renderSaved();
 // lesson parts: long lessons are shown a few sections at a time (about 5 minutes each)
 st.part=st.part||{};st.read=st.read||{};
 const PART_SCREENS=5,wc=el=>(el.textContent.match(/\S+/g)||[]).length;
@@ -193,6 +227,6 @@ $$('.main > .lesson ol.quiz').forEach((ol,qi)=>{
 });
 // swipe between lessons (RTL: swipe left = next)
 let sx=0,sy=0;document.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
-document.addEventListener('touchend',e=>{if(!st.single||document.body.classList.contains('menu-open')||e.target.closest('pre,table,.flow,.qz'))return;
+document.addEventListener('touchend',e=>{if(!st.single||document.body.classList.contains('menu-open')||e.target.closest('pre,table,.flow,.qz,textarea'))return;
  const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>90&&Math.abs(dy)<40)go(dx>0?1:-1)},{passive:true});
 })();

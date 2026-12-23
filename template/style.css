@@ -245,3 +245,24 @@ body.dark .pb-seg i{background:#26324a}
 @media print{.pbar-l,.part-end{display:none!important}.part{display:block!important}}
 .lesson,.lesson [id]{scroll-margin-top:72px!important}
 .lesson.has-parts h2{scroll-margin-top:130px!important}
+
+/* bookmarks and notes */
+.lesson h2{position:relative;padding-inline-end:44px}
+.bm{position:absolute;inset-inline-end:-8px;top:-4px;border:0;background:none;cursor:pointer;width:44px;height:44px;border-radius:10px;font-size:1.35rem;line-height:1;color:#94a3b8}
+.bm::after{content:"☆"}.bm.on{color:#f59e0b}.bm.on::after{content:"★"}
+.note-box{margin:26px 0 0;display:grid;gap:6px}
+.note-box label{font-weight:700;color:var(--primary)}
+.note-box textarea{width:100%;font:inherit;font-size:16px;line-height:1.7;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:#fffdf5;color:var(--text);resize:vertical;min-height:90px}
+.note-box small{color:var(--muted);min-height:1.2em}
+.sb-saved{margin:0 0 6px;border:1px solid var(--border);border-radius:12px;padding:0 12px}
+.sb-saved summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:700;color:var(--primary)}
+.sb-saved summary span{background:#e0ecff;border-radius:999px;padding:0 10px;font-size:.8rem}
+.sb-saved h4{margin:8px 4px 4px;font-size:.78rem;color:var(--muted)}
+.sv-empty{font-size:.85rem;color:var(--muted);margin:0 0 12px}
+.sidebar a.sv{display:block!important;min-height:0;padding:8px 10px}
+.sv small{display:block;font-size:.72rem;color:var(--muted)}.sv b{display:block;font-size:.9rem;font-weight:500}
+.sv-copy{width:100%;min-height:44px;margin:8px 0 12px;border:1px solid var(--border);border-radius:10px;background:none;font:inherit;font-size:.9rem;color:var(--primary);cursor:pointer}
+body.dark .note-box textarea{background:#0f172a}
+body.dark .sb-saved summary span{background:#1e3a8a;color:#fff}
+@media print{.bm,.note-box textarea:placeholder-shown{display:none}}
+.toast{white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
