@@ -1,0 +1,553 @@
+<article class="lesson" id="lesson-50">
+<h1>الدرس الخمسون: فهرس أفلام IPTV — ذاكرة بين التشغيلات، والحاسوب ينسخ من GitHub</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> الدرس 49، والدرس 40 (النسخ الاحتياطي والحمايات).<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>حفظ الفهرس بعد كل تشغيل في GitHub Release، واسترجاعه في التشغيل التالي.</li>
+<li>فحص ملف قبل أن يحل محل الفهرس، لا بعده.</li>
+<li>تحديث فهرس الحاسوب من GitHub دون الاتصال بالمزوّد.</li>
+<li>منع تطبيق نفس الحالة مرتين، أو حالة أقدم، أو ملف تالف.</li>
+<li>استعمال رمز GitHub بأقل صلاحية، وعدم إرساله إلى خادم آخر.</li>
+<li>التمييز بين ما يجب أن يحفظه التشغيل الحقيقي وما لا يجب أن يلمسه وضع demo.</li>
+</ul>
+</div>
+
+<h2>1. المشكلة</h2>
+<p>في نهاية الدرس 49، كل تشغيل يبدأ بفهرس فارغ. فلا تحديث بالفرق، ولا حماية من القائمة الناقصة، والربط بـTMDB يبدأ من الصفر كل ليلة، وعدّاد Gemini لا يتذكر شيئًا.</p>
+<div class="flow">تحميل الحالة من Release → التحديث → match → assist → حفظ الحالة في Release<br>الحاسوب: فحص كل ساعة → تحميل إذا تغيّرت → فحص → استبدال الفهرس</div>
+
+<h2>2. لماذا Release؟</h2>
+<ul>
+<li><strong>Artifact</strong> يُحذف بعد أيام، ومخصّص لتشغيل واحد.</li>
+<li><strong>Commit</strong> للفهرس في المستودع: ملف ثنائي يتغيّر كل ليلة، فيكبر تاريخ Git بلا حدود.</li>
+<li><strong>Release</strong> اسمه <code>state</code> بملفين يُستبدلان كل ليلة: مكان ثابت، وحجم ثابت، ويُقرأ بـAPI بسيط.</li>
+</ul>
+<div class="warning">المستودع <strong>خاص</strong>، كما في الدرس 49. ملفات Release في مستودع عام يحمّلها أي أحد.</div>
+
+<h2>3. الحالة: ملفان</h2>
+<ul>
+<li><code>state.db.gz</code>: الفهرس كاملًا، مضغوطًا.</li>
+<li><code>state.json</code>: رقم التشغيل، ووقت الحفظ، وعدد الأفلام، وبصمة SHA-256 للملف المضغوط.</li>
+</ul>
+<pre><code>{
+  "run_id": "102",
+  "saved": "2026-12-24T23:46:59+00:00",
+  "movies": 15,
+  "sha256": "cd15162db542a01f..."
+}</code></pre>
+<p>البصمة تكشف أي تلف أثناء التحميل: بايت واحد مختلف يعطي بصمة مختلفة كليًا.</p>
+
+<h2>4. ci.py: التحميل والحفظ</h2>
+<p>نضيف أولًا جدولًا صغيرًا في <code>SCHEMA</code>:</p>
+<pre><code>CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);</code></pre>
+<p>ودالتين قبل آخر <code>ci.py</code>:</p>
+<pre><code>def state_load(path):
+    """لا ملف = أول تشغيل. ملف تالف = توقف: لا نبدأ من الصفر بصمت."""
+    path = Path(path)
+    if not path.exists():
+        print("::notice::No saved state yet: this first run starts with an empty index")
+        return
+    tmp = Path("state_load.db")
+    try:
+        with gzip.open(path, "rb") as src, open(tmp, "wb") as dst:
+            shutil.copyfileobj(src, dst)
+        conn = sqlite3.connect(tmp)
+        try:
+            ok = conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            movies = conn.execute("SELECT COUNT(*) FROM movies").fetchone()[0] if ok else 0
+        finally:
+            conn.close()
+    except (OSError, sqlite3.DatabaseError):
+        ok = False
+    if not ok:
+        tmp.unlink(missing_ok=True)
+        print("::error::The saved state is damaged. Nothing was changed on GitHub.")
+        sys.exit(1)
+    tmp.replace(DB)                    # الفهرس يُستبدل فقط بعد نجاح الفحص
+    print("State loaded:", movies, "movies")
+
+
+def state_save():
+    run_id = os.environ.get("GITHUB_RUN_ID", "local")
+    saved = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    conn = connect()
+    with conn:
+        conn.executemany("INSERT OR REPLACE INTO meta VALUES (?, ?)", [("run_id", run_id), ("saved", saved)])
+    movies = conn.execute("SELECT COUNT(*) FROM movies").fetchone()[0]
+    Path("out").mkdir(exist_ok=True)
+    copy = Path("out/state.db")
+    copy.unlink(missing_ok=True)
+    conn.execute("VACUUM INTO ?", (str(copy),))      # نسخة متماسكة ومضغوطة الحجم
+    conn.close()
+    with open(copy, "rb") as src, gzip.open("out/state.db.gz", "wb") as dst:
+        shutil.copyfileobj(src, dst)
+    copy.unlink()
+    digest = hashlib.sha256(Path("out/state.db.gz").read_bytes()).hexdigest()
+    info = {"run_id": run_id, "saved": saved, "movies": movies, "sha256": digest}
+    Path("out/state.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+    print("State saved:", movies, "movies,", Path("out/state.db.gz").stat().st_size // 1024, "KB")</code></pre>
+<p>وآخر الملف يقبل الأمر الجديد مع اسم ملف:</p>
+<pre><code>if __name__ == "__main__":
+    commands = {"diagnose": diagnose, "update": update, "pack": pack, "state-save": state_save}
+    if len(sys.argv) == 3 and sys.argv[1] == "state-load":
+        state_load(sys.argv[2])
+    elif len(sys.argv) == 2 and sys.argv[1] in commands:
+        commands[sys.argv[1]]()
+    else:
+        sys.exit("Usage: python ci.py diagnose|update|pack|state-save|state-load FILE.gz")</code></pre>
+
+<h2>5. افحص قبل أن تستبدل</h2>
+<p><code>state_load</code> تفك الضغط في ملف مؤقت، وتفحصه بـ<code>PRAGMA integrity_check</code>، ثم تستبدل الفهرس. لو كتبت مباشرة في <code>catalog.db</code> ثم فحصت، لكان الفهرس تالفًا عند الفشل.</p>
+<div class="success">هذا خطأ وجدناه أثناء الاختبار: النسخة الأولى كتبت في الفهرس قبل الفحص. على GitHub لا ضرر لأن الـRunner جديد، لكن على الحاسوب كان الفهرس سيتلف. القاعدة عامة: <strong>اكتب في مكان مؤقت، افحص، ثم استبدل.</strong></div>
+<ul>
+<li><strong>لا ملف:</strong> أول تشغيل، نبدأ بفهرس فارغ مع تنبيه.</li>
+<li><strong>ملف تالف:</strong> نتوقف. لا نبدأ من الصفر بصمت، وإلا حُفظ فهرس ناقص فوق الجيد.</li>
+<li><code>VACUUM INTO</code> في الحفظ: نسخة متماسكة ومرتّبة من الفهرس في ملف جديد.</li>
+</ul>
+
+<h2>6. update.yml بعد التعديل</h2>
+<pre><code>name: Daily update
+
+on:
+  schedule:
+    - cron: "17 3 * * *"          # كل يوم 03:17 بتوقيت UTC
+  workflow_dispatch:              # زر "Run workflow" في تبويب Actions
+    inputs:
+      demo:
+        description: "Use the fake servers (no subscription needed)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write                 # لحفظ الحالة في Release، ولا شيء آخر في الخطوات
+
+concurrency:
+  group: iptv                     # تشغيل واحد في كل مرة: الاشتراك يسمح باتصال واحد
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      XTREAM_URL: ${{ inputs.demo &amp;&amp; 'http://127.0.0.1:8800' || secrets.XTREAM_URL }}
+      XTREAM_USER: ${{ inputs.demo &amp;&amp; 'demo' || secrets.XTREAM_USER }}
+      XTREAM_PASS: ${{ inputs.demo &amp;&amp; 'demo123' || secrets.XTREAM_PASS }}
+      TMDB_API: ${{ inputs.demo &amp;&amp; 'http://127.0.0.1:8810/3' || 'https://api.themoviedb.org/3' }}
+      TMDB_TOKEN: ${{ inputs.demo &amp;&amp; 'demo-token' || secrets.TMDB_TOKEN }}
+      GEMINI_API: ${{ inputs.demo &amp;&amp; 'http://127.0.0.1:8820/v1beta' || 'https://generativelanguage.googleapis.com/v1beta' }}
+      GEMINI_API_KEY: ${{ inputs.demo &amp;&amp; 'demo-gemini-key' || secrets.GEMINI_API_KEY }}
+      GEMINI_MODELS: ${{ inputs.demo &amp;&amp; 'main-model,fallback-model' || vars.GEMINI_MODELS }}
+      GH_TOKEN: ${{ github.token }}   # رمز مؤقت لهذا التشغيل فقط، للأمر gh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+
+      - name: Start the fake servers (demo only)
+        if: inputs.demo
+        run: |
+          nohup python fake_xtream.py &gt; /dev/null 2&gt;&amp;1 &amp;
+          nohup python fake_tmdb.py &gt; /dev/null 2&gt;&amp;1 &amp;
+          nohup python fake_gemini.py &gt; /dev/null 2&gt;&amp;1 &amp;
+          sleep 2
+
+      - name: Load the saved state
+        if: ${{ !inputs.demo }}         # وضع demo لا يلمس الحالة الحقيقية
+        run: |
+          if out=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/state" --jq .id 2&gt;&amp;1); then
+            gh release download state -p state.db.gz -D saved
+          elif echo "$out" | grep -q "HTTP 404"; then
+            echo "No release named state yet"
+          else
+            echo "::error::Cannot read the saved state: $out"
+            exit 1
+          fi
+          python ci.py state-load saved/state.db.gz
+
+      - name: Update the catalog
+        id: update
+        run: python ci.py update
+
+      - name: Link to TMDB
+        if: steps.update.outputs.result == 'ok' &amp;&amp; steps.update.outputs.tmdb == 'yes'
+        run: python match.py
+
+      - name: Gemini suggestions
+        if: steps.update.outputs.result == 'ok' &amp;&amp; steps.update.outputs.gemini == 'yes'
+        continue-on-error: true   # اختياري: فشله لا يُفشل التحديث
+        run: python assist.py
+
+      - name: Quality report
+        if: steps.update.outputs.result == 'ok' &amp;&amp; steps.update.outputs.tmdb == 'yes'
+        run: |
+          echo '```' &gt;&gt; "$GITHUB_STEP_SUMMARY"
+          python quality.py &gt;&gt; "$GITHUB_STEP_SUMMARY"
+          echo '```' &gt;&gt; "$GITHUB_STEP_SUMMARY"
+
+      - name: Save the state
+        if: ${{ !cancelled() &amp;&amp; !inputs.demo &amp;&amp; steps.update.outputs.result == 'ok' }}
+        run: |
+          python ci.py state-save
+          gh release view state &gt; /dev/null 2&gt;&amp;1 ||
+            gh release create state --title "Catalog state" --notes "Saved by the daily update. Do not edit."
+          gh release upload state out/state.db.gz out/state.json --clobber
+
+      - name: Pack the index (demo only)
+        if: inputs.demo &amp;&amp; steps.update.outputs.result == 'ok'
+        run: python ci.py pack
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.demo &amp;&amp; steps.update.outputs.result == 'ok'
+        with:
+          name: catalog
+          path: out/catalog.db.gz
+          retention-days: 7</code></pre>
+
+<h2>7. ما الذي تغيّر؟</h2>
+<ul>
+<li><strong>contents: write:</strong> الكتابة في Release تحتاجها. الخطوات لا تكتب في الكود، لكن الصلاحية تسمح بذلك نظريًا، لذلك لا نضيف Actions خارجية.</li>
+<li><strong>GH_TOKEN:</strong> رمز مؤقت يعطيه GitHub لهذا التشغيل فقط، وينتهي بانتهائه. ليس Secret تضيفه أنت.</li>
+<li><strong>Load the saved state:</strong> يميّز بين "لا Release بعد" (404، أول تشغيل) وأي خطأ آخر (توقف). لو اعتبرنا كل خطأ "أول تشغيل"، لبدأ من الصفر عند أول عطل في الشبكة.</li>
+<li><strong>Save the state:</strong> فقط إذا نجح التحديث، حتى لو فشلت <code>match</code> بعده: الفهرس متماسك بفضل Transactions، وحفظه يوفّر إعادة التحديث.</li>
+<li><strong>وضع demo لا يلمس الحالة:</strong> لا يحمّلها ولا يحفظها. وإلا استبدلت الأفلام الوهمية فهرسك الحقيقي.</li>
+</ul>
+<div class="danger">انتبه لهذا النوع من الأخطاء: كل ما أضفته للتجربة (demo، خادم وهمي، رمز تجريبي) يجب أن يُمنع صراحة من الكتابة في البيانات الحقيقية.</div>
+
+<h2>8. الحاسوب ينسخ من GitHub</h2>
+<p>الآن GitHub يحدّث كل ليلة، فلا حاجة أن يتصل حاسوبك بالمزوّد أبدًا. يكفي أن ينسخ آخر حالة. ونتجنب بذلك اتصالين بنفس الاشتراك.</p>
+<pre><code>"""تحديث فهرس الحاسوب من آخر حالة حفظها GitHub، دون الاتصال بالمزوّد."""
+import gzip
+import hashlib
+import json
+import os
+import sqlite3
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+import config
+from catalog import DB, backup
+from lock import UpdateLock
+
+API = os.environ.get("GITHUB_API", "https://api.github.com")
+APPLIED = Path("state_applied.json")      # آخر حالة طُبّقت على هذا الحاسوب
+
+
+class StateError(Exception):
+    pass
+
+
+class DropAuthOnRedirect(HTTPRedirectHandler):
+    """GitHub يحوّل تحميل الملف إلى خادم آخر: لا نرسل الرمز إلى هناك."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urlsplit(newurl).netloc != urlsplit(req.full_url).netloc:
+            new.remove_header("Authorization")
+        return new
+
+
+def fetch(url, token, accept):
+    req = Request(url, headers={"Authorization": f"Bearer {token}", "Accept": accept})
+    try:
+        with build_opener(DropAuthOnRedirect).open(req, timeout=60) as r:
+            return r.read()
+    except HTTPError as e:
+        if e.code in (401, 403):
+            raise StateError("GitHub refused the token") from None
+        if e.code == 404:
+            raise StateError("No saved state on GitHub yet (or the token cannot see the repository)") from None
+        raise StateError(f"GitHub error {e.code}") from None
+    except URLError as e:
+        raise StateError(f"Cannot reach GitHub: {e.reason}") from None
+
+
+def pull():
+    repo, token = config.load_settings().get("github_repo"), config.load_github_token()
+    if not repo or not token:
+        raise StateError('Set "github_repo" in settings.json and save a GitHub token with login.py')
+    release = json.loads(fetch(f"{API}/repos/{repo}/releases/tags/state", token, "application/vnd.github+json"))
+    assets = {a["name"]: a["url"] for a in release.get("assets", [])}
+    if "state.json" not in assets or "state.db.gz" not in assets:
+        raise StateError("The state release is incomplete")
+    info = json.loads(fetch(assets["state.json"], token, "application/octet-stream"))
+
+    # لا نطبّق نفس الحالة مرتين، ولا حالة أقدم مما طُبّق
+    applied = json.loads(APPLIED.read_text()) if APPLIED.exists() else {}
+    if info["run_id"] == applied.get("run_id"):
+        return "Already up to date"
+    if applied and info["saved"] &lt;= applied["saved"]:
+        raise StateError("The state on GitHub is older than the one already applied")
+
+    data = fetch(assets["state.db.gz"], token, "application/octet-stream")
+    if hashlib.sha256(data).hexdigest() != info["sha256"]:
+        raise StateError("The download is damaged (checksum does not match)")
+
+    with UpdateLock():
+        tmp = Path("state_download.db")
+        tmp.write_bytes(gzip.decompress(data))
+        src = sqlite3.connect(tmp)
+        try:
+            if src.execute("PRAGMA integrity_check").fetchone()[0] != "ok" or \
+                    src.execute("SELECT COUNT(*) FROM movies").fetchone()[0] == 0:
+                raise StateError("The downloaded index is damaged or empty")
+            backup()                                      # catalog.db.bak، للرجوع خطوة
+            dst = sqlite3.connect(DB)
+            try:
+                src.backup(dst)                           # نسخ آمن حتى لو كان التطبيق يقرأ الفهرس
+            except sqlite3.DatabaseError:
+                raise StateError("The local catalog.db is damaged: close the app, delete it, and pull again") from None
+            finally:
+                dst.close()
+        finally:
+            src.close()
+            tmp.unlink()
+    APPLIED.write_text(json.dumps({"run_id": info["run_id"], "saved": info["saved"]}) + "\n")
+    return f"Updated from GitHub: {info['movies']} movies, saved {info['saved']}"</code></pre>
+
+<h2>9. لا نطبّق شيئًا مرتين</h2>
+<p><code>state_applied.json</code> يتذكر آخر حالة طُبّقت. قبل التحميل:</p>
+<table>
+<tr><th>الحالة على GitHub</th><th>القرار</th></tr>
+<tr><td>نفس رقم التشغيل</td><td>Already up to date، بلا تحميل</td></tr>
+<tr><td>أقدم مما طُبّق</td><td>رفض</td></tr>
+<tr><td>البصمة لا تتفق</td><td>رفض: تحميل تالف</td></tr>
+<tr><td>فهرس تالف أو فارغ</td><td>رفض</td></tr>
+<tr><td>جديدة وسليمة</td><td>نسخة احتياطية، ثم استبدال</td></tr>
+</table>
+<p><code>src.backup(dst)</code> من sqlite3 ينسخ صفحة بصفحة بأمان، حتى لو كان التطبيق مفتوحًا ويقرأ الفهرس. ونفس قفل الدرس 44 يمنع التحديث والنسخ في نفس الوقت.</p>
+
+<h2>10. الرمز لا يذهب إلى خادم آخر</h2>
+<p>عند تحميل ملف من Release، يحوّلك GitHub إلى خادم تحميل آخر برابط موقّع مؤقت. <code>urllib</code> يعيد إرسال الـHeaders مع التحويل، ومنها رمزك. <code>DropAuthOnRedirect</code> يحذف الرمز عندما يتغيّر الخادم.</p>
+<p>القاعدة: <strong>الرمز يُرسل فقط إلى الخادم الذي أُعطي له.</strong></p>
+
+<h2>11. رمز GitHub للحاسوب</h2>
+<ul>
+<li>في GitHub: Settings ← Developer settings ← Fine-grained tokens.</li>
+<li>Repository access: مستودع الفهرس <strong>وحده</strong>.</li>
+<li>Permissions: Contents: <strong>Read-only</strong>. لا شيء غيرها.</li>
+<li>مدة صلاحية محددة، ثم تجدده.</li>
+</ul>
+<p>يُحفظ في الخزنة كبقية الأسرار، في آخر <code>config.py</code>:</p>
+<pre><code>def save_github_token(token):
+    keyring.set_password(SERVICE, "github_token", token)
+
+
+def load_github_token():
+    return os.environ.get("GITHUB_TOKEN") or keyring.get_password(SERVICE, "github_token")</code></pre>
+<p>وسؤال رابع في آخر <code>login.py</code>. وفي الإعدادات خياران جديدان، مع فحص في <code>save_settings</code>:</p>
+<pre><code>{"update_hour": 4, "source": "github", "github_repo": "your-name/my-index"}</code></pre>
+
+<h2>12. pull.py والجدولة</h2>
+<pre><code>"""python pull.py — حدّث الفهرس من GitHub."""
+import sys
+
+from github_state import StateError, pull
+from lock import LockBusy
+
+try:
+    print(pull())
+except (StateError, LockBusy) as e:
+    sys.exit(f"Error: {e}")</code></pre>
+<p>وفي <code>scheduler.py</code>، عندما يكون المصدر <code>github</code>:</p>
+<pre><code>def check_github(now):
+    """GitHub يحدّث، والحاسوب ينسخ: فحص كل ساعة، ولا تحميل إذا لم يتغيّر شيء."""
+    try:
+        print(now.strftime("%H:%M"), pull())
+    except LockBusy:
+        return now + timedelta(minutes=5)
+    except Exception as e:
+        print(now.strftime("%H:%M"), "GitHub check failed:", e)
+    return now + timedelta(hours=1)
+
+
+def loop():
+    retry_at = None
+    while True:
+        now = datetime.now()
+        prefs = load_settings()
+        if prefs["source"] == "github":
+            if retry_at is None or now &gt;= retry_at:
+                retry_at = check_github(now)
+        elif due(now, prefs["update_hour"], last_ok(), retry_at):
+            try:
+                print(now.strftime("%H:%M"), run_update())
+                retry_at = None
+            except SubscriptionBusy as e:
+                print(now.strftime("%H:%M"), e)
+                retry_at = now + timedelta(minutes=30)
+            except LockBusy:
+                retry_at = now + timedelta(minutes=5)
+            except Exception as e:             # شبكة، رفض، ...: نعيد بعد ساعة
+                print(now.strftime("%H:%M"), "Update failed:", e)
+                retry_at = now + timedelta(hours=1)
+        time.sleep(60)</code></pre>
+<p>فحص كل ساعة، لا مرة في اليوم: موعد GitHub قد يتأخر، والفحص طلب صغير، ولا تحميل إذا لم يتغيّر شيء.</p>
+<div class="note">وجدنا هذا أيضًا أثناء الاختبار: النسخة الأولى استعملت منطق "مرة في اليوم" من الدرس 44. إذا لم يكن GitHub قد حدّث بعد، يجيب <code>pull</code> "Already up to date" ولا يُسجَّل تحديث، فيعيد البرنامج السؤال كل دقيقة.</div>
+
+<h2>13. GitHub وهمي</h2>
+<pre><code>"""GitHub وهمي: يقدّم ملفات مجلد release/ كأنها Release اسمه state."""
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+TOKEN = "demo-gh-token"
+FOLDER = Path("release")
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path.startswith("/download/"):
+            # الخادم "الآخر": يرفض أي طلب يحمل رمز GitHub
+            if self.headers.get("Authorization"):
+                return self.reply(400, b"token sent to the download server")
+            return self.reply(200, (FOLDER / self.path.split("/")[2].split("?")[0]).read_bytes())
+        if self.headers.get("Authorization") != f"Bearer {TOKEN}":
+            return self.reply(401, b"Bad credentials")
+        if self.path.endswith("/releases/tags/state"):
+            if not FOLDER.exists():
+                return self.reply(404, b"Not Found")
+            assets = [{"name": f.name, "url": f"http://127.0.0.1:8830/assets/{f.name}"} for f in FOLDER.iterdir()]
+            return self.reply(200, json.dumps({"assets": assets}).encode())
+        if self.path.startswith("/assets/"):
+            self.send_response(302)                       # مثل GitHub: تحويل إلى خادم التحميل
+            self.send_header("Location", f"http://localhost:8830/download/{self.path.split('/')[2]}?sig=x")
+            self.end_headers()
+            return
+        self.reply(404, b"Not Found")
+
+    def reply(self, code, body):
+        self.send_response(code)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+if __name__ == "__main__":
+    print("Fake GitHub: http://127.0.0.1:8830  (Ctrl+C to stop)")
+    HTTPServer(("127.0.0.1", 8830), Handler).serve_forever()</code></pre>
+<p>يقدّم ملفات مجلد <code>release/</code>، ويحوّل التحميل إلى "خادم آخر" <strong>يرفض</strong> أي طلب يحمل الرمز. هكذا يفشل الاختبار إذا نسينا <code>DropAuthOnRedirect</code>.</p>
+
+<h2>14. جرّب</h2>
+<p>محاكاة ليلتين على GitHub: كل ليلة في مجلد جديد، تحمّل حالة الليلة السابقة من <code>release/</code> وتحفظ حالتها فيه:</p>
+<pre><code>== night 101
+::notice::No saved state yet: this first run starts with an empty index
+OK: +15 new, 0 renamed, -0 removed. 15 movies in the index.
+State saved: 15 movies, 5 KB
+== night 102
+State loaded: 15 movies
+OK: +1 new, 1 renamed, -1 removed. 15 movies in the index.
+State saved: 15 movies, 4 KB</code></pre>
+<p>الليلة الثانية طبّقت الفرق فقط. ثم على الحاسوب، مع <code>fake_github.py</code>:</p>
+<pre><code>$env:GITHUB_API = "http://127.0.0.1:8830"
+$env:GITHUB_TOKEN = "demo-gh-token"
+python pull.py</code></pre>
+<table>
+<tr><th>التجربة</th><th>النتيجة</th></tr>
+<tr><td>أول مرة</td><td>Updated from GitHub: 15 movies</td></tr>
+<tr><td>مرة ثانية</td><td>Already up to date</td></tr>
+<tr><td>حالة الليلة 101 في Release</td><td>older than the one already applied</td></tr>
+<tr><td>بايت زائد في الملف</td><td>checksum does not match</td></tr>
+<tr><td>رمز خاطئ</td><td>GitHub refused the token</td></tr>
+<tr><td>لا Release</td><td>No saved state on GitHub yet</td></tr>
+<tr><td>تحديث آخر يعمل</td><td>Another update is running</td></tr>
+<tr><td><code>catalog.db</code> تالف على الحاسوب</td><td>رسالة واضحة، وبعد حذفه ينجح</td></tr>
+</table>
+
+<h2>15. Debugging: أخطاء شائعة</h2>
+<ul>
+<li><strong>Resource not accessible by integration في خطوة Save:</strong> <code>contents: write</code> ناقصة، أو إعدادات المستودع تجعل رمز Actions للقراءة فقط (Settings ← Actions ← Workflow permissions).</li>
+<li><strong>404 على الحاسوب ورمزك صحيح:</strong> الرمز لا يرى هذا المستودع. راجع Repository access.</li>
+<li><strong>Cannot read the saved state على GitHub:</strong> ليس 404. اقرأ الرسالة بعدها، ولا تحذف Release.</li>
+<li><strong>تريد البدء من الصفر عمدًا:</strong> احذف Release ‏<code>state</code> من صفحة Releases. التشغيل القادم يبدأ بفهرس فارغ.</li>
+<li><strong>شغّلت sync.py على الحاسوب ثم pull:</strong> pull يستبدل الفهرس بنسخة GitHub. في وضع <code>github</code>، GitHub هو المصدر الوحيد.</li>
+</ul>
+
+<h2>16. Prompt جيد لهذا الدرس</h2>
+<pre><code>Here is github_state.py. It replaces my local SQLite file with a download.
+List every way the local file could end up damaged, empty or older,
+and show the line that prevents each one. If a case is not covered, say so.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>هذا github_state.py. يستبدل ملف SQLite المحلي عندي بملف محمَّل.<br>اذكر كل طريقة قد ينتهي بها الملف المحلي تالفًا أو فارغًا أو أقدم،<br>وأرني السطر الذي يمنع كل واحدة. إذا كانت حالة غير مغطاة، قل ذلك.</p></div></details>
+
+<h2>17. Prompt للصلاحيات</h2>
+<pre><code>My workflow has contents: write to upload release assets.
+What else could a step do with this permission?
+How do I keep it as safe as possible without third-party actions?</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>الـWorkflow عندي فيه contents: write لرفع ملفات Release.<br>ماذا يمكن لخطوة أن تفعل أيضًا بهذه الصلاحية؟<br>كيف أجعله آمنًا قدر الإمكان دون Actions من أطراف خارجية؟</p></div></details>
+
+<h2>18. تمرين</h2>
+<div class="exercise">
+<p>أضف إلى صفحة التطبيق المحلي سطرًا يعرض آخر حالة طُبّقت من <code>state_applied.json</code>: وقت الحفظ على GitHub، وكم ساعة مضت. إذا مضت أكثر من 48 ساعة، اعرضه بلون تحذير: التحديث على GitHub متوقف.</p>
+</div>
+
+<h2>19. تمرين ثانٍ</h2>
+<div class="exercise">
+<p>احتفظ على GitHub بنسخة الأمس أيضًا: قبل الرفع، أعد تسمية الملف القديم في Release إلى <code>state-previous.db.gz</code>. ثم اكتب كيف ترجع إليها يدويًا إذا ظهر أن حالة اليوم خاطئة.</p>
+</div>
+
+<h2>20. اختبار ذاتي</h2>
+<ol class="quiz">
+<li data-choices="Release ثابت بملفين يُستبدلان|Commit للفهرس كل ليلة|Artifact" data-answer="0">أين نحفظ الحالة بين التشغيلات؟</li>
+<li data-choices="نفك الضغط في ملف مؤقت ونفحصه ثم نستبدل|نكتب في الفهرس ثم نفحص|لا نفحص لأن الملف من GitHub" data-answer="0">كيف نسترجع الحالة بأمان؟</li>
+<li data-choices="نتوقف، لأن البدء من الصفر بصمت يحفظ فهرسًا ناقصًا فوق الجيد|نبدأ من الصفر|نتجاهل الخطأ" data-answer="0">تحميل الحالة فشل بخطأ غير 404. ماذا نفعل؟</li>
+<li data-choices="لا يحمّلها ولا يحفظها|يحفظها مثل التشغيل الحقيقي|يحذفها" data-answer="0">ماذا يفعل وضع demo بالحالة الحقيقية؟</li>
+<li data-choices="Already up to date بلا تحميل|يحمّلها ويطبّقها مرة ثانية|يرفض بخطأ" data-answer="0">الحاسوب طبّق التشغيل 102، وGitHub ما زال على 102. ماذا يحدث؟</li>
+<li data-choices="مستودع واحد، وContents للقراءة فقط|كل المستودعات بكل الصلاحيات|نفس رمز Actions" data-answer="0">ما صلاحيات رمز GitHub على الحاسوب؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>Release ‏<code>state</code>.</li>
+<li>مؤقت، فحص، ثم استبدال.</li>
+<li>نتوقف: 404 وحده يعني أول تشغيل.</li>
+<li>لا يلمسها.</li>
+<li>لا شيء يُطبّق مرتين.</li>
+<li>أقل صلاحية ممكنة.</li>
+</ol>
+</details>
+
+<h2>21. مهمة المشروع</h2>
+<div class="exercise">
+<p>أضف <code>github_state.py</code> و<code>pull.py</code> و<code>fake_github.py</code>، وحدّث <code>ci.py</code> و<code>update.yml</code> و<code>scheduler.py</code> و<code>config.py</code> و<code>login.py</code> و<code>.gitignore</code>، ثم:</p>
+<ul>
+<li>جرّب الجدول في القسم 14 بالـGitHub الوهمي.</li>
+<li>على GitHub: شغّل Daily update بوضع demo، وتأكد أن Release ‏<code>state</code> لم يُنشأ.</li>
+<li>إذا كان عندك الاشتراك والأسرار: شغّله دون demo مرتين، وتأكد أن الثاني يقول <code>State loaded</code>.</li>
+<li>أنشئ رمزًا للقراءة فقط، وغيّر <code>source</code> إلى <code>github</code>، وشغّل <code>pull.py</code>.</li>
+</ul>
+<pre><code>git add .
+git commit -m "Keep the index in a release and pull it on the PC"
+git push</code></pre>
+</div>
+
+<h2>22. جسر إلى الدرس القادم</h2>
+<p>الفهرس الآن يُحدَّث على GitHub ويصل إلى حاسوبك. لكن ملف SQLite كاملًا ثقيل على تلفاز. في الدرس القادم نصدّر من نفس الفهرس ملفات صغيرة مخصّصة لتطبيق التلفاز: أجزاء مضغوطة، وقوائم جاهزة، وعقد صيغة ثابت يعرفه الطرفان.</p>
+
+<h2>23. خلاصة الدرس</h2>
+<div class="summary">
+<strong>Release ‏state</strong> → ذاكرة بين التشغيلات بملفين: الفهرس وstate.json.<br>
+<strong>مؤقت ← فحص ← استبدال</strong> → الفهرس لا يتلف عند الفشل.<br>
+<strong>404 فقط = أول تشغيل</strong> → أي خطأ آخر يوقف التشغيل.<br>
+<strong>demo لا يلمس الحالة</strong> → التجربة لا تكتب في الحقيقي.<br>
+<strong>pull</strong> → رقم التشغيل والوقت والبصمة: لا شيء مرتين، ولا أقدم، ولا تالف.<br>
+<strong>رمز بأقل صلاحية</strong> → مستودع واحد، قراءة فقط، ولا يذهب إلى خادم آخر.<br>
+<strong>قاعدة Vibe Coding:</strong> كل كود يستبدل بياناتك اطلب له من AI قائمة بطرق الفشل، ثم جرّب كل واحدة بنفسك.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-49">الدرس السابق: التحديث اليومي على GitHub Actions</a>
+<span class="nav-btn nav-disabled">الدرس 51 قريبًا</span>
+</div>
+</article>
