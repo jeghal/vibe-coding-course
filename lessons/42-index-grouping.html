@@ -1,0 +1,299 @@
+<article class="lesson" id="lesson-42">
+<h1>الدرس الثاني والأربعون: فهرس أفلام IPTV — تجميع نسخ العمل الواحد</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> الدرس 41 (البحث وnormalize)، وRegex (الدرس 9).<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>استخراج العنوان والسنة واللغة والجودة من اسم فوضوي.</li>
+<li>بناء مفتاح للعمل (group_key) يجمع نسخه المختلفة.</li>
+<li>التعامل مع النسخ التي ليس فيها سنة دون جمع فيلمين مختلفين.</li>
+<li>إضافة أعمدة إلى قاعدة بيانات موجودة دون فقدان بياناتها.</li>
+<li>عرض نتائج البحث كأعمال، لكل عمل نسخه.</li>
+<li>معرفة حدود التجميع من الاسم وحده.</li>
+</ul>
+</div>
+
+<h2>1. أين وصلنا؟</h2>
+<p>البحث يجد الأفلام، لكنه يعرض كل نسخة كأنها فيلم مستقل. مع مزوّد حقيقي قد يظهر نفس الفيلم عشر مرات: لغات مختلفة، وجودات مختلفة، وأسماء مكتوبة بطرق مختلفة.</p>
+<p>المستخدم يبحث عن <strong>عمل</strong>، ثم يختار النسخة. هذا ما نبنيه اليوم.</p>
+<div class="flow">الاسم → parse_name → عنوان + سنة → group_key → بطاقة واحدة لكل عمل</div>
+
+<h2>2. ما الذي يجعل نسختين نفس العمل؟</h2>
+<table>
+<tr><th>الاسم</th><th>نفس العمل؟</th></tr>
+<tr><td><code>|FR| Le Grand Voyage (2004)</code> و<code>|FR| Le Grand Voyage 2004 FHD</code></td><td>نعم: الجودة وطريقة كتابة السنة فقط تختلف</td></tr>
+<tr><td><code>|FR| Amélie (2001) 4K</code> و<code>|EN| Amelie 2001 HD</code></td><td>نعم: لغة الصوت والنبرة تختلف</td></tr>
+<tr><td><code>Le Grand Voyage (2004)</code> و<code>Le Grand Voyage (1971)</code></td><td><strong>لا</strong>: نفس العنوان، فيلمان مختلفان</td></tr>
+</table>
+<p>القاعدة: <strong>العنوان الموحَّد + السنة</strong>. اللغة والجودة تصف النسخة، لا العمل.</p>
+
+<h2>3. الملف الجديد: groups.py</h2>
+<pre><code>"""تجميع نسخ العمل الواحد: نقرأ الاسم، ونبني مفتاح العمل."""
+import re
+from collections import defaultdict
+
+from search import normalize
+
+LANG = re.compile(r"^\s*\|([A-Za-z]{2,3})\|")
+QUALITY = re.compile(r"\b(SD|HD|FHD|UHD|4K)\b", re.I)
+YEAR = re.compile(r"\(?\b(19\d\d|20\d\d)\b\)?")
+
+
+def parse_name(name):
+    """'|FR| Le Grand Voyage (2004) FHD' → ('Le Grand Voyage', '2004', 'FR', 'FHD')"""
+    m = LANG.match(name)
+    lang = m.group(1).upper() if m else ""
+    rest = name[m.end():] if m else name
+    q = QUALITY.findall(rest)
+    quality = q[-1].upper() if q else ""
+    rest = QUALITY.sub(" ", rest)
+    years = list(YEAR.finditer(rest))
+    year = ""
+    if years:
+        last = years[-1]                     # 'Blade Runner 2049 (2017)': السنة هي الأخيرة
+        title = rest[:last.start()]
+        if title.strip(" -:"):               # '1917' وحده عنوان، لا سنة
+            year, rest = last.group(1), title
+    title = " ".join(rest.split()).strip(" -:")
+    return title, year, lang, quality
+
+
+def regroup(conn):
+    """يحسب title وyear وlang وquality وgroup_key لكل فيلم."""
+    rows = conn.execute("SELECT id, name FROM movies").fetchall()
+    parsed = {i: parse_name(name) for i, name in rows}
+
+    # العناوين التي لها سنة: أي سنوات نعرف لكل عنوان؟
+    years_of = defaultdict(set)
+    for title, year, _, _ in parsed.values():
+        if year:
+            years_of[normalize(title)].add(year)
+
+    for i, (title, year, lang, quality) in parsed.items():
+        base = normalize(title)
+        if not year and len(years_of[base]) == 1:
+            year = next(iter(years_of[base]))    # نسخة بلا سنة، وعنوانها لعمل واحد فقط
+        key = f"{base}|{year}" if base else f"id:{i}"   # بلا عنوان: لا نجمعه مع أحد
+        conn.execute("UPDATE movies SET title = ?, year = ?, lang = ?, quality = ?, group_key = ? WHERE id = ?",
+                     (title, year, lang, quality, key, i))</code></pre>
+
+<h2>4. parse_name: قراءة الاسم</h2>
+<p>نقرأ الاسم من الخارج إلى الداخل، ونحذف كل جزء بعد أن نأخذه:</p>
+<ol>
+<li><strong>اللغة:</strong> <code>|FR|</code> في البداية.</li>
+<li><strong>الجودة:</strong> HD وFHD و4K، أينما كانت.</li>
+<li><strong>السنة:</strong> رقم من 1900 إلى 2099، بقوسين أو بدونهما.</li>
+<li><strong>العنوان:</strong> ما بقي، دون الشرطات والمسافات الزائدة في الطرفين.</li>
+</ol>
+<pre><code>'|FR| Le Grand Voyage (2004) FHD' → ('Le Grand Voyage', '2004', 'FR', 'FHD')
+'|FR| Le Grand Voyage 2004 FHD'   → ('Le Grand Voyage', '2004', 'FR', 'FHD')
+'Blade Runner 2049 (2017)'        → ('Blade Runner 2049', '2017', '', '')
+'|EN| 1917 HD'                    → ('1917', '', 'EN', 'HD')
+'|FR| Amélie'                     → ('Amélie', '', 'FR', '')</code></pre>
+
+<h2>5. السنوات الخادعة</h2>
+<p>بعض العناوين فيها أرقام تشبه السنة. قاعدتان تحلّان أغلبها:</p>
+<ul>
+<li><strong>السنة هي آخر رقم:</strong> في "Blade Runner 2049 (2017)" العنوان يحتفظ بـ2049، والسنة 2017.</li>
+<li><strong>إذا لم يبقَ عنوان، فالرقم هو العنوان:</strong> "1917" فيلم اسمه 1917، وليس فيلمًا بلا اسم من سنة 1917.</li>
+</ul>
+<div class="warning"><strong>هنا يخطئ AI كثيرًا:</strong> يكتب Regex يأخذ أول رقم من أربعة أرقام كسنة. اختبر دائمًا بهذه الأمثلة الثلاثة قبل أن تقبل.</div>
+
+<h2>6. group_key: مفتاح العمل</h2>
+<pre><code>le grand voyage|2004
+amelie|2001</code></pre>
+<p>نستعمل <code>normalize()</code> من الدرس 41 على العنوان، فـ"Amélie" و"Amelie" يصبحان نفس الشيء. ثم نضيف السنة بعد <code>|</code>.</p>
+
+<h2>7. النسخ التي ليس فيها سنة</h2>
+<p><code>|FR| Amélie</code> بلا سنة. هل نجمعها مع Amélie 2001؟</p>
+<ul>
+<li>نجمع أولًا كل السنوات المعروفة لكل عنوان في <code>years_of</code>.</li>
+<li>إذا كان للعنوان <strong>سنة واحدة فقط</strong>، فالنسخة بلا سنة تنضم إليها: Amélie ← 2001.</li>
+<li>إذا كان له <strong>أكثر من سنة</strong>، فلا نعرف أي فيلم هو: <code>Le Grand Voyage HD</code> قد يكون فيلم 1971 أو 2004، فيبقى وحده.</li>
+</ul>
+<div class="success"><strong>قاعدة التجميع:</strong> عمل يظهر مرتين أفضل من فيلمين مختلفين في بطاقة واحدة. الأول إزعاج صغير، والثاني يجعل المستخدم يشغّل فيلمًا آخر.</div>
+<p>وإذا لم يكن في الاسم عنوان أصلًا (مثل <code>|FR| HD</code>)، فمفتاحه معرّفه، فلا يُجمع مع أي شيء.</p>
+
+<h2>8. أعمدة جديدة في فهرس موجود</h2>
+<p>نحتاج أعمدة <code>title</code> و<code>year</code> و<code>lang</code> و<code>quality</code> و<code>group_key</code>. لكن عندك فهرس من الدروس السابقة، ولا نريد حذفه.</p>
+<p>نستبدل <code>connect()</code> في <code>catalog.py</code>:</p>
+<pre><code># أعمدة أضفناها في الدرس 42: نضيفها إلى فهرس قديم إذا لم تكن فيه
+NEW_COLUMNS = ["title", "year", "lang", "quality", "group_key"]
+
+
+def connect(path=DB):
+    conn = sqlite3.connect(path)
+    conn.executescript(SCHEMA)
+    have = {row[1] for row in conn.execute("PRAGMA table_info(movies)")}
+    for col in NEW_COLUMNS:
+        if col not in have:
+            conn.execute(f"ALTER TABLE movies ADD COLUMN {col} TEXT")
+    return conn</code></pre>
+<ul>
+<li><code>PRAGMA table_info(movies)</code> تعيد أعمدة الجدول الحالية.</li>
+<li><code>ALTER TABLE ... ADD COLUMN</code> تضيف العمود الناقص فقط، والبيانات تبقى.</li>
+<li>تعمل على فهرس جديد وعلى فهرس قديم، وتشغيلها مرتين لا يضر.</li>
+</ul>
+<div class="note">هذه نسخة يدوية بسيطة مما يسمى Migration، الذي رأيته مع PostgreSQL في الدرس 30.</div>
+
+<h2>9. regroup داخل التحديث</h2>
+<p>كما فعلنا مع البحث، نستدعي <code>regroup()</code> داخل <code>with conn:</code> في <code>apply_catalog</code>، قبل <code>search.rebuild</code>، مع <code>import groups</code> في الأعلى:</p>
+<pre><code>        groups.regroup(conn)
+        search.rebuild(conn)</code></pre>
+<p>نعيد التجميع لكل الأفلام في كل تحديث، لأن فيلمًا جديدًا قد يغيّر مصير فيلم قديم: إذا ظهر "Amélie (1990)" غدًا، فالنسخة بلا سنة لم تعد تعرف إلى أين تنتمي.</p>
+
+<h2>10. find.py: نتائج كأعمال</h2>
+<pre><code>"""ابحث في الفهرس: python find.py الرساله"""
+import sys
+
+from catalog import connect
+from search import search
+
+q = " ".join(sys.argv[1:])
+conn = connect()
+keys = []                                  # الأعمال بترتيب أول ظهور في النتائج
+for movie_id, _ in search(conn, q):
+    key = conn.execute("SELECT group_key FROM movies WHERE id = ?", (movie_id,)).fetchone()[0]
+    if key is None:
+        sys.exit("The index is not grouped yet: run sync.py once.")
+    if key not in keys:
+        keys.append(key)
+
+for key in keys:
+    versions = conn.execute(
+        "SELECT id, title, year, lang, quality FROM movies WHERE group_key = ? ORDER BY lang, quality",
+        (key,)).fetchall()
+    _, title, year, _, _ = versions[0]
+    print(f"{title} ({year or '?'}) — {len(versions)} version(s)")
+    for movie_id, _, _, lang, quality in versions:
+        print(f"   {movie_id:&gt;6}  {lang or '--':&lt;3} {quality}")
+print(len(keys), "work(s)")</code></pre>
+<ul>
+<li>البحث يعيد نسخًا. نأخذ <code>group_key</code> لكل نسخة، ونحفظ الأعمال بترتيب ظهورها، دون تكرار.</li>
+<li>لكل عمل نعرض <strong>كل</strong> نسخه، حتى التي لم يطابقها البحث: "amelie" تُظهر النسخة الإنجليزية أيضًا.</li>
+<li>إذا كان الفهرس قديمًا ولم يُجمَّع بعد، نطلب تشغيل <code>sync.py</code> بدل أن ينهار البرنامج.</li>
+</ul>
+
+<h2>11. أفلام جديدة في الخادم الوهمي</h2>
+<p>أضف إلى <code>MOVIES</code> في <code>fake_xtream.py</code> حالات التجميع الصعبة:</p>
+<pre><code>    {"stream_id": 109, "name": "|EN| Amelie 2001 HD", "category_id": "2", "added": "1700000800"},
+    {"stream_id": 110, "name": "|FR| Amélie", "category_id": "2", "added": "1700000900"},
+    {"stream_id": 111, "name": "|FR| Le Grand Voyage (1971)", "category_id": "2", "added": "1700001000"},
+    {"stream_id": 112, "name": "|FR| Le Grand Voyage HD", "category_id": "2", "added": "1700001100"},</code></pre>
+
+<h2>12. جرّب</h2>
+<p>شغّل الخادم، ثم <code>python sync.py</code>، ثم:</p>
+<pre><code>python find.py amelie</code></pre>
+<pre><code>Amelie (2001) — 3 version(s)
+      109  EN  HD
+      110  FR
+      106  FR  4K
+1 work(s)</code></pre>
+<pre><code>python find.py grand voyage</code></pre>
+<pre><code>Le Grand Voyage (?) — 1 version(s)
+      112  FR  HD
+Le Grand Voyage (2004) — 2 version(s)
+      102  FR
+      103  FR  FHD
+Le Grand Voyage (1971) — 1 version(s)
+      111  FR
+3 work(s)</code></pre>
+<p>ثلاث نسخ لـAmélie في بطاقة واحدة. وثلاثة أعمال لـLe Grand Voyage: فيلمان بسنتين مختلفتين، ونسخة غامضة بقيت وحدها.</p>
+
+<h2>13. حدود التجميع من الاسم وحده</h2>
+<ul>
+<li><strong>عناوين بلغات مختلفة:</strong> "Le Grand Voyage" و"الرحلة الكبرى" نفس الفيلم، لكن الاسم لا يقول ذلك.</li>
+<li><strong>ملحقات في العنوان:</strong> "الرسالة - النسخة الإنجليزية" تبقى عملًا منفصلًا عن "الرسالة".</li>
+<li><strong>أخطاء المزوّد:</strong> سنة خاطئة في الاسم تفصل نسختين من نفس الفيلم.</li>
+</ul>
+<p>كل هذا يحتاج مصدرًا خارجيًا يعرف الأفلام: TMDB، في الدروس القادمة.</p>
+
+<h2>14. Debugging: أخطاء شائعة</h2>
+<ul>
+<li><strong>no such column: group_key:</strong> لم تستبدل <code>connect()</code>، أو تستعمل اتصالًا لم يمر بها.</li>
+<li><strong>The index is not grouped yet:</strong> الأعمدة أُضيفت، لكن <code>regroup()</code> لم تعمل بعد. شغّل <code>sync.py</code> مرة.</li>
+<li><strong>فيلمان مختلفان في بطاقة واحدة:</strong> اطبع <code>parse_name</code> لاسميهما. غالبًا السنة لم تُقرأ في أحدهما.</li>
+<li><strong>نسخ نفس الفيلم منفصلة:</strong> قارن عنوانيهما بعد <code>normalize</code>. ربما كلمة جودة لا تعرفها <code>QUALITY</code>.</li>
+</ul>
+
+<h2>15. Prompt جيد لهذا الدرس</h2>
+<pre><code>Here is parse_name() from my IPTV index. It extracts title, year,
+language and quality from names like "|FR| Le Grand Voyage (2004) FHD".
+Write 15 tricky test names, with the expected result for each:
+titles containing numbers, years without parentheses, missing years,
+and names with no title. Then tell me which ones my function gets wrong.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>هذه parse_name() من فهرس IPTV عندي. تستخرج العنوان والسنة<br>واللغة والجودة من أسماء مثل "|FR| Le Grand Voyage (2004) FHD".<br>اكتب 15 اسمًا صعبًا للاختبار، مع النتيجة المتوقعة لكل واحد:<br>عناوين فيها أرقام، وسنوات بدون أقواس، وسنوات ناقصة،<br>وأسماء بلا عنوان. ثم أخبرني أيها تخطئ فيه دالتي.</p></div></details>
+
+<h2>16. Prompt لمراجعة قاعدة التجميع</h2>
+<pre><code>Review regroup() in groups.py.
+Two different films must never share a group_key.
+Find inputs where that happens, and inputs where versions of the
+same film end up in different groups. Do not use any external API.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع regroup() في groups.py.<br>يجب ألا يشترك فيلمان مختلفان أبدًا في نفس group_key.<br>ابحث عن مدخلات يحدث فيها ذلك، ومدخلات تنتهي فيها نسخ<br>نفس الفيلم في مجموعات مختلفة. لا تستعمل أي API خارجي.</p></div></details>
+
+<h2>17. تمرين</h2>
+<div class="exercise">
+<p>أضف إلى الخادم الوهمي <code>|FR| Amélie (1990)</code>، وشغّل <code>sync.py</code>. توقّع قبل التجربة: أين تذهب <code>|FR| Amélie</code> بلا سنة الآن؟ ثم تحقق بـ<code>find.py amelie</code>.</p>
+</div>
+
+<h2>18. تمرين ثانٍ</h2>
+<div class="exercise">
+<p>اكتب <code>test_groups.py</code> باختبارات pytest لـ<code>parse_name</code>: الأمثلة الخمسة في القسم 4 على الأقل، و"2012 (2009)". لا يحتاج الاختبار أي خادم ولا قاعدة بيانات.</p>
+</div>
+
+<h2>19. اختبار ذاتي</h2>
+<ol class="quiz">
+<li data-choices="العنوان الموحَّد والسنة|العنوان واللغة|المعرّف stream_id" data-answer="0">مما يتكوّن group_key؟</li>
+<li data-choices="العنوان Blade Runner 2049 والسنة 2017|العنوان Blade Runner والسنة 2049|بلا سنة" data-answer="0">ما نتيجة parse_name لـ"Blade Runner 2049 (2017)"؟</li>
+<li data-choices="تنضم إلى ذلك العمل|تبقى وحدها دائمًا|تُحذف" data-answer="0">نسخة بلا سنة، وعنوانها له سنة واحدة فقط في الفهرس. ماذا يحدث؟</li>
+<li data-choices="تبقى وحدها لأننا لا نعرف أي فيلم هي|تنضم إلى الأحدث|تنضم إلى الأقدم" data-answer="0">نسخة بلا سنة، وعنوانها لفيلمين بسنتين مختلفتين. ماذا يحدث؟</li>
+<li data-choices="ALTER TABLE ADD COLUMN بعد فحص PRAGMA table_info|حذف الجدول وإنشاؤه من جديد|إنشاء قاعدة بيانات جديدة" data-answer="0">كيف نضيف أعمدة إلى فهرس موجود دون فقدان بياناته؟</li>
+<li data-choices="لأن فيلمًا جديدًا قد يغيّر مجموعة فيلم قديم|لأن regroup سريعة فقط|لأن SQLite تتطلب ذلك" data-answer="0">لماذا نعيد تجميع كل الأفلام في كل تحديث؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>العنوان بعد normalize، ثم السنة.</li>
+<li>السنة هي آخر رقم، و2049 جزء من العنوان.</li>
+<li>تنضم إليه: لا يوجد احتمال آخر.</li>
+<li>تبقى وحدها: الخطأ هنا أخطر من التكرار.</li>
+<li>نضيف العمود الناقص فقط، فتبقى البيانات.</li>
+<li>مثل Amélie (1990): النسخة بلا سنة تصبح غامضة.</li>
+</ol>
+</details>
+
+<h2>20. مهمة المشروع</h2>
+<div class="exercise">
+<p>أضف <code>groups.py</code>، وحدّث <code>catalog.py</code> و<code>find.py</code> و<code>fake_xtream.py</code>، ثم:</p>
+<ul>
+<li>شغّل <code>sync.py</code> على فهرسك القديم، وتأكد أن بياناته بقيت وأن الأعمدة أضيفت.</li>
+<li>جرّب القسم 12 وتأكد من النتائج.</li>
+<li>أكمل التمرين الأول، ولاحظ مصير النسخة بلا سنة.</li>
+<li>اكتب <code>test_groups.py</code> وشغّله بـ<code>pytest</code>.</li>
+</ul>
+<pre><code>git add .
+git commit -m "Group versions of the same work by title and year"</code></pre>
+</div>
+
+<h2>21. جسر إلى الدرس القادم</h2>
+<p>الفهرس الآن يجلب، ويحفظ، ويبحث، ويجمع. لكنه يعمل في Terminal فقط.</p>
+<p>في الدرس القادم نبني له واجهة: خادم Python صغير وصفحة بحث في المتصفح، تعرض الأعمال ونسخها، وتجلب تفاصيل الفيلم من المزوّد عند الطلب فقط.</p>
+
+<h2>22. خلاصة الدرس</h2>
+<div class="summary">
+<strong>parse_name</strong> → لغة، وجودة، وسنة، ثم العنوان المتبقي.<br>
+<strong>السنة</strong> → آخر رقم، إلا إذا كان هو العنوان كله.<br>
+<strong>group_key</strong> → normalize(العنوان) | السنة.<br>
+<strong>بلا سنة</strong> → تنضم فقط إذا كان للعنوان عمل واحد، وإلا تبقى وحدها.<br>
+<strong>ALTER TABLE</strong> → أعمدة جديدة دون فقدان البيانات.<br>
+<strong>regroup</strong> → داخل Transaction التحديث، لكل الأفلام.<br>
+<strong>قاعدة Vibe Coding:</strong> في التجميع، اطلب من AI أمثلة تفشل فيها القاعدة قبل أن تطلب منه تحسينها.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-41">الدرس السابق: البحث بـFTS5 وتوحيد الحروف</a>
+<span class="nav-btn nav-disabled">الدرس 43 قريبًا</span>
+</div>
+</article>
