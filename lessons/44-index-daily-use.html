@@ -1,0 +1,428 @@
+<article class="lesson" id="lesson-44">
+<h1>الدرس الرابع والأربعون: فهرس أفلام IPTV — تطبيق يُستعمل كل يوم</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> الدرس 43 (التطبيق المحلي)، وThreads في الخادم.<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فصل التفضيلات العادية عن بيانات الدخول السرية.</li>
+<li>حفظ كلمة المرور في خزنة النظام بدل ملف أو متغير.</li>
+<li>منع تحديثين في نفس الوقت بقفل ملف، حتى من برنامجين مختلفين.</li>
+<li>جمع التحديث في دالة واحدة يستعملها Terminal والجدولة.</li>
+<li>تشغيل تحديث يومي داخل التطبيق، مع إعادة المحاولة عند الفشل.</li>
+<li>تأجيل التحديث عندما يكون الاشتراك مستعملًا للمشاهدة.</li>
+<li>تشغيل التطبيق بنقرة واحدة على Windows.</li>
+</ul>
+</div>
+
+<h2>1. أين وصلنا؟</h2>
+<p>التطبيق يعمل، لكن استعماله اليومي متعب: ثلاث نوافذ Terminal، وكتابة المتغيرات كل مرة، وتحديث باليد. اليوم نحلّ هذا كله.</p>
+<div class="flow">start.bat → app.py → الجدولة → run_update → القفل → المزوّد → الفهرس</div>
+
+<h2>2. نوعان من الإعدادات</h2>
+<table>
+<tr><th>النوع</th><th>مثال</th><th>أين نحفظه</th></tr>
+<tr><td>تفضيلات</td><td>ساعة التحديث اليومي</td><td><code>settings.json</code>، ملف عادي</td></tr>
+<tr><td>أسرار</td><td>رابط المزوّد، والمستخدم، وكلمة المرور</td><td>خزنة النظام</td></tr>
+</table>
+<p>التفضيلات لا تضر إذا رآها أحد. الأسرار تعطي من يراها اشتراكك.</p>
+
+<h2>3. خزنة النظام: keyring</h2>
+<p>كل نظام فيه خزنة مشفّرة لكلمات المرور: Credential Manager في Windows، وKeychain في macOS. مكتبة <code>keyring</code> تكتب فيها وتقرأ منها بنفس الكود على كل نظام.</p>
+<pre><code>pip install keyring</code></pre>
+<p>هذه أول مكتبة خارجية في المشروع، فنسجّلها في <code>requirements.txt</code>:</p>
+<pre><code>keyring</code></pre>
+<div class="success"><strong>لماذا الخزنة وليس ملفًا؟</strong> الملف قد يُرفع إلى Git بالخطأ، أو يُنسخ مع المجلد، أو يُرسل في لقطة شاشة. الخزنة لا تخرج من حسابك على هذا الحاسوب.</div>
+
+<h2>4. config.py</h2>
+<pre><code>"""الإعدادات: ملف للتفضيلات، وخزنة النظام لبيانات الدخول."""
+import json
+import os
+from pathlib import Path
+
+import keyring
+
+SETTINGS = Path("settings.json")
+SERVICE = "my-index"                 # الاسم الذي تظهر به في خزنة النظام
+DEFAULTS = {"update_hour": 4}
+
+
+def load_settings():
+    data = dict(DEFAULTS)
+    if SETTINGS.exists():
+        data.update(json.loads(SETTINGS.read_text(encoding="utf-8")))
+    return data
+
+
+def save_settings(data):
+    hour = data.get("update_hour")
+    if not isinstance(hour, int) or not 0 &lt;= hour &lt;= 23:
+        raise ValueError("update_hour must be a whole number from 0 to 23")
+    SETTINGS.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def save_login(url, user, password):
+    for key, value in (("url", url), ("user", user), ("password", password)):
+        keyring.set_password(SERVICE, key, value)
+
+
+def delete_login():
+    for key in ("url", "user", "password"):
+        try:
+            keyring.delete_password(SERVICE, key)
+        except keyring.errors.PasswordDeleteError:
+            pass
+
+
+def load_login():
+    """Environment Variables أولًا (للتجربة وGitHub Actions)، ثم خزنة النظام."""
+    env = [os.environ.get(k) for k in ("XTREAM_URL", "XTREAM_USER", "XTREAM_PASS")]
+    if all(env):
+        return env
+    saved = [keyring.get_password(SERVICE, k) for k in ("url", "user", "password")]
+    return saved if all(saved) else None</code></pre>
+<ul>
+<li><code>load_settings</code> تبدأ بالقيم الافتراضية، ثم تضع فوقها ما في الملف. ملف ناقص أو غير موجود لا يكسر شيئًا.</li>
+<li><code>save_settings</code> ترفض ساعة غير صحيحة <strong>قبل</strong> الكتابة.</li>
+<li><code>load_login</code> تقرأ Environment Variables أولًا. هكذا يبقى الخادم الوهمي سهل التجربة، وGitHub Actions لاحقًا يستعمل Secrets.</li>
+</ul>
+
+<h2>5. xtream.py يقرأ من config</h2>
+<p>نستبدل <code>settings()</code>، ونضيف <code>import config</code> بعد سطر <code>urlopen</code>، ونحذف <code>import os</code>:</p>
+<pre><code>def settings():
+    """بيانات الدخول من Environment أو من خزنة النظام، لا من الكود."""
+    login = config.load_login()
+    if login is None:
+        raise XtreamError("No login saved: run login.py")
+    url, user, password = login
+    return url.rstrip("/"), user, password</code></pre>
+
+<h2>6. login.py: إدخال بيانات الدخول مرة واحدة</h2>
+<pre><code>"""احفظ بيانات الدخول في خزنة النظام، بعد التحقق منها."""
+from getpass import getpass
+
+import config
+from xtream import XtreamError, login
+
+url = input("Server URL (http://...): ").strip()
+user = input("Username: ").strip()
+password = getpass("Password (hidden): ")
+
+config.save_login(url, user, password)
+try:
+    info = login()
+    print("Saved. Login OK, status:", info.get("status"))
+except XtreamError as e:
+    config.delete_login()             # لا نحتفظ ببيانات لا تعمل
+    print("Not saved:", e)</code></pre>
+<ul>
+<li><code>getpass</code> تخفي كلمة المرور أثناء الكتابة، فلا تظهر على الشاشة ولا في سجل Terminal.</li>
+<li>نتحقق من الدخول بعد الحفظ. إذا فشل نحذف البيانات: لا نحتفظ بكلمة مرور خاطئة.</li>
+</ul>
+
+<h2>7. مشكلة: تحديثان في نفس الوقت</h2>
+<p>الجدولة بدأت تحديثًا، وأنت شغّلت <code>sync.py</code> في نفس اللحظة. كلاهما يأخذ نسخة احتياطية ويكتب في الفهرس. النتيجة غير متوقعة، وطلبات مضاعفة للمزوّد.</p>
+<p>الحل: <strong>قفل</strong>. ملف <code>update.lock</code> يعني "تحديث يعمل الآن".</p>
+
+<h2>8. lock.py</h2>
+<pre><code>"""قفل بسيط: تحديث واحد فقط في نفس الوقت، حتى من برنامجين مختلفين."""
+import os
+import time
+from pathlib import Path
+
+STALE_SECONDS = 3 * 3600    # قفل أقدم من 3 ساعات: بقي من برنامج انهار
+
+
+class LockBusy(Exception):
+    pass
+
+
+class UpdateLock:
+    def __init__(self, path="update.lock"):
+        self.path = Path(path)
+        self.token = f"{os.getpid()}-{time.time()}"
+
+    def __enter__(self):
+        if self.path.exists() and time.time() - self.path.stat().st_mtime &gt; STALE_SECONDS:
+            self.path.unlink(missing_ok=True)
+        try:
+            # O_EXCL: ينجح فقط إذا لم يكن الملف موجودًا. النظام يضمن أن برنامجًا واحدًا ينجح
+            fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            raise LockBusy("Another update is running") from None
+        with os.fdopen(fd, "w") as f:
+            f.write(self.token)
+        return self
+
+    def __exit__(self, *exc):
+        # نحذف القفل فقط إذا كان قفلنا نحن
+        if self.path.exists() and self.path.read_text() == self.token:
+            self.path.unlink()</code></pre>
+<ul>
+<li><code>O_CREAT | O_EXCL</code>: "أنشئ الملف فقط إذا لم يكن موجودًا". النظام يضمن أن برنامجًا واحدًا ينجح، حتى لو حاول اثنان في نفس الجزء من الثانية.</li>
+<li>في القفل رمز فريد. عند الخروج نحذفه فقط إذا كان رمزنا، فلا نحذف قفل برنامج آخر.</li>
+<li>قفل أقدم من 3 ساعات يعني أن برنامجًا انهار وتركه. نعتبره منتهيًا، وإلا توقفت التحديثات إلى الأبد.</li>
+<li><code>with UpdateLock():</code> تحرر القفل حتى لو وقع خطأ في المنتصف.</li>
+</ul>
+<div class="warning"><strong>لا تكتب القفل هكذا:</strong> "إذا لم يوجد الملف، أنشئه". بين السؤال والإنشاء قد يسبقك برنامج آخر. <code>O_EXCL</code> تجعلهما خطوة واحدة.</div>
+
+<h2>9. updater.py: تحديث واحد لكل الأماكن</h2>
+<pre><code>"""تحديث واحد كامل: يستعمله sync.py والجدولة في app.py."""
+from catalog import apply_catalog, backup, connect
+from lock import UpdateLock
+from xtream import call, login
+
+
+class SubscriptionBusy(Exception):
+    pass
+
+
+def run_update():
+    """يعيد رسالة عند النجاح، ويرفع خطأ عند الفشل أو الرفض."""
+    with UpdateLock():
+        info = login()
+        # لا نزاحم من يشاهد: كل الاتصالات المسموحة مستعملة
+        if int(info.get("active_cons") or 0) &gt;= int(info.get("max_connections") or 1):
+            raise SubscriptionBusy("The subscription is in use, update postponed")
+        categories = {c["category_id"]: c["category_name"] for c in call("get_vod_categories")}
+        movies = call("get_vod_streams")
+        backup()
+        conn = connect()
+        try:
+            added, changed, removed = apply_catalog(conn, movies, categories)
+            total = conn.execute("SELECT COUNT(*) FROM movies").fetchone()[0]
+        finally:
+            conn.close()
+    return f"OK: +{added} new, {changed} renamed, -{removed} removed. {total} movies in the index."</code></pre>
+<p>كل ما كان في <code>sync.py</code> صار في <code>run_update()</code>، داخل القفل. ويصبح <code>sync.py</code>:</p>
+<pre><code>"""تحديث يدوي من Terminal."""
+import sys
+
+from catalog import UpdateRefused
+from lock import LockBusy
+from updater import SubscriptionBusy, run_update
+from xtream import XtreamError
+
+try:
+    print(run_update())
+except (XtreamError, UpdateRefused, LockBusy, SubscriptionBusy) as e:
+    sys.exit(f"Error: {e}")</code></pre>
+
+<h2>10. لا نزاحم من يشاهد</h2>
+<p>أغلب الاشتراكات تسمح باتصال واحد أو اثنين. جواب الدخول في Xtream فيه:</p>
+<ul>
+<li><code>max_connections</code>: عدد الاتصالات المسموحة.</li>
+<li><code>active_cons</code>: عدد الاتصالات المستعملة الآن.</li>
+</ul>
+<p>إذا كانت كلها مستعملة، فأحد يشاهد. تحديث الآن قد يقطع مشاهدته أو يُرفض. نؤجّل.</p>
+<p>في الخادم الوهمي نستبدل سطر جواب الدخول، ليمكن محاكاة مشاهد:</p>
+<pre><code>            active = os.environ.get("FAKE_ACTIVE", "0")   # 1 = أحد يشاهد الآن
+            return self.reply(200, {"user_info": {"auth": 1, "status": "Active",
+                                                  "max_connections": "1", "active_cons": active}})</code></pre>
+
+<h2>11. scheduler.py: التحديث اليومي</h2>
+<pre><code>"""التحديث اليومي داخل التطبيق."""
+import threading
+import time
+from datetime import datetime, timedelta
+
+from catalog import connect
+from config import load_settings
+from lock import LockBusy
+from updater import SubscriptionBusy, run_update
+
+
+def due(now, hour, last_ok, retry_at):
+    """هل حان وقت التحديث؟ مرة في اليوم بعد الساعة المختارة."""
+    target = now.replace(hour=hour, minute=0, second=0, microsecond=0)
+    if now &lt; target:
+        return False                       # لم تحن الساعة بعد اليوم
+    if last_ok and last_ok &gt;= target:
+        return False                       # نجح تحديث اليوم
+    return retry_at is None or now &gt;= retry_at
+
+
+def last_ok():
+    conn = connect()
+    try:
+        row = conn.execute("SELECT MAX(at) FROM updates WHERE status = 'ok'").fetchone()
+    finally:
+        conn.close()
+    return datetime.fromisoformat(row[0]) if row[0] else None
+
+
+def loop():
+    retry_at = None
+    while True:
+        now = datetime.now()
+        if due(now, load_settings()["update_hour"], last_ok(), retry_at):
+            try:
+                print(now.strftime("%H:%M"), run_update())
+                retry_at = None
+            except SubscriptionBusy as e:
+                print(now.strftime("%H:%M"), e)
+                retry_at = now + timedelta(minutes=30)
+            except LockBusy:
+                retry_at = now + timedelta(minutes=5)
+            except Exception as e:             # شبكة، رفض، ...: نعيد بعد ساعة
+                print(now.strftime("%H:%M"), "Update failed:", e)
+                retry_at = now + timedelta(hours=1)
+        time.sleep(60)
+
+
+def start():
+    threading.Thread(target=loop, daemon=True).start()</code></pre>
+
+<h2>12. due: متى نحدّث؟</h2>
+<p>دالة صغيرة بلا شبكة ولا قاعدة بيانات، فيسهل اختبارها. مع ساعة التحديث 4:</p>
+<table>
+<tr><th>الآن</th><th>آخر نجاح</th><th>إعادة المحاولة</th><th>نحدّث؟</th></tr>
+<tr><td>03:59</td><td>—</td><td>—</td><td>لا: لم تحن الساعة</td></tr>
+<tr><td>04:00</td><td>—</td><td>—</td><td>نعم</td></tr>
+<tr><td>09:00</td><td>اليوم 04:01</td><td>—</td><td>لا: نجح تحديث اليوم</td></tr>
+<tr><td>09:00</td><td>أمس 23:10</td><td>—</td><td>نعم: الحاسوب كان مطفأ في الساعة 4</td></tr>
+<tr><td>09:00</td><td>—</td><td>09:30</td><td>لا: ننتظر</td></tr>
+<tr><td>09:31</td><td>—</td><td>09:30</td><td>نعم</td></tr>
+</table>
+<div class="success"><strong>الحالة الرابعة مهمة:</strong> إذا كان الحاسوب مطفأ في الساعة 4، يحدث التحديث عند تشغيل التطبيق، لا في الغد.</div>
+
+<h2>13. loop: الفشل جزء من الخطة</h2>
+<table>
+<tr><th>ما حدث</th><th>إعادة المحاولة بعد</th></tr>
+<tr><td>الاشتراك مستعمل</td><td>30 دقيقة</td></tr>
+<tr><td>تحديث آخر يعمل</td><td>5 دقائق</td></tr>
+<tr><td>شبكة، أو رفض، أو أي خطأ آخر</td><td>ساعة</td></tr>
+</table>
+<p>آخر نجاح يُقرأ من جدول <code>updates</code> الذي بنيناه في الدرس 40، فيبقى صحيحًا حتى بعد إعادة تشغيل التطبيق.</p>
+<p><code>daemon=True</code>: الـThread يتوقف مع التطبيق، ولا يمنعه من الإغلاق.</p>
+
+<h2>14. تشغيل الجدولة مع التطبيق</h2>
+<p>في <code>app.py</code> نضيف <code>import scheduler</code>، ونبدأ الجدولة قبل الخادم:</p>
+<pre><code>if __name__ == "__main__":
+    scheduler.start()
+    print("Open http://127.0.0.1:8900  (Ctrl+C to stop)")
+    ThreadingHTTPServer(("127.0.0.1", 8900), Handler).serve_forever()</code></pre>
+
+<h2>15. start.bat: نقرة واحدة</h2>
+<pre><code>@echo off
+cd /d "%~dp0"
+start "My Index" /min python app.py
+timeout /t 2 /nobreak &gt;nul
+start "" http://127.0.0.1:8900</code></pre>
+<ul>
+<li><code>cd /d "%~dp0"</code>: ينتقل إلى مجلد الملف، فيجد التطبيق <code>catalog.db</code> و<code>web/</code> أينما وضعت المجلد.</li>
+<li><code>start /min</code>: يشغّل الخادم في نافذة مصغّرة.</li>
+<li>ننتظر ثانيتين حتى يبدأ الخادم، ثم نفتح المتصفح.</li>
+</ul>
+<p>اصنع له اختصارًا على سطح المكتب. في macOS أو Linux يكفي <code>python3 app.py</code> ثم فتح الرابط.</p>
+
+<h2>16. .gitignore</h2>
+<pre><code>__pycache__/
+.venv/
+*.db
+*.bak
+.env
+update.lock
+settings.json</code></pre>
+<p><code>settings.json</code> ليس سرًا، لكنه يخص حاسوبك.</p>
+
+<h2>17. جرّب</h2>
+<ol>
+<li>أغلق كل نوافذ Terminal القديمة، حتى لا تبقى المتغيرات.</li>
+<li>شغّل الخادم الوهمي، ثم <code>python login.py</code> وأدخل <code>http://127.0.0.1:8800</code> و<code>demo</code> وكلمة مرور خاطئة: "Not saved".</li>
+<li>أعد بكلمة <code>demo123</code>: "Saved".</li>
+<li><code>python sync.py</code> يعمل الآن دون أي متغير.</li>
+<li>شغّل <code>python sync.py</code> في نافذتين في نفس الوقت: واحد ينجح، والآخر "Another update is running".</li>
+<li>أعد تشغيل الخادم الوهمي بـ<code>FAKE_ACTIVE=1</code>، ثم <code>sync.py</code>: "update postponed".</li>
+<li>ضع في <code>settings.json</code> الساعة الحالية، مثل <code>{"update_hour": 15}</code>، واحذف <code>catalog.db</code>، وشغّل <code>app.py</code>: التحديث يحدث وحده خلال ثوانٍ.</li>
+</ol>
+
+<h2>18. Debugging: أخطاء شائعة</h2>
+<ul>
+<li><strong>No login saved:</strong> لم تشغّل <code>login.py</code>، أو شغّلته باسم مستخدم آخر على الحاسوب.</li>
+<li><strong>No recommended backend (keyring):</strong> على Linux دون واجهة رسومية لا توجد خزنة. استعمل Environment Variables هناك.</li>
+<li><strong>Another update is running دائمًا:</strong> بقي <code>update.lock</code> من برنامج انهار. احذفه إذا تأكدت أن لا تحديث يعمل، أو انتظر 3 ساعات.</li>
+<li><strong>start.bat يفتح المتصفح والصفحة لا تعمل:</strong> الخادم لم يبدأ بعد. حدّث الصفحة، أو زد مدة <code>timeout</code>.</li>
+<li><strong>'python' is not recognized:</strong> Python غير موجود في PATH. أعد تثبيته مع خيار Add to PATH، أو استعمل <code>py</code>.</li>
+</ul>
+
+<h2>19. Prompt جيد لهذا الدرس</h2>
+<pre><code>Here is lock.py, a file lock so only one update runs at a time.
+Review it for race conditions between two processes,
+a lock left behind after a crash,
+and one process deleting another process's lock.
+Standard library only, and it must work on Windows.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>هذا lock.py، قفل ملف حتى لا يعمل إلا تحديث واحد في نفس الوقت.<br>راجعه بحثًا عن تسابق بين برنامجين،<br>وقفل يبقى بعد انهيار،<br>وبرنامج يحذف قفل برنامج آخر.<br>المكتبة القياسية فقط، ويجب أن يعمل على Windows.</p></div></details>
+
+<h2>20. Prompt لاختبار الجدولة</h2>
+<pre><code>Write pytest tests for due(now, hour, last_ok, retry_at) in scheduler.py.
+Use fixed datetimes, never datetime.now().
+Include: before the hour, at the hour, already updated today,
+last success yesterday after the hour, and waiting for retry_at.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>اكتب اختبارات pytest لـdue(now, hour, last_ok, retry_at) في scheduler.py.<br>استعمل تواريخ ثابتة، وليس datetime.now() أبدًا.<br>غطِّ: قبل الساعة، وعند الساعة، وتم التحديث اليوم،<br>وآخر نجاح أمس بعد الساعة، وانتظار retry_at.</p></div></details>
+
+<h2>21. تمرين</h2>
+<div class="exercise">
+<p>أضف إلى الصفحة سطرًا يعرض حالة آخر تحديث: وقته، ونتيجته، والرسالة. أضف نقطة <code>/api/status</code> تقرأ آخر سطر من جدول <code>updates</code>.</p>
+</div>
+
+<h2>22. تمرين ثانٍ</h2>
+<div class="exercise">
+<p>أضف إلى الصفحة خانة لساعة التحديث. أرسلها إلى نقطة <code>/api/settings</code> بطلب POST، تستدعي <code>save_settings</code>، وتعيد رسالة الخطأ إذا كانت الساعة غير صحيحة.</p>
+</div>
+
+<h2>23. اختبار ذاتي</h2>
+<ol class="quiz">
+<li data-choices="في خزنة النظام عبر keyring|في settings.json|في الكود" data-answer="0">أين نحفظ كلمة مرور المزوّد على الحاسوب؟</li>
+<li data-choices="لأن السؤال والإنشاء يصبحان خطوة واحدة لا يسبقنا فيها برنامج آخر|لأنه أسرع|لأنه يشفّر الملف" data-answer="0">لماذا ننشئ القفل بـO_EXCL؟</li>
+<li data-choices="نعتبره منتهيًا ونأخذ قفلًا جديدًا|ننتظر إلى الأبد|نحذف قاعدة البيانات" data-answer="0">وجدنا قفلًا عمره 4 ساعات. ماذا نفعل؟</li>
+<li data-choices="نؤجّل التحديث 30 دقيقة|نقطع المشاهدة|نحدّث على أي حال" data-answer="0">active_cons يساوي max_connections. ماذا نفعل؟</li>
+<li data-choices="نعم، لأن آخر نجاح كان قبل الساعة 4 اليوم|لا، ننتظر الغد|فقط إذا ضغط المستخدم زرًا" data-answer="0">الساعة 9 صباحًا، وآخر تحديث ناجح أمس، وساعة التحديث 4. هل نحدّث؟</li>
+<li data-choices="نتحقق من الدخول، وإذا فشل نحذفها|نحفظها دون تحقق|نرسلها إلى المزوّد بالبريد" data-answer="0">ماذا يفعل login.py بعد حفظ البيانات؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>خزنة النظام: Credential Manager أو Keychain.</li>
+<li>النظام يضمن أن برنامجًا واحدًا فقط ينجح.</li>
+<li>قفل قديم بقي من انهيار، فنتجاوزه.</li>
+<li>نؤجّل، حتى لا نزاحم من يشاهد.</li>
+<li>نعم: الحاسوب كان مطفأ أو التطبيق مغلقًا في الساعة 4.</li>
+<li>تحقق، وحذف إذا كانت خاطئة.</li>
+</ol>
+</details>
+
+<h2>24. مهمة المشروع</h2>
+<div class="exercise">
+<p>أضف الملفات الجديدة، وحدّث <code>xtream.py</code> و<code>app.py</code> و<code>fake_xtream.py</code> و<code>.gitignore</code>، ثم:</p>
+<ul>
+<li>جرّب الخطوات السبع في القسم 17.</li>
+<li>على Windows: شغّل التطبيق بـ<code>start.bat</code> واصنع له اختصارًا.</li>
+<li>تأكد في <code>git status</code> أن لا <code>settings.json</code> ولا <code>update.lock</code>.</li>
+<li>أكمل التمرين الأول.</li>
+</ul>
+<pre><code>git add .
+git commit -m "Daily use: keyring login, update lock and scheduler"</code></pre>
+</div>
+
+<h2>25. جسر إلى الدرس القادم</h2>
+<p>التطبيق يجد الفيلم ويعرض نسخه وتفاصيلها. الخطوة الطبيعية التالية: تشغيل النسخة التي اخترتها.</p>
+<p>في الدرس القادم نفتح النسخة في VLC المثبت على حاسوبك، دون أن يظهر رابط البث في الصفحة أو في المتصفح.</p>
+
+<h2>26. خلاصة الدرس</h2>
+<div class="summary">
+<strong>settings.json</strong> → تفضيلات عادية، مع تحقق قبل الحفظ.<br>
+<strong>keyring</strong> → الأسرار في خزنة النظام، لا في ملف.<br>
+<strong>UpdateLock</strong> → تحديث واحد فقط، بـO_EXCL ورمز فريد وانتهاء بعد 3 ساعات.<br>
+<strong>run_update</strong> → تحديث واحد يستعمله Terminal والجدولة.<br>
+<strong>active_cons</strong> → لا نزاحم من يشاهد.<br>
+<strong>due</strong> → مرة في اليوم بعد الساعة المختارة، وتعوض الأيام التي كان فيها الحاسوب مطفأ.<br>
+<strong>قاعدة Vibe Coding:</strong> اطلب من AI أن يكتب المنطق الذي يعتمد على الوقت في دالة تأخذ الوقت كمعامل، لتختبرها بتواريخ ثابتة.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-43">الدرس السابق: التطبيق المحلي في المتصفح</a>
+<span class="nav-btn nav-disabled">الدرس 45 قريبًا</span>
+</div>
+</article>
