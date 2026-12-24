@@ -1,0 +1,312 @@
+<article class="lesson" id="lesson-45">
+<h1>الدرس الخامس والأربعون: فهرس أفلام IPTV — التشغيل في VLC</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> الدرس 44 (الإعدادات والخزنة)، والدرس 43 (الـAPI والصفحة).<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم شكل رابط الفيلم في Xtream، ولماذا هو سر.</li>
+<li>تشغيل برنامج خارجي من Python بأمان بـsubprocess.</li>
+<li>العثور على VLC في Windows وmacOS وLinux.</li>
+<li>بناء الرابط في الخادم فقط، دون أن يصل إلى المتصفح.</li>
+<li>حماية خادمك المحلي من طلبات تأتي من مواقع أخرى.</li>
+<li>السماح بتشغيل نسخة واحدة في كل مرة.</li>
+</ul>
+</div>
+
+<h2>1. أين وصلنا؟</h2>
+<p>التطبيق يجد الفيلم ويعرض نسخه وتفاصيلها. ينقص زر واحد: <strong>شغّل هذه النسخة</strong>.</p>
+<div class="flow">زر التشغيل → POST /api/play (المعرّف فقط) → الخادم يبني الرابط → VLC</div>
+<div class="warning"><strong>تذكير بقاعدة المشروع:</strong> نشاهد من اشتراك يحق لنا استعماله، ولا نحمّل الفيديو ولا نخزّنه. VLC يشغّل البث مباشرة.</div>
+
+<h2>2. رابط الفيلم في Xtream</h2>
+<pre><code>http://SERVER/movie/USER/PASSWORD/106.mp4</code></pre>
+<p>المعرّف والصيغة (<code>mp4</code> أو <code>mkv</code>...) من المزوّد. والجزء الخطير: <strong>المستخدم وكلمة المرور داخل الرابط</strong>، وليس في Query Parameters هذه المرة.</p>
+<p>أي مكان يصل إليه هذا الرابط يعرف اشتراكك: المتصفح وتاريخه، والصفحة، وDevTools، والسجلات.</p>
+
+<h2>3. القرار: المتصفح لا يرى الرابط أبدًا</h2>
+<ul>
+<li>الصفحة ترسل <strong>المعرّف فقط</strong>: <code>{"id": 106}</code>.</li>
+<li>الخادم يبني الرابط من الخزنة، ويعطيه لـVLC مباشرة.</li>
+<li>الجواب إلى الصفحة: <code>{"ok": true}</code> فقط.</li>
+</ul>
+<div class="danger"><strong>لا تقبل رابطًا من الصفحة.</strong> لو كان الخادم يشغّل أي رابط تعطيه الصفحة، لأمكن لأي أحد يصل إليه أن يجعل حاسوبك يفتح ما يشاء.</div>
+
+<h2>4. playback.py</h2>
+<pre><code>"""تشغيل نسخة في VLC المثبت على الحاسوب. الرابط لا يخرج إلى المتصفح أبدًا."""
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from urllib.parse import quote
+
+from xtream import call, settings
+
+
+class PlaybackError(Exception):
+    pass
+
+
+def find_vlc():
+    """أين VLC؟ VLC_PATH إن وُجد، ثم الأماكن المعتادة في كل نظام."""
+    candidates = [os.environ.get("VLC_PATH", "")]
+    for root in ("ProgramFiles", "ProgramFiles(x86)"):                       # Windows
+        if os.environ.get(root):
+            candidates.append(str(Path(os.environ[root]) / "VideoLAN" / "VLC" / "vlc.exe"))
+    candidates.append("/Applications/VLC.app/Contents/MacOS/VLC")             # macOS
+    candidates.append(shutil.which("vlc") or "")                             # Linux وPATH
+    for path in candidates:
+        if path and Path(path).is_file():
+            return path
+    raise PlaybackError("VLC was not found. Install it from videolan.org")
+
+
+def stream_url(movie_id):
+    """نبني الرابط من بيانات الدخول المحفوظة والمعرّف فقط، لا من أي نص قادم من الصفحة."""
+    data = call("get_vod_info", vod_id=movie_id).get("movie_data") or {}
+    ext = str(data.get("container_extension", "")).lower()
+    if not re.fullmatch(r"[a-z0-9]{1,5}", ext):
+        raise PlaybackError("The provider did not give a video format for this version")
+    base, user, password = settings()
+    return f"{base}/movie/{quote(user, safe='')}/{quote(password, safe='')}/{movie_id}.{ext}"
+
+
+class Player:
+    """نسخة واحدة في كل مرة: الاشتراك يسمح غالبًا باتصال واحد."""
+
+    def __init__(self):
+        self.process = None
+
+    def playing(self):
+        return self.process is not None and self.process.poll() is None
+
+    def play(self, movie_id):
+        if self.playing():
+            raise PlaybackError("Close VLC before opening another version")
+        vlc = find_vlc()
+        url = stream_url(movie_id)
+        try:
+            # قائمة لا نص، دون shell، ودون حفظ في "الملفات الأخيرة" في VLC
+            self.process = subprocess.Popen(
+                [vlc, "--no-qt-recentplay", "--play-and-exit", url],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            raise PlaybackError("VLC could not be started") from None</code></pre>
+
+<h2>5. find_vlc: أين VLC؟</h2>
+<table>
+<tr><th>النظام</th><th>المكان</th></tr>
+<tr><td>Windows</td><td><code>Program Files\VideoLAN\VLC\vlc.exe</code></td></tr>
+<tr><td>macOS</td><td><code>/Applications/VLC.app/Contents/MacOS/VLC</code></td></tr>
+<tr><td>Linux</td><td>الأمر <code>vlc</code> في PATH</td></tr>
+</table>
+<p>وإذا ثبّتّه في مكان آخر، ضع مساره في المتغير <code>VLC_PATH</code>. وإذا لم يوجد، رسالة واضحة تقول من أين تثبّته.</p>
+
+<h2>6. stream_url: الصيغة من المزوّد</h2>
+<p>نطلب <code>get_vod_info</code> ونقرأ <code>container_extension</code> من <code>movie_data</code>. نقبلها فقط إذا كانت حروفًا صغيرة وأرقامًا، من 1 إلى 5. لا يدخل إلى الرابط أي نص لم نتحقق منه.</p>
+<p><code>quote(..., safe='')</code> تحوّل الرموز الخاصة في المستخدم وكلمة المرور، مثل <code>/</code> و<code>@</code>، حتى لا تكسر الرابط.</p>
+<div class="note">نطلب التفاصيل من المزوّد عند كل تشغيل، لا من <code>info_cache</code>: طلب واحد صغير، ونضمن صيغة حالية.</div>
+
+<h2>7. subprocess.Popen بأمان</h2>
+<ul>
+<li><strong>قائمة لا نص:</strong> <code>[vlc, ..., url]</code>. كل عنصر يصل إلى VLC كما هو، ولا يمر بـshell. رابط فيه <code>&amp;</code> أو <code>;</code> لا يصبح أمرًا.</li>
+<li><strong>Popen لا run:</strong> نشغّل VLC ونعود فورًا، فلا تتجمّد الصفحة حتى ينتهي الفيلم.</li>
+<li><strong>DEVNULL:</strong> لا نقرأ مخرجات VLC ولا نحفظها، فقد تحتوي الرابط.</li>
+<li><code>--no-qt-recentplay</code>: لا يحفظ VLC الرابط في قائمة "الملفات الأخيرة".</li>
+<li><code>--play-and-exit</code>: يُغلق VLC عند نهاية الفيلم.</li>
+</ul>
+<div class="warning"><strong>حد يجب أن تعرفه:</strong> VLC يحتاج الرابط ليشغّله، فهو موجود في سطر أوامر VLC أثناء التشغيل، ويمكن لبرامج على نفس الحاسوب رؤيته. على حاسوبك الشخصي هذا مقبول. على حاسوب مشترك، لا.</div>
+
+<h2>8. Player: نسخة واحدة في كل مرة</h2>
+<p>أغلب الاشتراكات تسمح باتصال واحد. فتح نسخة ثانية قد يقطع الأولى أو يُرفض. <code>process.poll()</code> تعيد <code>None</code> ما دام VLC مفتوحًا، فنرفض تشغيلًا جديدًا حتى يُغلق.</p>
+<p>ومن الدرس 44: أثناء المشاهدة يرى المزوّد اتصالًا مستعملًا، فتؤجّل الجدولة التحديث تلقائيًا.</p>
+
+<h2>9. app.py: نقطة /api/play</h2>
+<p>في الأعلى، مع <code>from playback import PlaybackError, Player</code>:</p>
+<pre><code>INFO_DAYS = 7    # نعيد طلب التفاصيل من المزوّد بعد أسبوع
+ORIGIN = "http://127.0.0.1:8900"
+player = Player()</code></pre>
+<p>وفي <code>Handler</code>، قبل <code>def json</code>:</p>
+<pre><code>    def do_POST(self):
+        # صفحة من موقع آخر قد تحاول إرسال طلب إلى خادمك المحلي: نقبل صفحتنا فقط
+        if self.headers.get("Origin", ORIGIN) != ORIGIN or \
+                self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+            return self.json(403, {"error": "forbidden"})
+        if self.path != "/api/play":
+            return self.json(404, {"error": "not found"})
+        try:
+            length = min(int(self.headers.get("Content-Length") or 0), 1000)
+            movie_id = json.loads(self.rfile.read(length) or b"{}").get("id")
+            if not isinstance(movie_id, int) or movie_id &lt;= 0:
+                return self.json(400, {"error": "invalid id"})
+            player.play(movie_id)
+            return self.json(200, {"ok": True})                 # لا نعيد الرابط أبدًا
+        except (ValueError, AttributeError):
+            return self.json(400, {"error": "invalid request"})
+        except (PlaybackError, XtreamError) as e:
+            return self.json(502, {"error": str(e)})</code></pre>
+
+<h2>10. لماذا POST؟</h2>
+<p>GET للقراءة فقط. التشغيل <strong>فعل</strong>: يفتح برنامجًا على حاسوبك ويستعمل اشتراكك. المتصفح قد يكرر طلبات GET أو يحمّلها مسبقًا، ولا يفعل ذلك مع POST.</p>
+
+<h2>11. خطر لا تراه: مواقع أخرى</h2>
+<p>خادمك على <code>127.0.0.1</code>، فلا يصل إليه جهاز آخر. لكن <strong>متصفحك</strong> يصل إليه. أي موقع تزوره يمكنه أن يحاول:</p>
+<pre><code>fetch('http://127.0.0.1:8900/api/play', {method: 'POST', body: '{"id":106}'})</code></pre>
+<p>بدون حماية، كان VLC سيُفتح لمجرد زيارة صفحة. هذا هجوم اسمه CSRF.</p>
+<p>دفاعان في <code>do_POST</code>:</p>
+<ul>
+<li><strong>Origin:</strong> المتصفح يرسل في كل طلب POST من صفحة اسم الموقع الذي أرسله. نقبل صفحتنا فقط.</li>
+<li><strong>Content-Type: application/json:</strong> موقع آخر لا يستطيع إرسالها دون أن يسأل المتصفح خادمنا أولًا (Preflight). خادمنا لا يجيب على هذا السؤال، فيمنع المتصفح الطلب.</li>
+</ul>
+<div class="success">جرّبنا ذلك فعلًا: صفحة على موقع آخر حاولت الطريقتين، ولم يُفتح VLC.</div>
+
+<h2>12. التحقق من المعرّف</h2>
+<ul>
+<li>نقرأ 1000 بايت كحد أقصى من الطلب.</li>
+<li>نقبل <code>id</code> عددًا صحيحًا موجبًا فقط: <code>"106"</code> و<code>-1</code> و<code>1.5</code> مرفوضة.</li>
+<li>JSON غير صالح أو قائمة بدل Object: <code>400</code>، لا انهيار.</li>
+</ul>
+
+<h2>13. الصفحة: زر التشغيل</h2>
+<p>في <code>showInfo</code>، بعد سطر التفاصيل، نضيف الزر، ثم دالة <code>playVersion</code>:</p>
+<pre><code>  const play = document.createElement('button');
+  play.className = 'play';
+  play.textContent = '▶ تشغيل في VLC';
+  const msg = document.createElement('div');
+  play.onclick = () =&gt; playVersion(id, msg);
+  box.append(document.createElement('br'), play, msg);
+}
+
+async function playVersion(id, msg) {
+  msg.textContent = '…';
+  const res = await fetch('/api/play', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id })
+  });
+  const data = await res.json();
+  msg.className = res.ok ? '' : 'error';
+  msg.textContent = res.ok ? 'فُتح في VLC.' : data.error;
+}</code></pre>
+<p>وفي CSS:</p>
+<pre><code>  .play { margin-top: 10px; border: 0; background: #e85d04; color: #fff; border-radius: 8px; padding: 10px 16px; font-size: 16px; cursor: pointer; }</code></pre>
+
+<h2>14. الخادم الوهمي يجيب على رابط الفيلم</h2>
+<p>نضيف <code>"container_extension": "mp4"</code> إلى <code>movie_data</code> في <code>vod_info</code>، ثم في <code>do_GET</code> أول سطر بعد قراءة الرابط:</p>
+<pre><code>        if url.path.startswith("/movie/"):
+            return self.video(url.path)</code></pre>
+<p>ودالة في <code>Handler</code>:</p>
+<pre><code>    def video(self, path):
+        """/movie/USER/PASS/ID.EXT — ليس فيديو حقيقيًا: نتحقق فقط أن الطلب وصل صحيحًا."""
+        parts = path.split("/")
+        if len(parts) != 5 or parts[2] != USER or parts[3] != PASSWORD:
+            return self.reply(403, {"error": "forbidden"})
+        print("Video requested:", parts[4])          # المعرّف فقط، دون بيانات الدخول
+        body = b"not a real video"
+        self.send_response(200)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)</code></pre>
+<div class="note"><strong>ليس فيديو حقيقيًا.</strong> مع الخادم الوهمي يُفتح VLC ثم يقول إنه لا يستطيع قراءة الملف. هذا متوقع: المهم أن يظهر في نافذة الخادم <code>Video requested: 106.mp4</code>، أي أن الرابط بُني صحيحًا ووصل. مع اشتراك حقيقي يبدأ الفيلم.</div>
+
+<h2>15. جرّب</h2>
+<ol>
+<li>ثبّت VLC من videolan.org إن لم يكن عندك.</li>
+<li>شغّل الخادم الوهمي، ثم <code>start.bat</code> أو <code>python app.py</code>.</li>
+<li>ابحث عن <code>amelie</code>، اختر نسخة، اضغط "تشغيل في VLC".</li>
+<li>تحقق في نافذة الخادم الوهمي: <code>Video requested</code>.</li>
+<li>اضغط الزر مرة أخرى وVLC مفتوح: "Close VLC before opening another version".</li>
+<li>افتح DevTools ← Network ← طلب <code>play</code>: الطلب فيه المعرّف، والجواب <code>ok</code>. لا رابط في أي مكان.</li>
+</ol>
+
+<h2>16. Debugging: أخطاء شائعة</h2>
+<ul>
+<li><strong>VLC was not found:</strong> ضع المسار الكامل لـvlc.exe في <code>VLC_PATH</code>.</li>
+<li><strong>forbidden عند الضغط على الزر:</strong> فتحت الصفحة من <code>localhost:8900</code> بدل <code>127.0.0.1:8900</code>. بالنسبة للمتصفح هما موقعان مختلفان.</li>
+<li><strong>did not give a video format:</strong> المزوّد لا يعرف هذه النسخة، أو لم يرسل <code>container_extension</code>.</li>
+<li><strong>VLC يُفتح ويقول 403 مع اشتراك حقيقي:</strong> الاشتراك مستعمل على جهاز آخر، أو منتهٍ.</li>
+<li><strong>"Close VLC" مع أن VLC مغلق:</strong> ما زال يعمل في الخلفية. أغلقه من مدير المهام.</li>
+</ul>
+
+<h2>17. Prompt جيد لهذا الدرس</h2>
+<pre><code>Review playback.py and the /api/play endpoint in app.py.
+- the stream URL contains the password: can it reach the browser, a log, or a file?
+- can a page on another website trigger playback?
+- can any input reach the command line other than a validated integer id?
+Do not use shell=True.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع playback.py ونقطة /api/play في app.py.<br>- رابط البث فيه كلمة المرور: هل يمكن أن يصل إلى المتصفح أو سجل أو ملف؟<br>- هل يمكن لصفحة على موقع آخر أن تشغّل الفيديو؟<br>- هل يمكن لأي مدخل أن يصل إلى سطر الأوامر غير معرّف عدد صحيح متحقق منه؟<br>لا تستعمل shell=True.</p></div></details>
+
+<h2>18. Prompt لتجربة الهجوم بنفسك</h2>
+<pre><code>Write a small HTML page I can serve on another port (python -m http.server 8777)
+that tries to call POST http://127.0.0.1:8900/api/play in every way a browser allows,
+so I can check that my local server rejects all of them.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>اكتب صفحة HTML صغيرة أشغّلها على منفذ آخر (python -m http.server 8777)<br>تحاول استدعاء POST http://127.0.0.1:8900/api/play بكل طريقة يسمح بها المتصفح،<br>لأتحقق أن خادمي المحلي يرفضها كلها.</p></div></details>
+<div class="success">هذا اختبار أمان على خادمك أنت. جرّبه، وتأكد أن نافذة الخادم الوهمي لا تُظهر أي <code>Video requested</code>.</div>
+
+<h2>19. تمرين</h2>
+<div class="exercise">
+<p>أضف نقطة GET <code>/api/playing</code> تعيد <code>{"playing": true}</code> أو <code>false</code>. واجعل الصفحة تعطّل زر التشغيل وتكتب "VLC مفتوح" ما دام التشغيل جاريًا. تلميح: اسأل الخادم كل 5 ثوانٍ.</p>
+</div>
+
+<h2>20. تمرين ثانٍ</h2>
+<div class="exercise">
+<p>جرّب الرفض بنفسك من Terminal: أرسل بـcurl طلبًا بـ<code>Origin: https://example.com</code>، وآخر بـ<code>Content-Type: text/plain</code>، وثالثًا بـ<code>{"id": "106"}</code>. توقّع رمز كل جواب قبل أن تجرّب.</p>
+</div>
+
+<h2>21. اختبار ذاتي</h2>
+<ol class="quiz">
+<li data-choices="المعرّف فقط|رابط الفيلم كاملًا|المستخدم وكلمة المرور" data-answer="0">ماذا ترسل الصفحة إلى /api/play؟</li>
+<li data-choices="لأن كل عنصر يصل إلى VLC كما هو دون shell|لأنه أسرع|لأن VLC يتطلب ذلك" data-answer="0">لماذا نمرّر الأوامر إلى Popen كقائمة لا كنص؟</li>
+<li data-choices="لأن التشغيل فعل، والمتصفح قد يكرر طلبات GET|لأن GET لا يقبل JSON في Python|لا فرق" data-answer="0">لماذا /api/play بـPOST لا GET؟</li>
+<li data-choices="صفحة على موقع آخر تزوره تجعل متصفحك يرسل طلبًا إلى خادمك المحلي|شخص على الإنترنت يصل إلى 127.0.0.1 مباشرة|VLC يفتح موقعًا آخر" data-answer="0">ما خطر CSRF على خادم محلي؟</li>
+<li data-choices="Origin وContent-Type: application/json|كلمة مرور في الرابط|تغيير المنفذ" data-answer="0">ما الدفاعان في do_POST؟</li>
+<li data-choices="نرفض حتى يُغلق VLC|نفتح نافذة VLC ثانية|نغلق الأولى تلقائيًا" data-answer="0">VLC مفتوح والمستخدم ضغط تشغيل نسخة أخرى. ماذا نفعل؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>المعرّف، والخادم يبني الرابط.</li>
+<li>لا shell، فلا يصبح أي رمز في الرابط أمرًا.</li>
+<li>التشغيل يغيّر شيئًا، وطلبات GET قد تُكرر أو تُحمّل مسبقًا.</li>
+<li>متصفحك يصل إلى 127.0.0.1، فيمكن لأي صفحة أن تحاول.</li>
+<li>Origin يحدد المرسل، وJSON يفرض سؤالًا مسبقًا لا يجيب عليه خادمنا.</li>
+<li>نرفض: الاشتراك يسمح غالبًا باتصال واحد.</li>
+</ol>
+</details>
+
+<h2>22. مهمة المشروع</h2>
+<div class="exercise">
+<p>أضف <code>playback.py</code>، وحدّث <code>app.py</code> و<code>web/index.html</code> و<code>fake_xtream.py</code>، ثم:</p>
+<ul>
+<li>جرّب الخطوات الست في القسم 15.</li>
+<li>أكمل التمرين الثاني، وتأكد من الرموز الثلاثة.</li>
+<li>جرّب صفحة البرومبت الثاني على منفذ آخر، وتأكد أن VLC لم يُفتح.</li>
+<li>ابحث في المشروع عن <code>demo123</code>: يجب ألا تجدها إلا في <code>fake_xtream.py</code>.</li>
+</ul>
+<pre><code>git add .
+git commit -m "Play a version in VLC without exposing the stream URL"</code></pre>
+</div>
+
+<h2>23. جسر إلى الدرس القادم</h2>
+<p>التطبيق الآن كامل للاستعمال: يبحث، ويجمع، ويشغّل. لكن ما يعرفه عن الفيلم هو ما كتبه المزوّد فقط: اسم فوضوي، ووصف ناقص أحيانًا، ولا ملصق موثوق.</p>
+<p>في الدرس القادم نربط الأعمال بـTMDB، قاعدة بيانات الأفلام المفتوحة: عنوان رسمي بعدة لغات، وملصق، وتقييم. ونتعلم أصعب قاعدة في المشروع: متى <strong>لا</strong> نربط.</p>
+
+<h2>24. خلاصة الدرس</h2>
+<div class="summary">
+<strong>رابط Xtream</strong> → /movie/USER/PASSWORD/ID.EXT: سر كامل.<br>
+<strong>المتصفح</strong> → يرسل المعرّف، ويستقبل ok. لا رابط أبدًا.<br>
+<strong>stream_url</strong> → من الخزنة والمعرّف وصيغة متحقق منها.<br>
+<strong>Popen</strong> → قائمة، دون shell، دون مخرجات محفوظة.<br>
+<strong>POST + Origin + JSON</strong> → لا يستطيع موقع آخر تشغيل VLC عبر متصفحك.<br>
+<strong>Player</strong> → نسخة واحدة في كل مرة.<br>
+<strong>قاعدة Vibe Coding:</strong> كلما أضاف AI نقطة API تفعل شيئًا على حاسوبك، اسأله: هل يمكن لصفحة على موقع آخر أن تستدعيها؟
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-44">الدرس السابق: تطبيق يُستعمل كل يوم</a>
+<span class="nav-btn nav-disabled">الدرس 46 قريبًا</span>
+</div>
+</article>
