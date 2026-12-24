@@ -1,0 +1,335 @@
+<article class="lesson" id="lesson-40">
+<h1>الدرس الأربعون: تطبيق للتلفاز — التنقل بالريموت والتركيز</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> الدرس 39 (تطبيق webOS مثبت على التلفاز، وأوامر ares).<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم معنى التركيز (Focus) في واجهة لا تُلمس.</li>
+<li>قراءة رموز أزرار ريموت webOS والتعامل معها.</li>
+<li>بناء شبكة قنوات يتنقل فيها المستخدم بالأسهم.</li>
+<li>جعل الأسهم تعمل صحيحًا في واجهة من اليمين إلى اليسار.</li>
+<li>التعامل مع زر Back داخل التطبيق ثم للخروج منه.</li>
+<li>دعم مؤشر Magic Remote إلى جانب الأسهم.</li>
+<li>فصل التطبيق إلى index.html وstyle.css وapp.js.</li>
+</ul>
+</div>
+
+<h2>1. أين وصلنا؟</h2>
+<p>في الدرس 39 ثبّتنا على التلفاز صفحة تعرض رموز الأزرار. الآن نبني أول واجهة حقيقية: شبكة قنوات يتنقل فيها المستخدم بالريموت.</p>
+<p>القنوات في هذا الدرس أسماء فقط. قراءة قائمة حقيقية تأتي في الدرس 41، والتشغيل بعده.</p>
+
+<h2>2. التلفاز لا يُلمس: فكرة التركيز</h2>
+<p>على الهاتف يضغط المستخدم ما يريد مباشرة. على التلفاز لا يوجد إصبع: يوجد دائمًا <strong>عنصر واحد عليه التركيز</strong>، والأسهم تنقل التركيز، وزر OK يختار ما عليه التركيز.</p>
+<div class="flow">سهم → ينتقل التركيز → OK → يُفتح العنصر → Back → رجوع</div>
+<p>ثلاث قواعد لا تتنازل عنها:</p>
+<ul>
+<li>يجب أن يرى المستخدم <strong>دائمًا</strong> أين التركيز، من مسافة ثلاثة أمتار.</li>
+<li>كل سهم يفعل ما يتوقعه المستخدم، ولا يُفقد التركيز أبدًا.</li>
+<li>Back يرجع خطوة واحدة، ولا يخرج من التطبيق إلا من الشاشة الرئيسية.</li>
+</ul>
+
+<h2>3. رموز أزرار الريموت</h2>
+<p>هذه الرموز القياسية في webOS. قارنها بما سجّلته في مهمة الدرس 39:</p>
+<table>
+<tr><th>الزر</th><th>keyCode</th></tr>
+<tr><td>يسار / أعلى / يمين / أسفل</td><td>37 / 38 / 39 / 40</td></tr>
+<tr><td>OK</td><td>13</td></tr>
+<tr><td>Back</td><td>461</td></tr>
+<tr><td>أحمر / أخضر / أصفر / أزرق</td><td>403 / 404 / 405 / 406</td></tr>
+<tr><td>الأرقام 0–9</td><td>48–57</td></tr>
+</table>
+<div class="note"><strong>إذا وجدت رقمًا مختلفًا في تلفازك،</strong> فالمرجع هو ما سجّلته أنت. غيّره في الكود، فالرموز كلها في مكان واحد.</div>
+
+<h2>4. البنية الجديدة للمشروع</h2>
+<p>الصفحة ستكبر، فنفصلها من الآن، كما فعلنا في الدرس 2:</p>
+<pre><code>mytv/
+├── appinfo.json
+├── index.html     ← الهيكل فقط
+├── style.css      ← الشكل
+├── app.js         ← السلوك
+├── icon.png
+├── largeIcon.png
+└── webOSTVjs-1.2.13/</code></pre>
+
+<h2>5. index.html</h2>
+<pre><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="ar" dir="rtl"&gt;
+&lt;head&gt;
+&lt;meta charset="UTF-8"&gt;
+&lt;title&gt;My TV&lt;/title&gt;
+&lt;link rel="stylesheet" href="style.css"&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;header&gt;
+  &lt;h1&gt;My TV&lt;/h1&gt;
+  &lt;p id="hint"&gt;الأسهم للتنقل · OK للاختيار · Back للرجوع&lt;/p&gt;
+&lt;/header&gt;
+&lt;main id="grid"&gt;&lt;/main&gt;
+&lt;div id="panel" hidden&gt;
+  &lt;h2 id="panelTitle"&gt;&lt;/h2&gt;
+  &lt;p&gt;اضغط Back للرجوع إلى القنوات.&lt;/p&gt;
+&lt;/div&gt;
+&lt;script src="webOSTVjs-1.2.13/webOSTV.js"&gt;&lt;/script&gt;
+&lt;script src="app.js"&gt;&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p>الجديد هنا:</p>
+<ul>
+<li><code>#grid</code> فارغة: app.js يملؤها بالقنوات.</li>
+<li><code>#panel</code> نافذة تظهر عند الضغط على OK. مخفية بـ<code>hidden</code> في البداية.</li>
+<li>نحمّل <code>webOSTV.js</code> من LG قبل app.js، لأننا سنستعمل منها دالة الخروج من التطبيق.</li>
+</ul>
+
+<h2>6. style.css — تصميم يُرى من بعيد</h2>
+<pre><code>body { margin: 0; background: #101820; color: #fff; font-family: sans-serif; }
+header { display: flex; align-items: baseline; gap: 40px; padding: 40px 90px 10px; }
+h1 { font-size: 56px; margin: 0; }
+#hint { font-size: 28px; opacity: .7; margin: 0; }
+#grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 30px;
+        padding: 30px 90px 60px; }
+.tile { height: 160px; border-radius: 20px; background: #1f2d3d;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 34px; outline: none; transition: transform .15s; }
+.tile.focus { background: #2563eb; transform: scale(1.08);
+              box-shadow: 0 0 0 6px #fbbf24; }
+#panel { position: fixed; inset: 0; background: rgba(0,0,0,.85);
+         display: flex; flex-direction: column; align-items: center;
+         justify-content: center; font-size: 36px; }
+#panel[hidden] { display: none; }
+#panel h2 { font-size: 80px; margin: 0 0 20px; }</code></pre>
+<ul>
+<li>شاشة التلفاز 1920×1080. الهوامش الجانبية 90px تمنع قص الأطراف في بعض الشاشات.</li>
+<li>البطاقة التي عليها التركيز تأخذ الصنف <code>focus</code>: لون أزرق، وتكبير خفيف، وإطار أصفر.</li>
+<li><code>transition</code> تجعل حركة التركيز ناعمة، فيتابعها المستخدم بعينه.</li>
+</ul>
+<div class="warning"><strong>لا تعتمد على اللون وحده.</strong> بعض الشاشات تُظهر الألوان باهتة. الإطار والتكبير يجعلان التركيز واضحًا مهما كانت إعدادات التلفاز.</div>
+
+<h2>7. app.js — البيانات والرموز</h2>
+<pre><code>// قنوات تجريبية: أسماء فقط في هذا الدرس، والبث يأتي لاحقًا
+const channels = [
+  'أخبار 1', 'رياضة 1', 'أفلام 1', 'أطفال 1', 'وثائقي 1',
+  'أخبار 2', 'رياضة 2', 'أفلام 2', 'أطفال 2', 'وثائقي 2',
+  'موسيقى', 'طبخ', 'علوم', 'سفر', 'تاريخ'
+];
+const COLS = 5;
+
+// رموز ريموت webOS (تحقق منها بتطبيق الدرس 39)
+const KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 461, ESC: 27 };
+
+const grid = document.getElementById('grid');
+const panel = document.getElementById('panel');
+let focus = 0;
+
+// ارسم البطاقات
+channels.forEach((name, i) =&gt; {
+  const tile = document.createElement('div');
+  tile.className = 'tile';
+  tile.textContent = name;
+  // ريموت Magic: المؤشر يحرك التركيز، والنقر = OK
+  tile.addEventListener('mouseenter', () =&gt; setFocus(i));
+  tile.addEventListener('click', () =&gt; { setFocus(i); openChannel(); });
+  grid.append(tile);
+});
+
+function setFocus(i) {
+  if (i &lt; 0 || i &gt;= channels.length) return;   // لا نخرج من الشبكة
+  grid.children[focus].classList.remove('focus');
+  focus = i;
+  const tile = grid.children[focus];
+  tile.classList.add('focus');
+  tile.scrollIntoView({ block: 'nearest' });
+}
+
+function openChannel() {
+  document.getElementById('panelTitle').textContent = channels[focus];
+  panel.hidden = false;
+}
+
+function back() {
+  if (!panel.hidden) { panel.hidden = true; return; }   // أغلق النافذة أولًا
+  if (window.webOS &amp;&amp; webOS.platformBack) webOS.platformBack(); // ثم اخرج من التطبيق
+}
+
+document.addEventListener('keydown', (e) =&gt; {
+  const row = Math.floor(focus / COLS);
+  const isBack = e.keyCode === KEY.BACK || e.keyCode === KEY.ESC; // Esc للتجربة على الحاسوب
+  if (!panel.hidden &amp;&amp; !isBack) return; // النافذة مفتوحة: Back فقط
+  switch (e.keyCode) {
+    // الواجهة من اليمين إلى اليسار: السهم الأيسر = البطاقة التالية
+    case KEY.LEFT:
+      if ((focus + 1) % COLS !== 0) setFocus(focus + 1);
+      break;
+    case KEY.RIGHT:
+      if (focus % COLS !== 0) setFocus(focus - 1);
+      break;
+    case KEY.DOWN: setFocus(Math.min(focus + COLS, channels.length - 1)); break;
+    case KEY.UP: if (row &gt; 0) setFocus(focus - COLS); break;
+    case KEY.OK: openChannel(); break;
+    default:
+      if (!isBack) return;
+      back();
+  }
+  e.preventDefault();
+});
+
+setFocus(0);</code></pre>
+<p>نشرحه قطعة قطعة في الأقسام التالية.</p>
+
+<h2>8. رسم الشبكة</h2>
+<p>لكل قناة نصنع <code>div</code> بالصنف <code>tile</code> ونضيفها إلى <code>#grid</code>. هذا ما فعلناه في الدرس 3 مع قائمة المهام.</p>
+<p>نحفظ في <code>focus</code> رقم البطاقة التي عليها التركيز. البداية: البطاقة 0.</p>
+
+<h2>9. setFocus — قلب الواجهة</h2>
+<p>كل حركة تمر بدالة واحدة:</p>
+<ul>
+<li>ترفض أي رقم خارج الشبكة، فلا يضيع التركيز أبدًا.</li>
+<li>تزيل <code>focus</code> من البطاقة القديمة وتضعه على الجديدة.</li>
+<li><code>scrollIntoView({ block: 'nearest' })</code> تمرّر الصفحة إذا كانت البطاقة خارج الشاشة.</li>
+</ul>
+<div class="success"><strong>قاعدة:</strong> لا تغيّر التركيز من أي مكان آخر. كل شيء يمر عبر <code>setFocus</code>، فيسهل تتبع أي خطأ.</div>
+
+<h2>10. الأسهم: صف وعمود</h2>
+<p>الشبكة 5 أعمدة. البطاقة رقم <code>i</code> في الصف <code>Math.floor(i / 5)</code>.</p>
+<ul>
+<li><strong>أسفل:</strong> <code>focus + 5</code>، ولا نتجاوز آخر بطاقة.</li>
+<li><strong>أعلى:</strong> <code>focus - 5</code> إذا لم نكن في الصف الأول.</li>
+<li><strong>داخل الصف:</strong> نتوقف عند طرفه، فلا ينتقل السهم إلى صف آخر فجأة.</li>
+</ul>
+<pre><code>(يمين الشاشة)            (يسارها)
+ 0    1    2    3    4
+ 5    6    7    8    9
+10   11   12   13   14</code></pre>
+
+<h2>11. الأسهم في واجهة من اليمين إلى اليسار</h2>
+<p>الصفحة <code>dir="rtl"</code>، فالبطاقة 0 على <strong>اليمين</strong> والبطاقة 1 على يسارها.</p>
+<p>المستخدم يضغط السهم الأيسر ويتوقع أن يتحرك التركيز <strong>يسارًا على الشاشة</strong>، أي إلى البطاقة التالية <code>focus + 1</code>. والسهم الأيمن إلى السابقة.</p>
+<div class="warning"><strong>هذا أكثر خطأ ستراه في كود AI لتطبيق عربي:</strong> السهم الأيمن يزيد الرقم، فتتحرك البطاقة عكس السهم. اختبر دائمًا بعينك: هل يتحرك التركيز في اتجاه السهم؟</div>
+
+<h2>12. OK: اختيار القناة</h2>
+<p><code>openChannel()</code> تعرض اسم القناة في النافذة. في الدرس 42 ستشغّل البث بدل ذلك.</p>
+<p>عندما تكون النافذة مفتوحة نتجاهل كل الأزرار إلا Back، حتى لا يتحرك التركيز في الشبكة خلفها.</p>
+
+<h2>13. Back: الرجوع خطوة خطوة</h2>
+<p>دالة <code>back()</code> ترتّب الرجوع:</p>
+<ol>
+<li>إذا كانت النافذة مفتوحة: أغلقها فقط.</li>
+<li>إذا كنا في الشاشة الرئيسية: اخرج من التطبيق بـ<code>webOS.platformBack()</code> من مكتبة LG.</li>
+</ol>
+<p>على الحاسوب لا يوجد زر Back، فجعلنا <strong>Esc</strong> يقوم بعمله للتجربة.</p>
+
+<h2>14. disableBackHistoryAPI</h2>
+<p>افتراضيًا، يحوّل التلفاز زر Back إلى "رجوع في تاريخ المتصفح". تطبيقنا صفحة واحدة، فقد يخرج من التطبيق مباشرة قبل أن يصل الزر إلى كودنا.</p>
+<p>نطلب من التلفاز أن يترك Back لنا، ونزيد <code>version</code>:</p>
+<pre><code>{
+  "id": "com.mytv.player",
+  "version": "0.0.2",
+  "vendor": "My Name",
+  "type": "web",
+  "main": "index.html",
+  "title": "My TV",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "requiredACG": [],
+  "disableBackHistoryAPI": true
+}</code></pre>
+<div class="note">هذا الحقل موجود في مخطط appinfo.json الرسمي من LG، المرفق مع webOS CLI.</div>
+
+<h2>15. ريموت Magic: المؤشر</h2>
+<p>ريموت Magic من LG يُظهر مؤشرًا مثل الفأرة. المستخدم قد يحرّكه بدل الأسهم. لذلك:</p>
+<ul>
+<li><code>mouseenter</code> على بطاقة ينقل التركيز إليها.</li>
+<li><code>click</code> عليها يعمل مثل OK.</li>
+</ul>
+<p>هكذا يبقى تركيز واحد، سواء استعمل المستخدم الأسهم أو المؤشر.</p>
+
+<h2>16. جرّب على الحاسوب ثم على التلفاز</h2>
+<p>افتح <code>index.html</code> في متصفح الحاسوب: الأسهم وEnter وEsc تعمل مثل الريموت. ثم:</p>
+<pre><code>ares-package mytv -o build
+ares-install -d tv build/com.mytv.player_0.0.2_all.ipk
+ares-launch -d tv com.mytv.player</code></pre>
+<p>جرّب على التلفاز: كل الأسهم، وOK، وBack مرتين (يغلق النافذة، ثم يخرج من التطبيق)، ثم المؤشر.</p>
+
+<h2>17. Debugging: أخطاء شائعة</h2>
+<ul>
+<li><strong>Back يخرج من التطبيق فورًا:</strong> نسيت <code>disableBackHistoryAPI</code>، أو لم تُعد التثبيت بعد تغيير appinfo.json.</li>
+<li><strong>الأسهم معكوسة:</strong> راجع القسم 11.</li>
+<li><strong>لا يظهر أي تركيز عند الفتح:</strong> نسيت <code>setFocus(0)</code> في آخر app.js.</li>
+<li><strong>الأسهم تمرّر الصفحة كلها:</strong> نسيت <code>e.preventDefault()</code>.</li>
+<li><strong>لا يحدث شيء:</strong> افتح <code>ares-inspect</code> واقرأ Console.</li>
+</ul>
+
+<h2>18. Prompt جيد لهذا الدرس</h2>
+<pre><code>I have a webOS TV app with a 5-column grid in an RTL (Arabic) page.
+Here is my app.js.
+Check that every arrow key moves the focus in the same direction on screen.
+Check that focus can never leave the grid.
+Do not add a library for spatial navigation.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>عندي تطبيق تلفاز webOS فيه شبكة من 5 أعمدة في صفحة من اليمين إلى اليسار (عربية).<br>هذا ملف app.js.<br>تحقق أن كل سهم ينقل التركيز في نفس الاتجاه على الشاشة.<br>تحقق أن التركيز لا يمكن أن يخرج من الشبكة أبدًا.<br>لا تضف مكتبة للتنقل المكاني.</p></div></details>
+
+<h2>19. Prompt لمراجعة زر Back</h2>
+<pre><code>Review how my webOS app handles the Back key (keyCode 461).
+Back must close the open panel first, and exit the app only from the main screen.
+Tell me what appinfo.json needs for this to work.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع كيف يتعامل تطبيقي على webOS مع زر Back ‏(keyCode 461).<br>يجب أن يغلق Back النافذة المفتوحة أولًا، وألا يخرج من التطبيق إلا من الشاشة الرئيسية.<br>أخبرني بما يحتاجه appinfo.json لكي يعمل ذلك.</p></div></details>
+
+<h2>20. تمرين</h2>
+<div class="exercise">
+<p>اجعل الزر الأحمر (403) يرجع التركيز إلى أول قناة، والأصفر (405) إلى آخر قناة. أضف الرمزين إلى <code>KEY</code>، ولا تغيّر التركيز إلا عبر <code>setFocus</code>.</p>
+</div>
+
+<h2>21. اختبار ذاتي</h2>
+<ol class="quiz">
+<li data-choices="العنصر الوحيد الذي سيختاره زر OK الآن|أول عنصر في الصفحة دائمًا|العنصر الذي تحت إصبع المستخدم" data-answer="0">ما معنى التركيز (Focus) في واجهة التلفاز؟</li>
+<li data-choices="461|27|8" data-answer="0">ما رمز زر Back في ريموت webOS؟</li>
+<li data-choices="إلى البطاقة التالية focus + 1|إلى البطاقة السابقة focus - 1|إلى الصف التالي" data-answer="0">في واجهة من اليمين إلى اليسار، أين ينقل السهم الأيسر التركيز؟</li>
+<li data-choices="حتى يصل زر Back إلى كودنا بدل الرجوع في تاريخ المتصفح|لتسريع التطبيق|لإخفاء المؤشر" data-answer="0">لماذا نضيف disableBackHistoryAPI إلى appinfo.json؟</li>
+<li data-choices="يغلق النافذة المفتوحة فقط|يخرج من التطبيق|لا يفعل شيئًا" data-answer="0">المستخدم فتح قناة وضغط Back. ماذا يجب أن يحدث؟</li>
+<li data-choices="ننقل التركيز إلى البطاقة عند mouseenter|نتجاهل المؤشر|نعطّل الأسهم عند ظهور المؤشر" data-answer="0">كيف ندعم مؤشر ريموت Magic؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>عنصر واحد عليه التركيز، وOK يختاره.</li>
+<li>461 في webOS. تحقق منه بتطبيق الدرس 39.</li>
+<li>إلى التالية، لأن البطاقة التالية على اليسار في واجهة RTL.</li>
+<li>حتى يصل Back إلى كودنا فنرجع خطوة واحدة بدل الخروج.</li>
+<li>يغلق النافذة فقط. الخروج من الشاشة الرئيسية وحدها.</li>
+<li>mouseenter ينقل التركيز، وclick يعمل مثل OK.</li>
+</ol>
+</details>
+
+<h2>22. مهمة المشروع</h2>
+<div class="exercise">
+<p>ثبّت شبكة القنوات على تلفازك وتحقق من كل ما يلي:</p>
+<ul>
+<li>كل سهم ينقل التركيز في اتجاهه على الشاشة، ولا يخرج من الشبكة.</li>
+<li>OK يفتح النافذة، وBack يغلقها، وBack ثانية يخرج من التطبيق.</li>
+<li>المؤشر ينقل التركيز، والنقر يفتح القناة.</li>
+<li>التمرين: الأحمر للأولى، والأصفر للأخيرة.</li>
+</ul>
+<pre><code>git add .
+git commit -m "Remote navigation: channel grid, focus, OK and Back"</code></pre>
+</div>
+
+<h2>23. جسر إلى الدرس القادم</h2>
+<p>الواجهة تعمل بالريموت، لكن القنوات مكتوبة في الكود.</p>
+<p>في الدرس القادم نقرأ قائمة قنوات حقيقية بصيغة M3U: اسم القناة، ومجموعتها، وشعارها، ورابط البث. ونرى ما يحدث عندما يكون في القائمة آلاف القنوات.</p>
+
+<h2>24. خلاصة الدرس</h2>
+<div class="summary">
+<strong>Focus</strong> → عنصر واحد عليه التركيز دائمًا، ظاهر من بعيد.<br>
+<strong>keyCode</strong> → الأسهم 37–40، وOK ‏13، وBack ‏461، والألوان 403–406.<br>
+<strong>setFocus</strong> → الدالة الوحيدة التي تغيّر التركيز.<br>
+<strong>RTL</strong> → السهم الأيسر إلى البطاقة التالية.<br>
+<strong>disableBackHistoryAPI</strong> → يترك زر Back لكود التطبيق.<br>
+<strong>platformBack</strong> → الخروج من التطبيق من الشاشة الرئيسية.<br>
+<strong>قاعدة Vibe Coding:</strong> لا تقبل كود تنقّل من AI قبل أن تجرّب كل سهم بعينك على التلفاز، في الاتجاهين.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-39">الدرس السابق: أول تطبيق webOS</a>
+<span class="nav-btn nav-disabled">الدرس 41 قريبًا</span>
+</div>
+</article>
