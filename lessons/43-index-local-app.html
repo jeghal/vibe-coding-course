@@ -1,0 +1,410 @@
+<article class="lesson" id="lesson-43">
+<h1>الدرس الثالث والأربعون: فهرس أفلام IPTV — التطبيق المحلي في المتصفح</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> الدرس 42 (التجميع)، وfetch وDOM (الدروس 3 و15).<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>بناء خادم ويب صغير بمكتبة Python القياسية، يعمل على حاسوبك فقط.</li>
+<li>كتابة API بنقطتين: البحث، والتفاصيل.</li>
+<li>جلب تفاصيل الفيلم من المزوّد عند الطلب فقط، وحفظها محليًا لمدة محددة.</li>
+<li>بناء صفحة بحث تبحث أثناء الكتابة دون إغراق الخادم بالطلبات.</li>
+<li>عرض نصوص المزوّد بأمان في الصفحة.</li>
+<li>جعل الواجهة تعمل حتى عندما يكون المزوّد متوقفًا.</li>
+</ul>
+</div>
+
+<h2>1. أين وصلنا؟</h2>
+<p>الفهرس يجلب ويحفظ ويبحث ويجمع، لكن في Terminal فقط. اليوم نبني له واجهة في المتصفح، تفتحها من الحاسوب أو من هاتف على نفس الشبكة لاحقًا.</p>
+<div class="flow">المتصفح → /api/search → SQLite<br>المتصفح → /api/info → الذاكرة المحلية، أو المزوّد</div>
+
+<h2>2. لماذا ليس FastAPI هذه المرة؟</h2>
+<p>في الدرس 16 استعملنا FastAPI. هنا نحتاج نقطتين وصفحة واحدة، والتطبيق سيعمل على حواسيب أخرى. لذلك نستعمل <code>http.server</code> من مكتبة Python القياسية: لا شيء يُثبَّت.</p>
+<div class="note"><strong>القاعدة:</strong> اختر أبسط أداة تكفي. إذا كبر التطبيق وصار يحتاج تحققًا من المدخلات وتوثيقًا، فالانتقال إلى FastAPI سهل لأن المنطق في دوال منفصلة.</div>
+
+<h2>3. البنية الجديدة</h2>
+<pre><code>my-index/
+├── app.py          ← الخادم والـAPI
+├── web/
+│   └── index.html  ← صفحة البحث
+├── groups.py       ← + find_works
+├── xtream.py       ← call تقبل معاملات إضافية
+├── catalog.py      ← + جدول info_cache
+├── find.py         ← يستعمل find_works
+└── ...</code></pre>
+
+<h2>4. find_works: منطق واحد لمكانين</h2>
+<p>منطق تحويل النتائج إلى أعمال كان في <code>find.py</code>. الآن يحتاجه الخادم أيضًا، فننقله إلى دالة في آخر <code>groups.py</code>، تعيد بيانات لا نصًا مطبوعًا:</p>
+<pre><code>def find_works(conn, q):
+    """نتائج البحث كأعمال، لكل عمل كل نسخه."""
+    keys = []
+    for movie_id, _ in search(conn, q):
+        key = conn.execute("SELECT group_key FROM movies WHERE id = ?", (movie_id,)).fetchone()[0]
+        if key is None:
+            raise RuntimeError("The index is not grouped yet: run sync.py once.")
+        if key not in keys:
+            keys.append(key)
+    works = []
+    for key in keys:
+        versions = conn.execute(
+            "SELECT id, title, year, lang, quality FROM movies WHERE group_key = ? ORDER BY lang, quality",
+            (key,)).fetchall()
+        works.append({
+            "title": versions[0][1], "year": versions[0][2],
+            "versions": [{"id": v[0], "lang": v[3], "quality": v[4]} for v in versions],
+        })
+    return works</code></pre>
+<p>ويصبح <code>find.py</code> عرضًا فقط:</p>
+<pre><code>"""ابحث في الفهرس: python find.py الرساله"""
+import sys
+
+from catalog import connect
+from groups import find_works
+
+q = " ".join(sys.argv[1:])
+try:
+    works = find_works(connect(), q)
+except RuntimeError as e:
+    sys.exit(str(e))
+for w in works:
+    print(f"{w['title']} ({w['year'] or '?'}) — {len(w['versions'])} version(s)")
+    for v in w["versions"]:
+        print(f"   {v['id']:&gt;6}  {v['lang'] or '--':&lt;3} {v['quality']}")
+print(len(works), "work(s)")</code></pre>
+<div class="success"><strong>لماذا؟</strong> إذا أصلحت خطأ في التجميع، يُصلح في Terminal وفي المتصفح معًا. لا نكتب نفس المنطق مرتين.</div>
+
+<h2>5. التفاصيل من المزوّد: get_vod_info</h2>
+<p>قائمة الأفلام لا تحتوي القصة والمدة. Xtream يعطيها لكل فيلم على حدة:</p>
+<pre><code>player_api.php?username=...&amp;password=...&amp;action=get_vod_info&amp;vod_id=106</code></pre>
+<p>نحتاج إرسال <code>vod_id</code>، فنجعل <code>call()</code> في <code>xtream.py</code> تقبل معاملات إضافية:</p>
+<pre><code>def call(action=None, **extra):
+    base, user, password = settings()
+    params = {"username": user, "password": password, **extra}
+    if action:
+        params["action"] = action</code></pre>
+<p><code>**extra</code> تجمع أي معاملات بالاسم، مثل <code>call("get_vod_info", vod_id=106)</code>.</p>
+
+<h2>6. في الخادم الوهمي</h2>
+<p>أضف هذه الدالة قبل <code>class Handler</code>:</p>
+<pre><code>def vod_info(vod_id):
+    """تفاصيل فيلم واحد. فيلم غير موجود: info فارغة، كما تفعل خوادم كثيرة."""
+    movie = next((m for m in MOVIES if str(m["stream_id"]) == vod_id), None)
+    if movie is None:
+        return {"info": [], "movie_data": []}
+    return {
+        "info": {"plot": f"وصف تجريبي للفيلم رقم {vod_id}.", "genre": "Drama", "duration": "01:45:00"},
+        "movie_data": {"stream_id": movie["stream_id"], "name": movie["name"]},
+    }</code></pre>
+<p>وفي <code>do_GET</code>، قبل سطر <code>get_vod_streams</code>:</p>
+<pre><code>        if action == "get_vod_info":
+            return self.reply(200, vod_info(q.get("vod_id", "")))</code></pre>
+
+<h2>7. لماذا لا نجلب كل التفاصيل مع القائمة؟</h2>
+<p>خمسون ألف فيلم تعني خمسين ألف طلب. هذا يأخذ ساعات، وقد يغلق المزوّد حسابك. المستخدم يفتح تفاصيل بضعة أفلام فقط.</p>
+<p>لذلك: <strong>عند الطلب فقط</strong>، ثم نحفظها محليًا.</p>
+<p>نضيف إلى <code>SCHEMA</code> في <code>catalog.py</code>:</p>
+<pre><code>CREATE TABLE IF NOT EXISTS info_cache(
+    id INTEGER PRIMARY KEY,         -- معرّف الفيلم
+    fetched TEXT NOT NULL,
+    data TEXT NOT NULL              -- JSON
+);</code></pre>
+
+<h2>8. app.py</h2>
+<pre><code>"""التطبيق المحلي: صفحة بحث وAPI صغير، على حاسوبك فقط."""
+import json
+from datetime import datetime, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from catalog import connect
+from groups import find_works
+from xtream import XtreamError, call
+
+PAGE = Path(__file__).with_name("web") / "index.html"
+INFO_DAYS = 7    # نعيد طلب التفاصيل من المزوّد بعد أسبوع
+
+
+def get_info(conn, movie_id):
+    """التفاصيل من الذاكرة المحلية، أو من المزوّد عند الحاجة فقط."""
+    row = conn.execute("SELECT fetched, data FROM info_cache WHERE id = ?", (movie_id,)).fetchone()
+    if row and datetime.fromisoformat(row[0]) &gt; datetime.now() - timedelta(days=INFO_DAYS):
+        return json.loads(row[1])
+    info = call("get_vod_info", vod_id=movie_id).get("info") or {}
+    data = {k: info.get(k, "") for k in ("plot", "genre", "duration")}   # نحفظ ما نحتاجه فقط
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO info_cache(id, fetched, data) VALUES (?, ?, ?)",
+                     (movie_id, datetime.now().isoformat(timespec="seconds"), json.dumps(data, ensure_ascii=False)))
+    return data
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        url = urlsplit(self.path)
+        q = {k: v[0] for k, v in parse_qs(url.query).items()}
+        if url.path == "/":
+            return self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+        conn = connect()
+        try:
+            if url.path == "/api/search":
+                return self.json(200, find_works(conn, q.get("q", "")))
+            if url.path == "/api/info" and q.get("id", "").isdigit():
+                return self.json(200, get_info(conn, int(q["id"])))
+            return self.json(404, {"error": "not found"})
+        except XtreamError as e:
+            return self.json(502, {"error": str(e)})          # الرسالة لا تحتوي كلمة المرور
+        except RuntimeError as e:
+            return self.json(500, {"error": str(e)})
+        finally:
+            conn.close()
+
+    def json(self, code, data):
+        self.send(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+
+    def send(self, code, body, ctype):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+if __name__ == "__main__":
+    print("Open http://127.0.0.1:8900  (Ctrl+C to stop)")
+    ThreadingHTTPServer(("127.0.0.1", 8900), Handler).serve_forever()</code></pre>
+
+<h2>9. get_info: الذاكرة أولًا</h2>
+<ol>
+<li>هل التفاصيل في <code>info_cache</code> وعمرها أقل من 7 أيام؟ نعيدها دون أي طلب.</li>
+<li>وإلا نطلبها من المزوّد، ونأخذ الحقول التي نحتاجها فقط، ونحفظها مع تاريخ الجلب.</li>
+</ol>
+<p><code>INSERT OR REPLACE</code> تضيف السطر أو تستبدله إذا كان موجودًا. و<code>or {}</code> تعالج فيلمًا لا يعرفه المزوّد: <code>info</code> تأتي قائمة فارغة.</p>
+<div class="success"><strong>فائدة إضافية:</strong> إذا توقف المزوّد، تبقى التفاصيل التي فتحتها سابقًا متاحة، والبحث كله يعمل لأنه من SQLite.</div>
+
+<h2>10. Handler: ثلاثة مسارات</h2>
+<table>
+<tr><th>المسار</th><th>الجواب</th></tr>
+<tr><td><code>/</code></td><td>صفحة <code>web/index.html</code></td></tr>
+<tr><td><code>/api/search?q=…</code></td><td>الأعمال بصيغة JSON</td></tr>
+<tr><td><code>/api/info?id=…</code></td><td>تفاصيل نسخة واحدة</td></tr>
+</table>
+<ul>
+<li>اتصال جديد بقاعدة البيانات لكل طلب، يُغلق في <code>finally</code>. <code>ThreadingHTTPServer</code> يخدم عدة طلبات معًا، واتصال SQLite لا يُشارك بين Threads.</li>
+<li>نتحقق أن <code>id</code> أرقام فقط قبل استعماله.</li>
+<li>خطأ المزوّد يصبح <code>502</code> برسالة واضحة، دون كلمة المرور، كما بنينا <code>XtreamError</code> في الدرس 39.</li>
+</ul>
+
+<h2>11. 127.0.0.1: حاسوبك فقط</h2>
+<p>الخادم يستمع على <code>127.0.0.1</code>، فلا يصل إليه أي جهاز آخر. هذا مقصود: الصفحة لا تطلب كلمة مرور، وأي شخص على الشبكة كان سيستعمل اشتراكك عبرها.</p>
+<div class="danger"><strong>لا تغيّره إلى 0.0.0.0</strong> لتفتحه من الهاتف قبل أن تضيف حماية. فتح الخادم للشبكة قرار أمني، لا تعديل سطر.</div>
+
+<h2>12. web/index.html</h2>
+<pre><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="ar" dir="rtl"&gt;
+&lt;head&gt;
+&lt;meta charset="UTF-8"&gt;
+&lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+&lt;title&gt;فهرسي&lt;/title&gt;
+&lt;style&gt;
+  body { margin: 0; font-family: system-ui, sans-serif; background: #f4f6f8; color: #1f2937; }
+  header { position: sticky; top: 0; background: #0f3d63; padding: 14px; }
+  input { width: 100%; box-sizing: border-box; font-size: 18px; padding: 12px; border: 0; border-radius: 10px; }
+  main { max-width: 760px; margin: auto; padding: 14px; }
+  #status { color: #6b7280; margin: 6px 2px 12px; }
+  .work { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 10px; box-shadow: 0 1px 3px #0001; }
+  .work h2 { font-size: 19px; margin: 0 0 10px; }
+  .year { color: #6b7280; font-weight: normal; }
+  .versions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .versions button { border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 8px; padding: 8px 12px; font-size: 15px; cursor: pointer; }
+  .versions button.open { background: #0f3d63; color: #fff; border-color: #0f3d63; }
+  .info { margin-top: 10px; line-height: 1.7; }
+  .error { color: #b91c1c; }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;header&gt;&lt;input id="q" type="search" placeholder="ابحث عن فيلم…" autofocus&gt;&lt;/header&gt;
+&lt;main&gt;
+  &lt;p id="status"&gt;اكتب حرفين على الأقل.&lt;/p&gt;
+  &lt;div id="results"&gt;&lt;/div&gt;
+&lt;/main&gt;
+&lt;script&gt;
+const q = document.getElementById('q');
+const results = document.getElementById('results');
+const status = document.getElementById('status');
+let timer;
+
+// نبحث بعد توقف الكتابة 300ms، لا مع كل حرف
+q.addEventListener('input', () =&gt; {
+  clearTimeout(timer);
+  timer = setTimeout(run, 300);
+});
+
+async function run() {
+  const text = q.value.trim();
+  results.replaceChildren();
+  if (text.length &lt; 2) { status.textContent = 'اكتب حرفين على الأقل.'; return; }
+  const res = await fetch('/api/search?q=' + encodeURIComponent(text));
+  const data = await res.json();
+  if (text !== q.value.trim()) return;           // كتب المستخدم شيئًا آخر في الأثناء
+  if (!res.ok) { status.textContent = data.error; return; }
+  status.textContent = 'الأعمال: ' + data.length;
+  data.forEach(showWork);
+}
+
+function showWork(work) {
+  const card = document.createElement('div');
+  card.className = 'work';
+  const h2 = document.createElement('h2');
+  h2.textContent = work.title + ' ';              // textContent: لا HTML من المزوّد
+  const year = document.createElement('span');
+  year.className = 'year';
+  year.textContent = work.year ? '(' + work.year + ')' : '';
+  h2.append(year);
+  const versions = document.createElement('div');
+  versions.className = 'versions';
+  const info = document.createElement('div');
+  info.className = 'info';
+  work.versions.forEach(v =&gt; {
+    const b = document.createElement('button');
+    b.textContent = [v.lang, v.quality].filter(Boolean).join(' · ') || 'نسخة';
+    b.onclick = () =&gt; {
+      versions.querySelectorAll('button').forEach(x =&gt; x.classList.remove('open'));
+      b.classList.add('open');
+      showInfo(v.id, info);
+    };
+    versions.append(b);
+  });
+  card.append(h2, versions, info);
+  results.append(card);
+}
+
+async function showInfo(id, box) {
+  box.textContent = '…';
+  const res = await fetch('/api/info?id=' + id);
+  const data = await res.json();
+  if (!res.ok) { box.className = 'info error'; box.textContent = data.error; return; }
+  box.className = 'info';
+  box.textContent = [data.genre, data.duration, data.plot].filter(Boolean).join(' — ') || 'لا توجد تفاصيل.';
+}
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+
+<h2>13. البحث أثناء الكتابة دون إغراق</h2>
+<p>لو أرسلنا طلبًا مع كل حرف، فـ"grand voyage" تعني 12 طلبًا. ننتظر 300ms بعد آخر حرف:</p>
+<ul>
+<li>كل حرف يلغي المؤقت السابق بـ<code>clearTimeout</code> ويبدأ مؤقتًا جديدًا.</li>
+<li>عندما يتوقف المستخدم، يُرسل طلب واحد.</li>
+</ul>
+<p>وإذا وصل جواب قديم بعد أن غيّر المستخدم النص، نتجاهله، حتى لا تظهر نتائج كلمة لم يعد يبحث عنها.</p>
+
+<h2>14. نصوص المزوّد بأمان</h2>
+<p>الأسماء والقصص تأتي من المزوّد، ولا نتحكم فيها. لذلك نضعها في الصفحة بـ<code>textContent</code> دائمًا، لا بـ<code>innerHTML</code>.</p>
+<div class="warning"><strong>لماذا؟</strong> اسم فيلم مثل <code>&lt;img src=x onerror=...&gt;</code> سيصبح كودًا يعمل في صفحتك إذا وضعته بـinnerHTML. هذا هجوم XSS الذي رأيته في الدرس 28.</div>
+
+<h2>15. جرّب</h2>
+<p>ثلاث نوافذ Terminal، مع متغيرات الدرس 39 في الثانية والثالثة:</p>
+<pre><code>python fake_xtream.py      ← الأولى
+python sync.py             ← الثانية، مرة واحدة
+python app.py              ← الثالثة</code></pre>
+<p>افتح <code>http://127.0.0.1:8900</code>، واكتب <code>amelie</code>: بطاقة واحدة فيها ثلاثة أزرار للنسخ. اضغط زرًا لتظهر التفاصيل.</p>
+<p>ثم أوقف الخادم الوهمي وجرّب:</p>
+<ul>
+<li>البحث ما زال يعمل.</li>
+<li>تفاصيل نسخة فتحتها قبل قليل ما زالت تظهر.</li>
+<li>نسخة لم تفتحها تُظهر رسالة: Cannot reach the server.</li>
+</ul>
+
+<h2>16. Debugging: أخطاء شائعة</h2>
+<ul>
+<li><strong>Address already in use:</strong> app.py يعمل في Terminal آخر. أوقفه بـCtrl+C.</li>
+<li><strong>الصفحة تعمل والبحث لا:</strong> افتح DevTools ← Network، واضغط على طلب <code>/api/search</code> واقرأ الجواب.</li>
+<li><strong>Missing environment variable عند فتح التفاصيل:</strong> شغّلت app.py في Terminal بلا متغيرات الدرس 39. البحث يعمل دونها، والتفاصيل تحتاجها.</li>
+<li><strong>The index is not grouped yet:</strong> شغّل <code>sync.py</code> مرة.</li>
+<li><strong>تعديل index.html لا يظهر:</strong> حدّث الصفحة بـCtrl+F5.</li>
+</ul>
+
+<h2>17. Prompt جيد لهذا الدرس</h2>
+<pre><code>Here is app.py, a local server using only the Python standard library.
+Review it for:
+- anything that could expose the provider password to the browser
+- user input reaching SQL or the provider without validation
+- a SQLite connection shared between threads
+Keep http.server; do not move to a framework.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>هذا app.py، خادم محلي بمكتبة Python القياسية فقط.<br>راجعه بحثًا عن:<br>- أي شيء قد يكشف كلمة مرور المزوّد للمتصفح<br>- مدخلات المستخدم التي تصل إلى SQL أو إلى المزوّد دون تحقق<br>- اتصال SQLite مشترك بين Threads<br>احتفظ بـhttp.server؛ لا تنتقل إلى إطار عمل.</p></div></details>
+
+<h2>18. Prompt لتحسين الصفحة</h2>
+<pre><code>Improve web/index.html for phone screens (RTL Arabic).
+Keep textContent for all provider text, never innerHTML.
+Keep the 300 ms debounce and the check that ignores late answers.
+No external libraries or fonts.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>حسّن web/index.html لشاشات الهاتف (عربية من اليمين إلى اليسار).<br>احتفظ بـtextContent لكل نصوص المزوّد، وليس innerHTML أبدًا.<br>احتفظ بانتظار 300ms والتحقق الذي يتجاهل الأجوبة المتأخرة.<br>دون مكتبات أو خطوط خارجية.</p></div></details>
+
+<h2>19. تمرين</h2>
+<div class="exercise">
+<p>أضف نقطة <code>/api/stats</code> تعيد عدد الأفلام، وعدد الأعمال (<code>COUNT(DISTINCT group_key)</code>)، وتاريخ آخر تحديث ناجح من جدول <code>updates</code>. ثم اعرضها في الصفحة تحت خانة البحث.</p>
+</div>
+
+<h2>20. تمرين ثانٍ</h2>
+<div class="exercise">
+<p>أضف فيلمًا وهميًا اسمه <code>|FR| &lt;b&gt;Test&lt;/b&gt; (2020)</code>، وشغّل <code>sync.py</code>، وابحث عن test. يجب أن تظهر الوسوم كنص عادي لا كخط عريض. ثم غيّر <code>textContent</code> إلى <code>innerHTML</code> مؤقتًا لترى الفرق، وأرجعه.</p>
+</div>
+
+<h2>21. اختبار ذاتي</h2>
+<ol class="quiz">
+<li data-choices="عند الطلب فقط، ثم نحفظها محليًا|كلها مع قائمة الأفلام|في كل مرة يفتحها المستخدم" data-answer="0">متى نجلب تفاصيل الفيلم من المزوّد؟</li>
+<li data-choices="لا يصل إليه إلا حاسوبك|يصل إليه كل من على الشبكة|يجعله أسرع فقط" data-answer="0">ماذا يعني أن الخادم يستمع على 127.0.0.1؟</li>
+<li data-choices="ننتظر توقف الكتابة 300ms قبل إرسال طلب|نرسل طلبًا مع كل حرف|نبحث فقط عند الضغط على Enter" data-answer="0">كيف نبحث أثناء الكتابة دون إغراق الخادم؟</li>
+<li data-choices="textContent|innerHTML|document.write" data-answer="0">بماذا نضع اسم الفيلم في الصفحة؟</li>
+<li data-choices="البحث، وتفاصيل فُتحت سابقًا|لا شيء|التفاصيل كلها" data-answer="0">المزوّد متوقف. ماذا يبقى يعمل في التطبيق؟</li>
+<li data-choices="حتى يستعمله Terminal والمتصفح دون تكرار المنطق|لأن الخادم لا يقرأ find.py|لتسريع SQLite" data-answer="0">لماذا نقلنا منطق التجميع إلى find_works؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>عند الطلب، مع حفظ لمدة 7 أيام.</li>
+<li>حاسوبك فقط، لأن الصفحة بلا حماية.</li>
+<li>مؤقت يُلغى مع كل حرف.</li>
+<li>textContent، فلا يصبح نص المزوّد كودًا.</li>
+<li>البحث من SQLite، والتفاصيل المحفوظة.</li>
+<li>منطق واحد، يُصلح مرة واحدة.</li>
+</ol>
+</details>
+
+<h2>22. مهمة المشروع</h2>
+<div class="exercise">
+<p>أضف <code>app.py</code> و<code>web/index.html</code>، وحدّث بقية الملفات كما في الأقسام 4–7، ثم:</p>
+<ul>
+<li>جرّب القسم 15 كاملًا، مع المزوّد شغّالًا ثم متوقفًا.</li>
+<li>افتح الصفحة بعرض هاتف في DevTools، وتأكد أنها مريحة.</li>
+<li>أكمل التمرين الثاني (الوسوم كنص).</li>
+<li>تأكد أن <code>find.py</code> ما زال يعمل.</li>
+</ul>
+<pre><code>git add .
+git commit -m "Local web app: search page, API and on-demand details"</code></pre>
+</div>
+
+<h2>23. جسر إلى الدرس القادم</h2>
+<p>التطبيق يعمل، لكنك تشغّله بثلاث نوافذ Terminal، وتكتب المتغيرات كل مرة، وتحدّث الفهرس بيدك.</p>
+<p>في الدرس القادم نجعله تطبيقًا يُستعمل كل يوم: إعدادات محفوظة بأمان، وتحديث مجدول، ومنع تحديثين في وقت واحد، ومشغّل بنقرة واحدة على Windows.</p>
+
+<h2>24. خلاصة الدرس</h2>
+<div class="summary">
+<strong>http.server</strong> → خادم بلا تثبيت، يكفي لتطبيق محلي صغير.<br>
+<strong>/api/search</strong> → الأعمال من SQLite، يعمل دون المزوّد.<br>
+<strong>/api/info</strong> → التفاصيل عند الطلب، محفوظة 7 أيام.<br>
+<strong>127.0.0.1</strong> → حاسوبك فقط، حتى تضيف حماية.<br>
+<strong>debounce</strong> → طلب واحد بعد توقف الكتابة.<br>
+<strong>textContent</strong> → نصوص المزوّد لا تصبح كودًا.<br>
+<strong>قاعدة Vibe Coding:</strong> عندما يقترح AI "جلب كل شيء مسبقًا لتسريع الواجهة"، احسب عدد الطلبات إلى المزوّد قبل أن تقبل.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-42">الدرس السابق: تجميع نسخ العمل الواحد</a>
+<span class="nav-btn nav-disabled">الدرس 44 قريبًا</span>
+</div>
+</article>
