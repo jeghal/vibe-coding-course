@@ -1,0 +1,401 @@
+<article class="lesson" id="lesson-49">
+<h1>الدرس التاسع والأربعون: فهرس أفلام IPTV — التحديث اليومي على GitHub Actions</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> الدروس 39–48، وGitHub Actions (الدرس 35).<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>تشغيل التحديث كل ليلة على خوادم GitHub، دون حاسوبك.</li>
+<li>تمرير الأسرار عبر GitHub Secrets، والإعدادات العادية عبر Variables.</li>
+<li>كتابة أوامر للآلة: بلا أسئلة، وبرموز خروج واضحة.</li>
+<li>تمرير نتيجة خطوة إلى الخطوات التالية بـGITHUB_OUTPUT.</li>
+<li>تجربة الـWorkflow كاملًا بالخوادم الوهمية، دون اشتراك.</li>
+<li>فحص أن المزوّد يقبل اتصالًا من GitHub قبل أي شيء.</li>
+</ul>
+</div>
+
+<h2>1. أين وصلنا؟</h2>
+<p>الجدولة في الدرس 44 تعمل فقط عندما يكون حاسوبك شغّالًا والتطبيق مفتوحًا. وخطوات <code>match</code> و<code>assist</code> تحتاج تشغيلًا يدويًا. اليوم ننقل كل ذلك إلى GitHub: يعمل كل ليلة، ويعطيك الفهرس جاهزًا.</p>
+<div class="flow">cron → Runner في GitHub → ci.py update → match.py → assist.py → quality.py → catalog.db.gz</div>
+
+<h2>2. قبل أن تبدأ: ثلاثة أسئلة</h2>
+<ul>
+<li><strong>هل المستودع خاص؟</strong> الفهرس الناتج قائمة كتالوج المزوّد. في مستودع عام، يستطيع غيرك تحميل ملفات الـWorkflow. اجعل المستودع <strong>خاصًا</strong>.</li>
+<li><strong>هل يسمح المزوّد؟</strong> خوادم GitHub في مراكز بيانات، بعنوان IP غير عنوان بيتك. بعض المزوّدين يرفضونها، وبعض الشروط تمنع الاتصال من مكان آخر. اقرأ شروط اشتراكك.</li>
+<li><strong>كم دقيقة؟</strong> المستودعات الخاصة لها رصيد شهري مجاني من دقائق Actions. تشغيل ليلي من بضع دقائق يبقى بعيدًا عنه، لكن راقبه في إعدادات الحساب.</li>
+</ul>
+
+<h2>3. الأسرار والمتغيرات في GitHub</h2>
+<p>في المستودع: Settings ← Secrets and variables ← Actions.</p>
+<table>
+<tr><th>الاسم</th><th>النوع</th><th>إلزامي؟</th></tr>
+<tr><td><code>XTREAM_URL</code>، <code>XTREAM_USER</code>، <code>XTREAM_PASS</code></td><td>Secret</td><td>نعم</td></tr>
+<tr><td><code>TMDB_TOKEN</code></td><td>Secret</td><td>للربط بـTMDB</td></tr>
+<tr><td><code>GEMINI_API_KEY</code></td><td>Secret</td><td>اختياري</td></tr>
+<tr><td><code>GEMINI_MODELS</code></td><td>Variable</td><td>مع Gemini</td></tr>
+</table>
+<ul>
+<li><strong>Secret</strong> مشفّر، لا يُعرض بعد حفظه، وGitHub يخفيه في السجلات إذا ظهر بالخطأ.</li>
+<li><strong>Variable</strong> إعداد عادي يُقرأ ويُعدّل. أسماء النماذج ليست سرًا.</li>
+<li>الأسرار لا تُمرّر إلى Workflows تشغّلها Pull Requests من نسخ (Forks) لمستودعك.</li>
+</ul>
+<div class="note">الأسماء نفسها التي يقرؤها <code>config.py</code> من Environment Variables منذ الدرس 44. لذلك لا يتغيّر أي سطر في الكود: الخزنة على حاسوبك، والـSecrets على GitHub.</div>
+
+<h2>4. ci.py: أوامر للآلة</h2>
+<pre><code>"""أوامر GitHub Actions: بلا أسئلة، وبرموز خروج واضحة.
+
+    python ci.py diagnose     هل يقبل المزوّد اتصالًا من خوادم GitHub؟ طلبان صغيران فقط
+    python ci.py update       التحديث، ثم يقول للخطوات التالية ماذا تفعل
+
+رموز الخروج: 0 نجح أو تأجّل، 1 فشل، 2 أسرار ناقصة.
+"""
+import gzip
+import os
+import shutil
+import sys
+from pathlib import Path
+
+from catalog import DB, UpdateRefused
+from lock import LockBusy
+from updater import SubscriptionBusy, run_update
+from xtream import XtreamError, call, login
+
+REQUIRED = ["XTREAM_URL", "XTREAM_USER", "XTREAM_PASS"]
+
+
+def need_secrets():
+    missing = [name for name in REQUIRED if not os.environ.get(name)]
+    if missing:
+        print("::error::Missing secrets: " + ", ".join(missing))   # الأسماء فقط، لا القيم
+        sys.exit(2)
+
+
+def output(name, value):
+    """يمرّر قيمة إلى الخطوات التالية في نفس الـJob."""
+    with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a", encoding="utf-8") as f:
+        f.write(f"{name}={value}\n")
+
+
+def diagnose():
+    need_secrets()
+    try:
+        info = login()
+        print("Login OK. Status:", info.get("status"),
+              "| connections:", info.get("active_cons"), "/", info.get("max_connections"))
+        print(len(call("get_vod_categories")), "movie categories")
+    except XtreamError as e:
+        print(f"::error::{e}")
+        sys.exit(1)
+
+
+def update():
+    need_secrets()
+    try:
+        print(run_update())
+    except SubscriptionBusy as e:
+        print(f"::notice::{e}")              # ليس فشلًا: نحاول في الليلة القادمة
+        output("result", "postponed")
+        return
+    except (XtreamError, UpdateRefused, LockBusy) as e:
+        print(f"::error::{e}")
+        output("result", "failed")
+        sys.exit(1)
+    output("result", "ok")
+    output("tmdb", "yes" if os.environ.get("TMDB_TOKEN") else "no")
+    output("gemini", "yes" if os.environ.get("GEMINI_API_KEY") else "no")
+
+
+def pack():
+    """نسخة مضغوطة من الفهرس للتحميل."""
+    Path("out").mkdir(exist_ok=True)
+    with open(DB, "rb") as src, gzip.open("out/catalog.db.gz", "wb") as dst:
+        shutil.copyfileobj(src, dst)
+    print("out/catalog.db.gz:", Path("out/catalog.db.gz").stat().st_size // 1024, "KB")
+
+
+if __name__ == "__main__":
+    commands = {"diagnose": diagnose, "update": update, "pack": pack}
+    if len(sys.argv) != 2 or sys.argv[1] not in commands:
+        sys.exit("Usage: python ci.py diagnose|update|pack")
+    commands[sys.argv[1]]()</code></pre>
+
+<h2>5. برنامج لا يسأل أحدًا</h2>
+<p>على GitHub لا يوجد من يكتب كلمة مرور أو يضغط Enter. أوامر <code>ci.py</code>:</p>
+<ul>
+<li>لا تطلب أي إدخال.</li>
+<li>تتحقق من الأسرار أولًا، وتذكر <strong>أسماء</strong> الناقصة، لا قيمها.</li>
+<li>تنتهي برمز يفهمه GitHub: 0 أخضر، وغيره أحمر.</li>
+</ul>
+<table>
+<tr><th>الحالة</th><th>الرمز</th><th>لماذا</th></tr>
+<tr><td>نجح التحديث</td><td>0</td><td>—</td></tr>
+<tr><td>الاشتراك مستعمل</td><td>0</td><td>ليس خطأ: نحاول الليلة القادمة</td></tr>
+<tr><td>شبكة، أو رفض، أو قفل</td><td>1</td><td>يحتاج انتباهك</td></tr>
+<tr><td>أسرار ناقصة</td><td>2</td><td>الإعداد غير مكتمل</td></tr>
+</table>
+<p><code>::error::</code> و<code>::notice::</code> أوامر يفهمها GitHub: تظهر الرسالة بلون واضح في صفحة التشغيل.</p>
+
+<h2>6. GITHUB_OUTPUT: الخطوة تخبر ما بعدها</h2>
+<p><code>update</code> تكتب في ملف <code>GITHUB_OUTPUT</code>:</p>
+<pre><code>result=ok
+tmdb=yes
+gemini=no</code></pre>
+<p>والخطوات التالية تقرأها بـ<code>steps.update.outputs.result</code>. هكذا لا تعمل <code>match.py</code> إذا تأجّل التحديث، ولا <code>assist.py</code> إذا لم يوجد مفتاح Gemini.</p>
+<p>على حاسوبك لا يوجد <code>GITHUB_OUTPUT</code>، فتكتب الدالة في <code>os.devnull</code>، أي لا مكان. نفس الكود يعمل في المكانين.</p>
+
+<h2>7. update.yml</h2>
+<pre><code>name: Daily update
+
+on:
+  schedule:
+    - cron: "17 3 * * *"          # كل يوم 03:17 بتوقيت UTC
+  workflow_dispatch:              # زر "Run workflow" في تبويب Actions
+    inputs:
+      demo:
+        description: "Use the fake servers (no subscription needed)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read                  # يقرأ المستودع فقط
+
+concurrency:
+  group: iptv                     # تشغيل واحد في كل مرة: الاشتراك يسمح باتصال واحد
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      XTREAM_URL: ${{ inputs.demo &amp;&amp; 'http://127.0.0.1:8800' || secrets.XTREAM_URL }}
+      XTREAM_USER: ${{ inputs.demo &amp;&amp; 'demo' || secrets.XTREAM_USER }}
+      XTREAM_PASS: ${{ inputs.demo &amp;&amp; 'demo123' || secrets.XTREAM_PASS }}
+      TMDB_API: ${{ inputs.demo &amp;&amp; 'http://127.0.0.1:8810/3' || 'https://api.themoviedb.org/3' }}
+      TMDB_TOKEN: ${{ inputs.demo &amp;&amp; 'demo-token' || secrets.TMDB_TOKEN }}
+      GEMINI_API: ${{ inputs.demo &amp;&amp; 'http://127.0.0.1:8820/v1beta' || 'https://generativelanguage.googleapis.com/v1beta' }}
+      GEMINI_API_KEY: ${{ inputs.demo &amp;&amp; 'demo-gemini-key' || secrets.GEMINI_API_KEY }}
+      GEMINI_MODELS: ${{ inputs.demo &amp;&amp; 'main-model,fallback-model' || vars.GEMINI_MODELS }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+
+      - name: Start the fake servers (demo only)
+        if: inputs.demo
+        run: |
+          nohup python fake_xtream.py &gt; /dev/null 2&gt;&amp;1 &amp;
+          nohup python fake_tmdb.py &gt; /dev/null 2&gt;&amp;1 &amp;
+          nohup python fake_gemini.py &gt; /dev/null 2&gt;&amp;1 &amp;
+          sleep 2
+
+      - name: Update the catalog
+        id: update
+        run: python ci.py update
+
+      - name: Link to TMDB
+        if: steps.update.outputs.result == 'ok' &amp;&amp; steps.update.outputs.tmdb == 'yes'
+        run: python match.py
+
+      - name: Gemini suggestions
+        if: steps.update.outputs.result == 'ok' &amp;&amp; steps.update.outputs.gemini == 'yes'
+        continue-on-error: true   # اختياري: فشله لا يُفشل التحديث
+        run: python assist.py
+
+      - name: Quality report
+        if: steps.update.outputs.result == 'ok' &amp;&amp; steps.update.outputs.tmdb == 'yes'
+        run: |
+          echo '```' &gt;&gt; "$GITHUB_STEP_SUMMARY"
+          python quality.py &gt;&gt; "$GITHUB_STEP_SUMMARY"
+          echo '```' &gt;&gt; "$GITHUB_STEP_SUMMARY"
+
+      - name: Pack the index
+        if: steps.update.outputs.result == 'ok'
+        run: python ci.py pack
+
+      - uses: actions/upload-artifact@v4
+        if: steps.update.outputs.result == 'ok'
+        with:
+          name: catalog
+          path: out/catalog.db.gz
+          retention-days: 7</code></pre>
+
+<h2>8. أجزاء الـWorkflow</h2>
+<ul>
+<li><strong>schedule:</strong> الساعة بتوقيت UTC. GitHub قد يؤخر التشغيل المجدول في أوقات الضغط، فاختر دقيقة غير 00.</li>
+<li><strong>workflow_dispatch:</strong> زر تشغيل يدوي، مع خيار <code>demo</code>.</li>
+<li><strong>permissions: contents: read:</strong> الـWorkflow لا يستطيع الكتابة في المستودع.</li>
+<li><strong>concurrency:</strong> تشغيل واحد في مجموعة <code>iptv</code>. التشغيل الثاني ينتظر ولا يُلغى الأول.</li>
+<li><strong>persist-credentials: false:</strong> لا يبقى رمز GitHub في مجلد المشروع بعد checkout.</li>
+<li><strong>env على مستوى الـJob:</strong> في وضع demo عناوين الخوادم الوهمية، وإلا الأسرار.</li>
+<li><strong>continue-on-error</strong> لخطوة Gemini: هي مساعدة اختيارية، وفشلها لا يُفشل التحديث.</li>
+<li><strong>GITHUB_STEP_SUMMARY:</strong> تقرير الجودة يظهر في صفحة التشغيل نفسها.</li>
+<li><strong>upload-artifact:</strong> الفهرس المضغوط يُحمَّل من صفحة التشغيل، ويُحذف بعد 7 أيام.</li>
+</ul>
+
+<h2>9. diagnose.yml: افحص قبل كل شيء</h2>
+<pre><code>name: Diagnostic
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iptv
+  cancel-in-progress: false
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: Can GitHub reach the provider?
+        env:
+          XTREAM_URL: ${{ secrets.XTREAM_URL }}
+          XTREAM_USER: ${{ secrets.XTREAM_USER }}
+          XTREAM_PASS: ${{ secrets.XTREAM_PASS }}
+        run: python ci.py diagnose</code></pre>
+<p>طلبان صغيران فقط: الدخول والفئات. إذا فشل هنا، فالمزوّد يرفض خوادم GitHub، ولا فائدة من التحديث الكامل. يدوي فقط، وفي نفس مجموعة <code>concurrency</code>، فلا يعمل بجانب التحديث.</p>
+
+<h2>10. ملفات صغيرة</h2>
+<p><code>requirements.txt</code> فيه <code>keyring</code> منذ الدرس 44، والـWorkflow يثبّته. وفي <code>.gitignore</code> نضيف <code>out/</code>:</p>
+<pre><code>__pycache__/
+.venv/
+*.db
+*.bak
+.env
+update.lock
+settings.json
+out/</code></pre>
+<p>و<code>corrections.json</code> <strong>يُرفع</strong> إلى Git: هكذا تُطبّق قراراتك على GitHub أيضًا. هذا ما جعلناه ملفًا في الدرس 47.</p>
+
+<h2>11. جرّب أولًا بالخوادم الوهمية</h2>
+<ol>
+<li>ارفع المشروع إلى مستودع <strong>خاص</strong>، مع <code>.github/workflows/</code>.</li>
+<li>Actions ← Daily update ← Run workflow، وفعّل <strong>demo</strong>.</li>
+<li>بعد دقيقة أو اثنتين: كل الخطوات خضراء، والتقرير في الملخص، وملف <code>catalog</code> في الأسفل.</li>
+</ol>
+<p>الخوادم الوهمية تعمل داخل الـRunner نفسه. هكذا تختبر الـWorkflow كله قبل أن تضع أي سر.</p>
+<div class="success"><strong>جرّبنا الخطوات نفسها بالترتيب والشروط نفسها:</strong> 15 فيلمًا، والربط، واقتراحات Gemini، والتقرير، والملف المضغوط. والحالات الأخرى: أسرار ناقصة (رمز 2)، واشتراك مستعمل (أخضر مع تنبيه)، ومزوّد متوقف (أحمر).</div>
+
+<h2>12. ثم بالاشتراك الحقيقي</h2>
+<ol>
+<li>أضف الأسرار الثلاثة لـXtream.</li>
+<li>شغّل <strong>Diagnostic</strong>. إذا نجح، فالمزوّد يقبل GitHub.</li>
+<li>أضف <code>TMDB_TOKEN</code>، ثم اختياريًا <code>GEMINI_API_KEY</code> و<code>GEMINI_MODELS</code>.</li>
+<li>شغّل Daily update يدويًا دون demo، ثم اتركه للجدولة.</li>
+</ol>
+
+<h2>13. ما لم يُحل بعد</h2>
+<p>كل تشغيل يبدأ بفهرس <strong>فارغ</strong>: Runner جديد كل ليلة، لا يتذكر شيئًا. النتيجة:</p>
+<ul>
+<li>كل الأفلام "جديدة" كل ليلة، والحماية من القائمة الناقصة لا تجد فهرسًا تقارن به.</li>
+<li>الربط بـTMDB يبدأ من الصفر، فيرسل آلاف الطلبات كل ليلة.</li>
+<li>عدّاد Gemini اليومي يبدأ من الصفر في كل تشغيل.</li>
+</ul>
+<p>هذا موضوع الدرس القادم.</p>
+
+<h2>14. Debugging: أخطاء شائعة</h2>
+<ul>
+<li><strong>Missing secrets:</strong> الاسم في GitHub مختلف حرفيًا، أو أضفته في Environment بدل Repository secrets.</li>
+<li><strong>Diagnostic: Cannot reach the server أو timeout:</strong> المزوّد يرفض خوادم GitHub. لا حل من جهتك غير تشغيل التحديث على حاسوبك.</li>
+<li><strong>الجدولة لا تعمل:</strong> الـWorkflow يجب أن يكون في الفرع الافتراضي. وفي المستودعات العامة يوقف GitHub الجدولة بعد 60 يومًا بلا نشاط.</li>
+<li><strong>Gemini حمراء والـJob أخضر:</strong> هذا <code>continue-on-error</code>. اقرأ سجل الخطوة.</li>
+<li><strong>No module named keyring:</strong> نسيت <code>requirements.txt</code>.</li>
+</ul>
+
+<h2>15. Prompt جيد لهذا الدرس</h2>
+<pre><code>Review my GitHub Actions workflow (update.yml) for security:
+- can any secret be printed in the logs?
+- what can the workflow write or change in my repository?
+- can two runs use my IPTV subscription at the same time?
+- what happens on a pull request from a fork?
+Do not add third-party actions.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع Workflow ‏GitHub Actions عندي (update.yml) من ناحية الأمان:<br>- هل يمكن أن يُطبع أي سر في السجلات؟<br>- ماذا يستطيع الـWorkflow أن يكتب أو يغيّر في مستودعي؟<br>- هل يمكن لتشغيلين استعمال اشتراك IPTV في نفس الوقت؟<br>- ماذا يحدث مع Pull Request من Fork؟<br>لا تضف Actions من أطراف خارجية.</p></div></details>
+
+<h2>16. Prompt لقراءة فشل</h2>
+<pre><code>My GitHub Actions run failed. Here is the log of the failing step
+(I removed nothing secret because the code never prints secrets).
+Explain the cause in one sentence and tell me which file to change.
+If it is a provider or network problem, say so and do not change the code.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>فشل تشغيل GitHub Actions عندي. هذا سجل الخطوة الفاشلة<br>(لم أحذف أي سر لأن الكود لا يطبع الأسرار أبدًا).<br>اشرح السبب في جملة واحدة وأخبرني أي ملف أغيّر.<br>إذا كانت مشكلة من المزوّد أو الشبكة، قل ذلك ولا تغيّر الكود.</p></div></details>
+<div class="warning">قبل لصق أي سجل في محادثة AI، اقرأه بنفسك. الكود لا يطبع الأسرار، لكن تأكد.</div>
+
+<h2>17. تمرين</h2>
+<div class="exercise">
+<p>أضف إلى ملخص التشغيل (<code>GITHUB_STEP_SUMMARY</code>) سطرًا من <code>ci.py update</code> فيه نتيجة التحديث: عدد الجديد والمحذوف وإجمالي الأفلام، قبل تقرير الجودة.</p>
+</div>
+
+<h2>18. تمرين ثانٍ</h2>
+<div class="exercise">
+<p>أنشئ <code>tests.yml</code> يعمل عند كل push: يثبّت المتطلبات ويشغّل <code>pytest</code> على الاختبارات التي كتبتها في التمارين السابقة. بلا أسرار، لأنه لا يتصل بأي خادم.</p>
+</div>
+
+<h2>19. اختبار ذاتي</h2>
+<ol class="quiz">
+<li data-choices="Secret|Variable|في الكود" data-answer="0">أين نضع XTREAM_PASS في GitHub؟</li>
+<li data-choices="0، لأنه ليس خطأ ونحاول الليلة القادمة|1، لأنه فشل|2، لأن الأسرار ناقصة" data-answer="0">الاشتراك مستعمل وقت التحديث. ما رمز الخروج؟</li>
+<li data-choices="عبر GITHUB_OUTPUT وsteps.update.outputs|عبر ملف في المستودع|عبر متغير Python مشترك" data-answer="0">كيف تعرف خطوة match أن التحديث نجح؟</li>
+<li data-choices="تشغيل واحد في كل مرة، فلا يُستعمل الاشتراك مرتين|تسريع التشغيل|إلغاء التشغيل القديم دائمًا" data-answer="0">ما فائدة concurrency: group: iptv؟</li>
+<li data-choices="لأنه يختبر الـWorkflow كاملًا دون اشتراك ولا أسرار|لأنه أسرع من الحقيقي|لأن GitHub يتطلبه" data-answer="0">لماذا نضيف وضع demo؟</li>
+<li data-choices="كل تشغيل يبدأ بفهرس فارغ|الأسرار تظهر في السجلات|الجدولة لا تعمل" data-answer="0">ما المشكلة التي بقيت دون حل في هذا الدرس؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>Secret: مشفّر ومخفي في السجلات.</li>
+<li>0 مع تنبيه.</li>
+<li>GITHUB_OUTPUT.</li>
+<li>تشغيل واحد، والثاني ينتظر.</li>
+<li>تجربة كاملة قبل أي سر.</li>
+<li>لا ذاكرة بين التشغيلات، وهو موضوع الدرس 50.</li>
+</ol>
+</details>
+
+<h2>20. مهمة المشروع</h2>
+<div class="exercise">
+<p>أضف <code>ci.py</code> و<code>.github/workflows/</code>، وحدّث <code>.gitignore</code>، ثم:</p>
+<ul>
+<li>ارفع المشروع إلى مستودع خاص.</li>
+<li>شغّل Daily update بوضع demo، وحمّل ملف <code>catalog</code>، وافتحه في DB Browser.</li>
+<li>إذا كان عندك اشتراك تسمح شروطه بذلك: أضف الأسرار وشغّل Diagnostic.</li>
+<li>تأكد أن <code>corrections.json</code> في المستودع.</li>
+</ul>
+<pre><code>git add .
+git commit -m "Nightly update on GitHub Actions with a demo mode"
+git push</code></pre>
+</div>
+
+<h2>21. جسر إلى الدرس القادم</h2>
+<p>في الدرس القادم نعطي GitHub ذاكرة: الفهرس يُحفظ بعد كل تشغيل في GitHub Release، ويُحمَّل في بداية التشغيل التالي. وتطبيقك على الحاسوب يحمّل نفس الفهرس بدل أن يتصل بالمزوّد، مع حماية من تطبيق نفس العملية مرتين.</p>
+
+<h2>22. خلاصة الدرس</h2>
+<div class="summary">
+<strong>schedule + workflow_dispatch</strong> → كل ليلة، وزر تشغيل يدوي.<br>
+<strong>Secrets و Variables</strong> → الأسرار مشفّرة، والإعدادات العادية مقروءة. نفس الأسماء التي يقرؤها config.py.<br>
+<strong>ci.py</strong> → بلا أسئلة، وبرموز خروج 0 و1 و2.<br>
+<strong>GITHUB_OUTPUT</strong> → نتيجة خطوة تقرر الخطوات التالية.<br>
+<strong>concurrency و permissions</strong> → تشغيل واحد، وقراءة فقط.<br>
+<strong>demo</strong> → الـWorkflow كاملًا بالخوادم الوهمية، قبل أي سر.<br>
+<strong>قاعدة Vibe Coding:</strong> لا تضع سرًا حقيقيًا في Workflow كتبه AI قبل أن تراه يعمل أخضر بالبيانات الوهمية.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-48">الدرس السابق: Gemini كمساعد بضوابط</a>
+<span class="nav-btn nav-disabled">الدرس 50 قريبًا</span>
+</div>
+</article>
