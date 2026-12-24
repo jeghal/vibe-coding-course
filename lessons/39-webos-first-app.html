@@ -1,0 +1,277 @@
+<article class="lesson" id="lesson-39">
+<h1>الدرس التاسع والثلاثون: تطبيق للتلفاز — أول تطبيق webOS على تلفاز LG</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> HTML وJavaScript (الدرسان 2 و3)، وTerminal (الدرس 4)، وNode.js مثبتة (صفحة التجهيز).<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم أن تطبيق webOS هو صفحة ويب تعمل داخل التلفاز.</li>
+<li>تثبيت webOS CLI واستعمال أوامر ares.</li>
+<li>كتابة appinfo.json وفهم كل حقل فيه.</li>
+<li>تفعيل Developer Mode وربط التلفاز بالحاسوب.</li>
+<li>تغليف التطبيق في ملف ‎.ipk وتثبيته وتشغيله على التلفاز.</li>
+<li>فحص التطبيق على التلفاز بأدوات المطور من الحاسوب.</li>
+<li>معرفة رموز أزرار الريموت في تلفازك.</li>
+</ul>
+</div>
+
+<h2>1. المشروع الثاني: مشغّل IPTV للتلفاز</h2>
+<p>بنيت في الدورة تطبيقًا واحدًا: MyTasks. في هذه المرحلة تبني تطبيقًا مختلفًا تمامًا: <strong>مشغّل قنوات IPTV لتلفاز LG</strong>.</p>
+<p>ستتعلم أشياء لا يحتاجها MyTasks:</p>
+<ul>
+<li>واجهة تُستعمل بالريموت، لا باللمس ولا بالفأرة.</li>
+<li>تصميم يُقرأ من مسافة ثلاثة أمتار.</li>
+<li>قراءة قائمة قنوات بصيغة M3U.</li>
+<li>تشغيل بث فيديو مباشر.</li>
+<li>تثبيت تطبيق على جهاز حقيقي.</li>
+</ul>
+<div class="warning"><strong>قاعدة هذا المشروع:</strong> التطبيق <strong>مشغّل</strong> فقط. هو لا يأتي بأي قناة. المستخدم يضيف قائمة يملك حق مشاهدتها، وفي الدروس نستعمل بثوثًا تجريبية مجانية منشورة للاختبار. لا نتعلم هنا الوصول إلى قنوات مدفوعة دون اشتراك.</div>
+
+<h2>2. ما هو تطبيق webOS؟</h2>
+<p>تلفاز LG يعمل بنظام webOS. وتطبيق webOS العادي هو <strong>صفحة ويب</strong>: HTML وCSS وJavaScript، يفتحها التلفاز بملء الشاشة بمتصفح مدمج.</p>
+<p>أي أن ما تعلمته في الدرسين 2 و3 يعمل هنا مباشرة. الفرق في ثلاثة أشياء:</p>
+<ul>
+<li>ملف إضافي اسمه <code>appinfo.json</code> يعرّف التطبيق للتلفاز.</li>
+<li>التطبيق يُغلَّف في ملف <code>.ipk</code> ثم يُثبَّت.</li>
+<li>المستخدم يتحكم بالريموت: أسهم وزر OK وزر Back.</li>
+</ul>
+<div class="flow">حاسوبك → ares-package → ملف ‎.ipk → ares-install → التلفاز</div>
+
+<h2>3. ما الذي تحتاجه</h2>
+<ul>
+<li>تلفاز LG يعمل بـwebOS، متصل بنفس شبكة الحاسوب (نفس الراوتر).</li>
+<li>حاسوب عليه Node.js الإصدار 20 أو أحدث.</li>
+<li>حساب مطوّر مجاني على موقع LG للمطورين.</li>
+<li>تطبيق <strong>Developer Mode</strong> على التلفاز، من متجر LG Content Store.</li>
+</ul>
+<p>تحقق من Node.js:</p>
+<pre><code>node --version</code></pre>
+<p>إذا ظهر رقم أقل من 20، حدّث Node.js قبل المتابعة.</p>
+
+<h2>4. تثبيت webOS CLI</h2>
+<p>LG تنشر أدوات سطر الأوامر في npm باسم <code>@webos-tools/cli</code>. كل أوامرها تبدأ بـ<code>ares-</code>.</p>
+<pre><code>npm install -g @webos-tools/cli
+ares --version</code></pre>
+<p>اضبط الأدوات على ملف التلفاز (هو الافتراضي، لكن تأكد):</p>
+<pre><code>ares-config --profile tv</code></pre>
+<div class="note"><strong>على Windows:</strong> إذا رفض PowerShell تشغيل <code>ares</code> بسبب Execution Policy، شغّل الأوامر من Command Prompt ‏(cmd)، أو راجع الدرس 4.</div>
+
+<h2>5. أنشئ أول تطبيق</h2>
+<p>الأداة تولّد هيكلًا جاهزًا:</p>
+<pre><code>ares-generate -t basic -p "id=com.mytv.player" -p "title=My TV" mytv</code></pre>
+<p>ستجد مجلد <code>mytv</code> فيه:</p>
+<pre><code>mytv/
+├── appinfo.json
+├── index.html
+├── icon.png
+├── largeIcon.png
+└── webOSTVjs-1.2.13/</code></pre>
+<p>المجلد <code>webOSTVjs</code> مكتبة من LG للتواصل مع خدمات التلفاز. لا نحتاجها الآن.</p>
+
+<h2>6. appinfo.json — بطاقة هوية التطبيق</h2>
+<pre><code>{
+  "id": "com.mytv.player",
+  "version": "0.0.1",
+  "vendor": "My Name",
+  "type": "web",
+  "main": "index.html",
+  "title": "My TV",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "requiredACG": []
+}</code></pre>
+<ul>
+<li><code>id</code>: اسم فريد بأحرف صغيرة، على شكل نطاق مقلوب. لا تبدأه بـ<code>com.lge</code> أو <code>com.webos</code> أو <code>com.palm</code> لأنها محجوزة.</li>
+<li><code>version</code>: ثلاثة أرقام. زدها عند كل إصدار جديد.</li>
+<li><code>type</code>: ‏<code>web</code> لأن التطبيق صفحة ويب.</li>
+<li><code>main</code>: الصفحة التي تفتح أولًا.</li>
+<li><code>title</code>: الاسم الظاهر تحت الأيقونة.</li>
+<li><code>icon</code> و<code>largeIcon</code>: الأيقونة الصغيرة والكبيرة.</li>
+<li><code>requiredACG</code>: صلاحيات خدمات النظام. تطبيقنا لا يستعمل أيًا منها، فنكتب قائمة فارغة.</li>
+</ul>
+<div class="note"><strong>لماذا requiredACG؟</strong> الأداة نفسها تحذّر عند غيابه: بعض إصدارات webOS تشترطه حتى للتطبيقات التي لا تستعمل خدمات النظام. أضفه من الآن.</div>
+
+<h2>7. أول صفحة: اختبار أزرار الريموت</h2>
+<p>بدل صفحة "Hello"، نكتب صفحة مفيدة: تعرض رمز كل زر تضغطه في الريموت. سنحتاج هذه الرموز في الدرس القادم.</p>
+<p>استبدل محتوى <code>index.html</code>:</p>
+<pre><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="ar" dir="rtl"&gt;
+&lt;head&gt;
+&lt;meta charset="UTF-8"&gt;
+&lt;title&gt;My TV&lt;/title&gt;
+&lt;style&gt;
+  body { margin: 0; background: #101820; color: #fff;
+         font-family: sans-serif; font-size: 40px; }
+  main { padding: 60px 90px; }
+  h1 { font-size: 64px; margin: 0 0 30px; }
+  #last { font-size: 120px; color: #fbbf24; margin: 20px 0; }
+  li { font-size: 32px; opacity: .8; }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;main&gt;
+  &lt;h1&gt;اضغط أي زر في الريموت&lt;/h1&gt;
+  &lt;div id="last"&gt;—&lt;/div&gt;
+  &lt;ol id="log"&gt;&lt;/ol&gt;
+&lt;/main&gt;
+&lt;script&gt;
+  const last = document.getElementById('last');
+  const log = document.getElementById('log');
+  document.addEventListener('keydown', (e) =&gt; {
+    last.textContent = e.keyCode + ' — ' + e.key;
+    const li = document.createElement('li');
+    li.textContent = 'keyCode ' + e.keyCode + ' | key ' + e.key;
+    log.prepend(li);
+    while (log.children.length &gt; 8) log.lastChild.remove();
+  });
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p>جرّب الصفحة في متصفح الحاسوب أولًا: افتح <code>index.html</code> واضغط أسهم لوحة المفاتيح. إذا ظهرت الرموز، فالكود يعمل.</p>
+<div class="note"><strong>الأحجام كبيرة عمدًا.</strong> شاشة التلفاز تُرى من بعيد. خط 16px المناسب للحاسوب لا يُقرأ من الأريكة.</div>
+
+<h2>8. فعّل Developer Mode على التلفاز</h2>
+<ol>
+<li>أنشئ حسابًا مجانيًا على موقع LG للمطورين (webOS TV Developer).</li>
+<li>على التلفاز، ثبّت تطبيق <strong>Developer Mode</strong> من LG Content Store.</li>
+<li>افتحه وسجّل الدخول بحساب المطور.</li>
+<li>فعّل <strong>Dev Mode Status</strong>. سيعيد التلفاز التشغيل.</li>
+<li>افتح التطبيق مرة أخرى وفعّل <strong>Key Server</strong>.</li>
+<li>سجّل ما يظهر على الشاشة: عنوان IP للتلفاز، وعبارة Passphrase.</li>
+</ol>
+<div class="warning"><strong>الوضع مؤقت.</strong> Developer Mode يبقى مفعّلًا مدة محدودة يعرضها التطبيق. قبل انتهائها افتح Developer Mode واضغط <strong>Extend</strong>، وإلا حُذفت تطبيقاتك التجريبية من التلفاز.</div>
+
+<h2>9. عرّف التلفاز للحاسوب</h2>
+<p>أضف التلفاز باسم قصير، مثلًا <code>tv</code>. ضع IP تلفازك بدل المثال:</p>
+<pre><code>ares-setup-device -a tv -i "host=192.168.1.50" -i "port=9922" -i "username=prisoner"</code></pre>
+<p>ثم اجلب مفتاح الاتصال من التلفاز. سيطلب منك Passphrase التي ظهرت في Developer Mode:</p>
+<pre><code>ares-novacom --getkey -d tv</code></pre>
+<p>تحقق أن الاتصال يعمل:</p>
+<pre><code>ares-device -i -d tv</code></pre>
+<p>إذا ظهرت معلومات التلفاز (الطراز وإصدار webOS)، فالحاسوب يتحدث مع التلفاز. سجّل إصدار webOS، سنحتاجه.</p>
+<div class="flow">ares-setup-device → ares-novacom --getkey → ares-device -i</div>
+
+<h2>10. غلّف التطبيق</h2>
+<p>من المجلد الذي فيه <code>mytv</code>:</p>
+<pre><code>ares-package mytv -o build</code></pre>
+<p>الناتج ملف واحد:</p>
+<pre><code>build/com.mytv.player_0.0.1_all.ipk</code></pre>
+<p>اسم الملف = <code>id</code> + <code>version</code> من appinfo.json. لهذا يجب أن يتطابقا مع ما تريد تثبيته.</p>
+
+<h2>11. ثبّت وشغّل</h2>
+<pre><code>ares-install -d tv build/com.mytv.player_0.0.1_all.ipk
+ares-launch -d tv com.mytv.player</code></pre>
+<p>يجب أن يفتح التطبيق على التلفاز. اضغط أزرار الريموت وراقب الرموز.</p>
+<p>ستجد التطبيق أيضًا في قائمة التطبيقات على التلفاز باسم My TV.</p>
+
+<h2>12. دورة العمل اليومية</h2>
+<p>كل تعديل في الكود يمر بنفس الخطوات:</p>
+<div class="flow">عدّل الكود → ares-package → ares-install → ares-launch → جرّب بالريموت</div>
+<p>إذا لم تغيّر <code>version</code>، فالتثبيت الجديد يستبدل القديم. هذا مناسب أثناء التطوير.</p>
+<p>لتسريع الأمر اجمع الأوامر الثلاثة في سطر واحد (على Windows في cmd):</p>
+<pre><code>ares-package mytv -o build &amp;&amp; ares-install -d tv build/com.mytv.player_0.0.1_all.ipk &amp;&amp; ares-launch -d tv com.mytv.player</code></pre>
+
+<h2>13. أدوات المطور للتطبيق على التلفاز</h2>
+<p>التطبيق صفحة ويب، إذن يمكن فحصه بأدوات المطور كما تفحص أي موقع:</p>
+<pre><code>ares-inspect -d tv --app com.mytv.player --open</code></pre>
+<p>تفتح نافذة DevTools على الحاسوب متصلة بالتطبيق على التلفاز. فيها:</p>
+<ul>
+<li><strong>Console</strong>: أخطاء JavaScript ورسائل <code>console.log</code>.</li>
+<li><strong>Elements</strong>: عناصر الصفحة وتنسيقها.</li>
+<li><strong>Network</strong>: الطلبات، وستحتاجها عند جلب قائمة القنوات.</li>
+</ul>
+<div class="success"><strong>هذه أهم أداة في المشروع.</strong> لا تخمّن سبب شاشة سوداء على التلفاز. افتح ares-inspect واقرأ Console.</div>
+
+<h2>14. المحاكي: بديل حين لا يكون التلفاز متاحًا</h2>
+<p>LG توفر <strong>webOS TV Simulator</strong> للحاسوب، يُحمَّل من موقع المطورين حسب إصدار webOS. تشغيل التطبيق فيه:</p>
+<pre><code>ares-launch -s 24 mytv</code></pre>
+<p>الرقم هو إصدار webOS الذي نزّلت محاكيه. المحاكي سريع للتجربة، لكن التلفاز الحقيقي هو المرجع: الأداء والفيديو قد يختلفان.</p>
+
+<h2>15. Debugging: أخطاء شائعة</h2>
+<ul>
+<li><strong>ares-novacom --getkey يفشل:</strong> تأكد أن Key Server مفعّل، وأن IP صحيح، وأن الحاسوب والتلفاز على نفس الشبكة.</li>
+<li><strong>ares-install يفشل بعد أيام من العمل:</strong> غالبًا انتهت مدة Developer Mode، أو تغيّر IP التلفاز. افتح Developer Mode وتحقق.</li>
+<li><strong>التطبيق يفتح بشاشة فارغة:</strong> افتح <code>ares-inspect</code> واقرأ Console. غالبًا خطأ JavaScript أو اسم ملف خاطئ في <code>main</code>.</li>
+<li><strong>لا يظهر شيء عند الضغط على زر:</strong> بعض الأزرار يلتقطها النظام نفسه (مثل Home). هذا طبيعي.</li>
+</ul>
+<div class="note"><strong>نصيحة:</strong> اجعل IP التلفاز ثابتًا من إعدادات الراوتر، حتى لا تعيد <code>ares-setup-device</code> كل مرة.</div>
+
+<h2>16. Prompt جيد لهذا الدرس</h2>
+<pre><code>I am building a webOS TV web app (plain HTML/JS, no framework).
+Here is my appinfo.json and index.html.
+Explain each field of appinfo.json in simple terms.
+Do not add libraries.
+Tell me what must change before I can install it with ares-install.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>أبني تطبيق ويب لتلفاز webOS ‏(HTML/JS عادي، دون إطار عمل).<br>هذا ملف appinfo.json وملف index.html.<br>اشرح كل حقل في appinfo.json بكلمات بسيطة.<br>لا تضف مكتبات.<br>أخبرني بما يجب تغييره قبل أن أستطيع تثبيته بـares-install.</p></div></details>
+
+<h2>17. Prompt Debugging</h2>
+<pre><code>My webOS app installs but shows a black screen on the TV.
+Here is the Console output from ares-inspect and my index.html.
+Find the most likely cause.
+Suggest one small change at a time, and tell me how to verify it.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>تطبيقي على webOS يُثبَّت لكنه يعرض شاشة سوداء على التلفاز.<br>هذا ما يظهر في Console من ares-inspect، وهذا ملف index.html.<br>جد السبب الأرجح.<br>اقترح تعديلًا صغيرًا واحدًا في كل مرة، وأخبرني كيف أتحقق منه.</p></div></details>
+<div class="warning"><strong>لا تعطِ AI الـPassphrase ولا مفتاح SSH.</strong> هذه بيانات دخول إلى تلفازك.</div>
+
+<h2>18. تمرين</h2>
+<div class="exercise">
+<p>غيّر <code>title</code> في appinfo.json إلى اسم من اختيارك، وغيّر لون الخلفية. أعد التغليف والتثبيت، وتحقق أن الاسم الجديد يظهر في قائمة التطبيقات.</p>
+</div>
+
+<h2>19. اختبار ذاتي</h2>
+<ol class="quiz">
+<li data-choices="صفحة ويب: HTML وCSS وJavaScript يفتحها التلفاز|برنامج يجب كتابته بلغة C++|تطبيق أندرويد بصيغة APK" data-answer="0">ما هو تطبيق webOS العادي؟</li>
+<li data-choices="appinfo.json|package.json|manifest.webmanifest" data-answer="0">أي ملف يعرّف التطبيق للتلفاز؟</li>
+<li data-choices="ares-package|ares-install|ares-launch" data-answer="0">أي أمر ينشئ ملف ‎.ipk؟</li>
+<li data-choices="ares-novacom --getkey مع Passphrase من Developer Mode|كلمة مرور حساب LG|لا يحتاج أي مفتاح" data-answer="0">كيف يحصل الحاسوب على مفتاح الاتصال بالتلفاز؟</li>
+<li data-choices="ares-inspect ثم Console|إعادة تشغيل التلفاز|حذف appinfo.json" data-answer="0">التطبيق يفتح بشاشة سوداء. ما أول خطوة؟</li>
+<li data-choices="انتهت مدة Developer Mode أو تغيّر IP التلفاز|المحاكي غير مثبت|الأيقونة كبيرة" data-answer="0">كان التثبيت يعمل، والآن يفشل بعد أيام. ما السبب الأرجح؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>صفحة ويب يفتحها التلفاز بملء الشاشة.</li>
+<li>appinfo.json: فيه id وversion وmain والأيقونات.</li>
+<li>ares-package يغلّف المجلد في ملف ‎.ipk.</li>
+<li>ares-novacom --getkey، ويطلب Passphrase الظاهرة في Developer Mode.</li>
+<li>ares-inspect ثم قراءة Console.</li>
+<li>Developer Mode مؤقت، وIP قد يتغير. مدّد الوضع وتحقق من IP.</li>
+</ol>
+</details>
+
+<h2>20. مهمة المشروع</h2>
+<div class="exercise">
+<p>ثبّت صفحة اختبار الأزرار على تلفازك، واكتب في ملف <code>keys.md</code> رمز كل زر:</p>
+<ul>
+<li>الأسهم الأربعة.</li>
+<li>OK.</li>
+<li>Back.</li>
+<li>الأزرار الملونة الأربعة (أحمر، أخضر، أصفر، أزرق).</li>
+<li>الأرقام 0–9.</li>
+<li>Play وPause وStop إن وُجدت.</li>
+</ul>
+<p>سجّل أيضًا إصدار webOS من <code>ares-device -i</code>. ثم:</p>
+<pre><code>git init
+git add .
+git commit -m "First webOS app: remote key tester"</code></pre>
+</div>
+
+<h2>21. جسر إلى الدرس القادم</h2>
+<p>التطبيق الآن على التلفاز، وتعرف رموز أزرار ريموتك.</p>
+<p>في الدرس القادم نبني واجهة تُستعمل بالريموت فقط: أي عنصر عليه التركيز، وكيف تنتقل بالأسهم بين القنوات، وماذا يفعل OK وBack.</p>
+
+<h2>22. خلاصة الدرس</h2>
+<div class="summary">
+<strong>تطبيق webOS</strong> → صفحة ويب يفتحها التلفاز بملء الشاشة.<br>
+<strong>appinfo.json</strong> → id وversion وmain والأيقونات وrequiredACG.<br>
+<strong>Developer Mode</strong> → يسمح بتثبيت تطبيقاتك، لمدة محدودة قابلة للتمديد.<br>
+<strong>ares-package / ares-install / ares-launch</strong> → غلّف، ثبّت، شغّل.<br>
+<strong>ares-inspect</strong> → أدوات المطور للتطبيق على التلفاز.<br>
+<strong>قاعدة Vibe Coding:</strong> جرّب كل تعديل على التلفاز الحقيقي، واقرأ Console قبل أن تطلب من AI تخمين السبب.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-38">الدرس السابق: المشروع النهائي</a>
+<span class="nav-btn nav-disabled">الدرس 40 قريبًا</span>
+</div>
+</article>
