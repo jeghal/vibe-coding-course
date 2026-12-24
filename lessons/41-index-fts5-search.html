@@ -1,0 +1,271 @@
+<article class="lesson" id="lesson-41">
+<h1>الدرس الحادي والأربعون: فهرس أفلام IPTV — البحث بـFTS5 وتوحيد الحروف</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> الدرس 40 (الفهرس في SQLite)، وRegex (الدرس 9).<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم لماذا لا يكفي <code>LIKE</code> للبحث في كتالوج كبير.</li>
+<li>توحيد النص: الحروف العربية، والتشكيل، والحروف اللاتينية المنبورة، ورموز المزوّد.</li>
+<li>بناء فهرس بحث FTS5 في SQLite وإبقائه متزامنًا مع الأفلام.</li>
+<li>البحث الجزئي: كلمة غير مكتملة تجد الكلمة الكاملة.</li>
+<li>التسامح مع الأخطاء الإملائية بـdifflib.</li>
+<li>البحث بالمعرّف وبالسنة.</li>
+</ul>
+</div>
+
+<h2>1. أين وصلنا؟</h2>
+<p>الفهرس محفوظ ومحمي. الآن نجعله مفيدًا: المستخدم يكتب كما يكتب الناس، بأخطاء ودون همزات، ويجب أن يجد ما يريد.</p>
+<div class="flow">ما يكتبه المستخدم → توحيد → FTS5 → نتائج، أو → difflib → أقرب العناوين</div>
+
+<h2>2. لماذا لا يكفي LIKE؟</h2>
+<pre><code>SELECT * FROM movies WHERE name LIKE '%رسالة%'</code></pre>
+<ul>
+<li><strong>بطيء:</strong> يقرأ كل سطر في كل بحث. مع خمسين ألف فيلم يصبح ملحوظًا.</li>
+<li><strong>حرفي:</strong> "الرساله" بالهاء لا تجد "الرسالة" بالتاء المربوطة.</li>
+<li><strong>لا يفهم الكلمات:</strong> "voyage grand" لا تجد "Grand Voyage".</li>
+<li><strong>لا يرتّب:</strong> لا يعرف أي نتيجة أقرب.</li>
+</ul>
+
+<h2>3. الفكرة: نوحّد قبل أن نقارن</h2>
+<p>نطبّق <strong>نفس الدالة</strong> على أسماء الأفلام وعلى ما يكتبه المستخدم. فإذا اختلفا في الكتابة فقط، يصبحان متطابقين:</p>
+<table>
+<tr><th>الأصل</th><th>بعد التوحيد</th></tr>
+<tr><td><code>|AR| الرِّسالة (1976) HD</code></td><td><code>رساله 1976</code></td></tr>
+<tr><td><code>|FR| Amélie (2001) 4K</code></td><td><code>amelie 2001</code></td></tr>
+<tr><td><code>إشاعةٌ حبّ</code></td><td><code>اشاعه حب</code></td></tr>
+</table>
+
+<h2>4. الملف الجديد: search.py</h2>
+<pre><code>"""البحث في الفهرس: توحيد النص، وFTS5، والتسامح مع الأخطاء الإملائية."""
+import difflib
+import re
+import unicodedata
+
+QUALITY = {"sd", "hd", "fhd", "uhd", "4k", "hdr", "multi", "vostfr"}
+ARABIC = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ة": "ه", "ى": "ي", "ؤ": "و", "ئ": "ي", "ـ": None})
+
+
+def normalize(text):
+    """نفس القاعدة للأسماء ولما يكتبه المستخدم."""
+    text = re.sub(r"\|[^|]*\|", " ", text)          # |AR| |FR| ...
+    text = unicodedata.normalize("NFKD", text.lower())
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))  # é→e، والتشكيل العربي
+    text = text.translate(ARABIC)
+    words = re.findall(r"\w+", text)
+    # "الرسالة" و"رسالة" كلمة واحدة في البحث
+    words = [w[2:] if w.startswith("ال") and len(w) &gt; 3 else w for w in words]
+    return " ".join(w for w in words if w not in QUALITY)
+
+
+def rebuild(conn):
+    """يعيد بناء فهرس البحث من جدول movies (يُستدعى داخل Transaction التحديث)."""
+    conn.execute("DELETE FROM movies_fts")
+    conn.executemany("INSERT INTO movies_fts(rowid, search) VALUES (?, ?)",
+                     [(i, normalize(name)) for i, name in conn.execute("SELECT id, name FROM movies")])
+
+
+def search(conn, q, limit=20):
+    q = q.strip()
+    if q.isdigit():                                   # معرّف؟ وإلا فهو سنة أو رقم في العنوان
+        row = conn.execute("SELECT id, name FROM movies WHERE id = ?", (int(q),)).fetchall()
+        if row:
+            return row
+    words = normalize(q).split()
+    if not words:
+        return []
+    # كل كلمة يجب أن توجد، وآخر حرف مفتوح: "voyag" تجد "voyage"
+    match = " AND ".join(f'"{w}"*' for w in words)
+    rows = conn.execute(
+        "SELECT m.id, m.name FROM movies_fts f JOIN movies m ON m.id = f.rowid "
+        "WHERE movies_fts MATCH ? ORDER BY rank LIMIT ?", (match, limit)).fetchall()
+    if rows:
+        return rows
+    # لا نتيجة: ربما خطأ إملائي. نقارن بالأسماء الموحّدة
+    # نقارن العناوين دون الأرقام: السنة تطيل النص فتخفض التشابه
+    no_digits = lambda text: " ".join(w for w in text.split() if not w.isdigit())
+    names = {i: no_digits(s) for i, s in conn.execute("SELECT rowid, search FROM movies_fts")}
+    target = no_digits(" ".join(words))
+    scored = sorted(((difflib.SequenceMatcher(None, target, s).ratio(), i) for i, s in names.items()), reverse=True)
+    ids = [i for score, i in scored[:limit] if score &gt;= 0.6]
+    return [conn.execute("SELECT id, name FROM movies WHERE id = ?", (i,)).fetchone() for i in ids]</code></pre>
+
+<h2>5. normalize خطوة خطوة</h2>
+<ol>
+<li>نحذف رموز المزوّد مثل <code>|AR|</code> بـRegex.</li>
+<li>نحوّل إلى حروف صغيرة، ثم نفكّك الحروف بـ<code>NFKD</code>: يصبح <code>é</code> حرف <code>e</code> وعلامة منفصلة.</li>
+<li>نحذف العلامات المنفصلة (<code>combining</code>). هذا يحذف النبرات اللاتينية <strong>والتشكيل العربي</strong> معًا.</li>
+<li>نوحّد الحروف العربية: أ إ آ ٱ ← ا، وة ← ه، وى ← ي، ونحذف التطويل ـ.</li>
+<li>نقسّم إلى كلمات، ونحذف "ال" من بداية الكلمة، ونحذف كلمات الجودة مثل HD و4K.</li>
+</ol>
+<div class="note"><strong>لماذا نحذف "ال"؟</strong> المستخدم قد يكتب "رسالة" أو "الرسالة". بعد الحذف تصبحان كلمة واحدة. نحذفها فقط من الكلمات الأطول من 3 حروف، حتى لا نقطع كلمة قصيرة.</div>
+
+<h2>6. FTS5: فهرس للكلمات</h2>
+<p>FTS5 جزء من SQLite. يبني فهرسًا مثل فهرس آخر الكتاب: لكل كلمة قائمة الأسطر التي فيها. البحث فيه لا يقرأ كل الأفلام.</p>
+<p>نضيف الجدول إلى <code>SCHEMA</code> في <code>catalog.py</code>:</p>
+<pre><code>CREATE VIRTUAL TABLE IF NOT EXISTS movies_fts USING fts5(search);</code></pre>
+<p>كل سطر فيه: <code>rowid</code> = معرّف الفيلم، و<code>search</code> = الاسم الموحَّد.</p>
+
+<h2>7. إبقاء البحث متزامنًا</h2>
+<p><code>rebuild()</code> تمسح فهرس البحث وتعيد ملأه من جدول <code>movies</code>. نستدعيها في <code>apply_catalog</code>، <strong>داخل</strong> <code>with conn:</code>، بعد سطر الحذف:</p>
+<pre><code>        conn.executemany("DELETE FROM movies WHERE id = ?", [(i,) for i in removed])
+        search.rebuild(conn)</code></pre>
+<p>مع <code>import search</code> في أعلى catalog.py.</p>
+<div class="success"><strong>لأنها داخل نفس Transaction:</strong> الأفلام وفهرس البحث يُحفظان معًا أو لا يُحفظ أي منهما. لا يوجد أبدًا فيلم لا يجده البحث.</div>
+<div class="note"><strong>إعادة بناء كاملة كل مرة؟</strong> نعم، لأنها بسيطة ومضمونة، وتأخذ أقل من ثانية لعشرات الآلاف. لا نعقّد قبل أن نقيس بطئًا حقيقيًا.</div>
+
+<h2>8. البحث الجزئي</h2>
+<p>نحوّل كل كلمة إلى <code>"كلمة"*</code> ونربطها بـ<code>AND</code>:</p>
+<pre><code>grand voyag  →  "grand"* AND "voyag"*</code></pre>
+<ul>
+<li><code>*</code>: الكلمة تبدأ بهذا، فـ"voyag" تجد "voyage".</li>
+<li><code>AND</code>: كل الكلمات يجب أن توجد، بأي ترتيب.</li>
+<li>علامات التنصيص تمنع FTS5 من قراءة كلمة مثل <code>AND</code> أو <code>NEAR</code> كأمر.</li>
+<li><code>ORDER BY rank</code>: أقرب النتائج أولًا.</li>
+</ul>
+
+<h2>9. الأخطاء الإملائية: difflib</h2>
+<p>إذا لم يجد FTS5 شيئًا، فربما في الكلمة خطأ: "الرسلة" بدل "الرسالة". هنا نستعمل <code>difflib</code> من مكتبة Python القياسية:</p>
+<ul>
+<li><code>SequenceMatcher(...).ratio()</code> تعطي رقمًا من 0 إلى 1: كم يتشابه النصان.</li>
+<li>نقارن ما كتبه المستخدم بكل اسم موحَّد، ونقبل من 0.6 فما فوق.</li>
+<li>نحذف الأرقام قبل المقارنة: السنة تطيل الاسم فتخفض التشابه دون سبب.</li>
+</ul>
+<div class="warning"><strong>difflib تقرأ كل الأسماء.</strong> لذلك هي الخطة البديلة فقط، بعد أن يفشل FTS5. مع كتالوج ضخم جدًا ستحتاج حلًا أسرع، مثل فهرس trigram في FTS5.</div>
+
+<h2>10. المعرّف والسنة</h2>
+<p>إذا كتب المستخدم رقمًا فقط، نجرّبه كمعرّف أولًا. إذا لم يوجد فيلم بهذا المعرّف، نبحث عنه كنص، فـ"1976" تجد أفلام تلك السنة.</p>
+
+<h2>11. find.py: البحث من Terminal</h2>
+<pre><code>"""ابحث في الفهرس: python find.py الرساله"""
+import sys
+
+from catalog import connect
+from search import search
+
+q = " ".join(sys.argv[1:])
+conn = connect()
+rows = search(conn, q)
+for movie_id, name in rows:
+    print(f"{movie_id:&gt;6}  {name}")
+print(len(rows), "result(s)")</code></pre>
+
+<h2>12. أفلام أكثر في الخادم الوهمي</h2>
+<p>لنختبر التوحيد نحتاج أسماء فيها نبرات وهمزات. أضف إلى <code>MOVIES</code> في <code>fake_xtream.py</code>:</p>
+<pre><code>    {"stream_id": 106, "name": "|FR| Amélie (2001) 4K", "category_id": "2", "added": "1700000500"},
+    {"stream_id": 107, "name": "|AR| الرسالة - النسخة الإنجليزية (1976)", "category_id": "1", "added": "1700000600"},
+    {"stream_id": 108, "name": "|AR| إشاعة حب (1960)", "category_id": "1", "added": "1700000700"},</code></pre>
+
+<h2>13. جرّب</h2>
+<p>شغّل الخادم، ثم <code>python sync.py</code> مرة لبناء فهرس البحث، ثم:</p>
+<table>
+<tr><th>تكتب</th><th>تجد</th><th>بفضل</th></tr>
+<tr><td><code>python find.py رسالة</code></td><td>الرسالة، ونسختها الإنجليزية</td><td>حذف "ال" والتاء المربوطة</td></tr>
+<tr><td><code>python find.py grand voyag</code></td><td>Le Grand Voyage، النسختان</td><td>البحث الجزئي</td></tr>
+<tr><td><code>python find.py amelie</code></td><td>Amélie</td><td>حذف النبرات</td></tr>
+<tr><td><code>python find.py اشاعه حب</code></td><td>إشاعة حب</td><td>توحيد الهمزة</td></tr>
+<tr><td><code>python find.py le grnd voyage</code></td><td>Le Grand Voyage</td><td>difflib</td></tr>
+<tr><td><code>python find.py 1976</code></td><td>أفلام 1976</td><td>السنة</td></tr>
+<tr><td><code>python find.py 102</code></td><td>الفيلم رقم 102</td><td>المعرّف</td></tr>
+</table>
+<div class="note"><strong>فهرس من الدرس 40؟</strong> الجدول الجديد يُنشأ فارغًا. شغّل <code>sync.py</code> مرة، فتملؤه <code>rebuild()</code>.</div>
+
+<h2>14. البحث يتبع التحديث</h2>
+<p>شغّل الخادم بـ<code>FAKE_MODE=next</code> ثم <code>sync.py</code>. الآن <code>find.py ذيب</code> يجد الفيلم الجديد، و<code>find.py وجدة</code> لا يجد شيئًا لأنه حُذف. فهرس البحث تبع التحديث في نفس Transaction.</p>
+
+<h2>15. حدود هذا التوحيد</h2>
+<ul>
+<li>حذف "ال" قد يجمع كلمتين مختلفتين نادرًا. في البحث هذا مقبول: نتيجة زائدة أفضل من نتيجة ناقصة.</li>
+<li>لا نترجم: "The Message" لا تجد "الرسالة". ربط العناوين بلغات مختلفة يأتي مع TMDB لاحقًا.</li>
+<li>النسختان من Le Grand Voyage تظهران سطرين. جمعهما في بطاقة واحدة هو موضوع الدرس القادم.</li>
+</ul>
+
+<h2>16. Debugging: أخطاء شائعة</h2>
+<ul>
+<li><strong>no such table: movies_fts:</strong> لم تضف السطر إلى <code>SCHEMA</code>.</li>
+<li><strong>0 نتائج لكل شيء:</strong> فهرس البحث فارغ. شغّل <code>sync.py</code>، وتأكد أن <code>rebuild()</code> داخل <code>with conn:</code>.</li>
+<li><strong>fts5: syntax error:</strong> وضعت ما كتبه المستخدم في MATCH دون علامات التنصيص.</li>
+<li><strong>الرسالة لا تجد الرساله:</strong> طبّقت <code>normalize</code> على الأسماء فقط، لا على ما يكتبه المستخدم. يجب الاثنان.</li>
+<li><strong>no such module: fts5:</strong> نسخة SQLite قديمة جدًا. استعمل Python حديثًا من python.org.</li>
+</ul>
+
+<h2>17. Prompt جيد لهذا الدرس</h2>
+<pre><code>Here is my normalize() for searching Arabic, French and English movie titles.
+Suggest test cases where a user would expect a match and normalize() fails,
+and cases where two different titles become identical.
+Give each case as: user text, movie name, expected result.
+Do not change the code yet.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>هذه دالة normalize() عندي للبحث في عناوين أفلام عربية وفرنسية وإنجليزية.<br>اقترح حالات اختبار يتوقع فيها المستخدم تطابقًا وتفشل normalize()،<br>وحالات يصبح فيها عنوانان مختلفان متطابقين.<br>أعطِ كل حالة هكذا: ما يكتبه المستخدم، واسم الفيلم، والنتيجة المتوقعة.<br>لا تغيّر الكود الآن.</p></div></details>
+<div class="success"><strong>لماذا "لا تغيّر الكود الآن"؟</strong> تريد أولًا قائمة حالات تفهمها وتختبرها بنفسك، ثم تقرر أيها يستحق التعديل.</div>
+
+<h2>18. Prompt لمراجعة الأمان</h2>
+<pre><code>Review search() in search.py.
+User text goes into an FTS5 MATCH query.
+Can any input cause an SQL error or an injection? Show the input and the fix.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع search() في search.py.<br>نص المستخدم يدخل في استعلام MATCH لـFTS5.<br>هل يمكن لأي مدخل أن يسبب خطأ SQL أو حقنًا؟ أرني المدخل والإصلاح.</p></div></details>
+
+<h2>19. تمرين</h2>
+<div class="exercise">
+<p>أضف إلى <code>QUALITY</code> كلمات أخرى تراها في أسماء المزوّدين، مثل <code>vf</code> و<code>1080p</code>. ثم أضف فيلمًا وهميًا بهذه الكلمات وتأكد أنها لا تؤثر في البحث. انتبه: <code>1080p</code> ليست رقمًا خالصًا.</p>
+</div>
+
+<h2>20. تمرين ثانٍ</h2>
+<div class="exercise">
+<p>اجعل <code>find.py</code> يقول "هل تقصد:" قبل النتائج عندما تأتي من difflib لا من FTS5. تلميح: اجعل <code>search()</code> تعيد معلومة إضافية.</p>
+</div>
+
+<h2>21. اختبار ذاتي</h2>
+<ol class="quiz">
+<li data-choices="على أسماء الأفلام وعلى ما يكتبه المستخدم معًا|على أسماء الأفلام فقط|على ما يكتبه المستخدم فقط" data-answer="0">على ماذا نطبّق normalize؟</li>
+<li data-choices="يحذف النبرات اللاتينية والتشكيل العربي|يترجم العناوين|يحذف الأرقام" data-answer="0">ماذا يفعل NFKD مع حذف العلامات combining؟</li>
+<li data-choices="كل كلمة تبدأ بـvoyag|الكلمة voyag بالضبط|أي نص فيه v" data-answer="0">ماذا يعني "voyag"* في FTS5؟</li>
+<li data-choices="داخل نفس Transaction التحديث|بعد إغلاق البرنامج|عند كل بحث" data-answer="0">متى نعيد بناء فهرس البحث؟</li>
+<li data-choices="عندما لا يجد FTS5 أي نتيجة|دائمًا قبل FTS5|أبدًا" data-answer="0">متى نستعمل difflib؟</li>
+<li data-choices="نجرّبه كمعرّف، ثم كنص إذا لم يوجد فيلم بهذا المعرّف|نعامله كمعرّف دائمًا|نتجاهله" data-answer="0">كتب المستخدم 1976. ماذا نفعل؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>على الاثنين، وإلا لن يتطابقا.</li>
+<li>يحذف النبرات والتشكيل معًا.</li>
+<li>كلمة تبدأ بـvoyag: البحث الجزئي.</li>
+<li>داخل Transaction التحديث، فيبقى البحث متزامنًا مع الأفلام.</li>
+<li>خطة بديلة عند فشل FTS5، لأنها تقرأ كل الأسماء.</li>
+<li>معرّف أولًا، ثم نص: فيجد أفلام 1976.</li>
+</ol>
+</details>
+
+<h2>22. مهمة المشروع</h2>
+<div class="exercise">
+<p>أضف <code>search.py</code> و<code>find.py</code>، وحدّث <code>catalog.py</code> و<code>fake_xtream.py</code>، ثم:</p>
+<ul>
+<li>جرّب كل سطر في جدول القسم 13، وتأكد من النتيجة.</li>
+<li>جرّب القسم 14: الفيلم الجديد يظهر، والمحذوف يختفي.</li>
+<li>جرّب مدخلات غريبة: <code>AND</code>، و<code>"</code>، و<code>*</code>. يجب ألا يظهر أي خطأ.</li>
+<li>أكمل أحد التمرينين.</li>
+</ul>
+<pre><code>git add .
+git commit -m "FTS5 search with Arabic and accent normalization"</code></pre>
+</div>
+
+<h2>23. جسر إلى الدرس القادم</h2>
+<p>البحث عن "Le Grand Voyage" يعطي سطرين: نسخة عادية ونسخة FHD. ومع مزوّد حقيقي قد تجد عشر نسخ لنفس الفيلم بلغات وجودات مختلفة.</p>
+<p>في الدرس القادم نجمع نسخ العمل الواحد في بطاقة واحدة: نستخرج العنوان النظيف والسنة واللغة والجودة من الاسم، ونقرر متى تكون نسختان نفس الفيلم.</p>
+
+<h2>24. خلاصة الدرس</h2>
+<div class="summary">
+<strong>normalize</strong> → نفس القاعدة للأسماء ولما يكتبه المستخدم.<br>
+<strong>التوحيد</strong> → رموز المزوّد، والنبرات، والتشكيل، والهمزات، والتاء المربوطة، و"ال"، وكلمات الجودة.<br>
+<strong>FTS5</strong> → فهرس كلمات داخل SQLite، سريع ومرتَّب.<br>
+<strong>"كلمة"*</strong> → بحث جزئي وآمن من أوامر FTS5.<br>
+<strong>rebuild</strong> → داخل Transaction التحديث، فلا يتأخر البحث عن الأفلام.<br>
+<strong>difflib</strong> → خطة بديلة للأخطاء الإملائية.<br>
+<strong>قاعدة Vibe Coding:</strong> قبل أن تقبل تحسينًا للبحث من AI، اكتب قائمة كلمات حقيقية يكتبها الناس، وجرّبها قبل التحسين وبعده.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-40">الدرس السابق: الحفظ في SQLite والتحديث الآمن</a>
+<span class="nav-btn nav-disabled">الدرس 42 قريبًا</span>
+</div>
+</article>
