@@ -1,0 +1,511 @@
+<article class="lesson" id="lesson-46">
+<h1>الدرس السادس والأربعون: فهرس أفلام IPTV — الربط بـTMDB، ومتى لا نربط</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> الدرس 42 (التجميع)، والدرس 41 (normalize وdifflib)، والدرس 44 (الخزنة).<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>استعمال TMDB API برمز في Header لا في الرابط.</li>
+<li>بناء خادم TMDB وهمي للتجربة دون حساب.</li>
+<li>اختيار نتيجة واحدة واضحة، أو لا شيء.</li>
+<li>تذكّر كل فحص حتى لا يُطلب شيء مرتين.</li>
+<li>جمع نسخ بعناوين مختلفة اللغة في بطاقة واحدة.</li>
+<li>البحث بالعنوان العربي أو الإنجليزي أو الأصلي.</li>
+<li>حفظ قراراتك اليدوية بحيث لا يغيّرها الربط الآلي.</li>
+</ul>
+</div>
+
+<h2>1. أين وصلنا؟</h2>
+<p>في الدرس 42 رأينا حدود التجميع من الاسم: "الرسالة" و"The Message" نفس الفيلم، لكن لا شيء في الاسمين يقول ذلك. نحتاج مصدرًا يعرف الأفلام.</p>
+<div class="flow">عمل (عنوان + سنة) → TMDB search → choose → ربط أو لا ربط → بطاقة واحدة لكل فيلم</div>
+
+<h2>2. ما هو TMDB؟</h2>
+<p>The Movie Database: قاعدة بيانات أفلام مفتوحة، فيها لكل فيلم رقم ثابت، وعناوين بلغات كثيرة، وملصق، وتقييم. الـAPI مجاني للاستعمال غير التجاري، بشرط ذكر TMDB في التطبيق.</p>
+<ul>
+<li>أنشئ حسابًا في themoviedb.org.</li>
+<li>من الإعدادات ← API، اطلب مفتاحًا، وانسخ <strong>API Read Access Token</strong>.</li>
+</ul>
+<div class="note"><strong>لا تحتاج حسابًا لتتعلم:</strong> نبني خادم TMDB وهميًا كما فعلنا مع Xtream.</div>
+
+<h2>3. ماذا نرسل إلى TMDB؟</h2>
+<p>عنوان العمل فقط. لا شيء عن الاشتراك ولا المزوّد ولا كلمة المرور. والرمز في Header:</p>
+<pre><code>Authorization: Bearer YOUR_TOKEN</code></pre>
+<p>لا في الرابط، فلا يظهر في أي سجل يطبع الروابط.</p>
+
+<h2>4. أصعب قاعدة في المشروع</h2>
+<div class="danger"><strong>ربط خاطئ أسوأ من عدم الربط.</strong> عمل غير مربوط يبقى كما كان. عمل مربوط بفيلم آخر يُظهر ملصقًا خاطئًا، ويُجمع مع نسخ فيلم آخر، فيشغّل المستخدم ما لم يختره.</div>
+<p>لذلك كل قاعدة في هذا الدرس تختار: عند الشك، <strong>لا نربط</strong>.</p>
+
+<h2>5. الخادم الوهمي: fake_tmdb.py</h2>
+<pre><code>"""TMDB وهمي للتجربة: أفلام بأرقام مخترعة، على حاسوبك فقط."""
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+from search import normalize
+
+TOKEN = "demo-token"
+MOVIES = [
+    {"id": 1001, "title": "The Message", "original_title": "الرسالة", "release_date": "1976-03-09",
+     "titles": {"ar": "الرسالة", "fr": "Le Message"}, "vote_average": 7.9},
+    {"id": 1002, "title": "Le Grand Voyage", "original_title": "Le Grand Voyage", "release_date": "2004-09-04",
+     "titles": {"ar": "الرحلة الكبرى"}, "vote_average": 7.0},
+    {"id": 1003, "title": "Le Grand Voyage", "original_title": "Le Grand Voyage", "release_date": "1971-01-01",
+     "titles": {}, "vote_average": 5.5},
+    {"id": 1004, "title": "Amélie", "original_title": "Le Fabuleux Destin d'Amélie Poulain",
+     "release_date": "2001-04-25", "titles": {"ar": "أميلي"}, "vote_average": 7.9},
+    {"id": 1005, "title": "Wadjda", "original_title": "وجدة", "release_date": "2012-08-31",
+     "titles": {"ar": "وجدة"}, "vote_average": 7.4},
+    {"id": 1006, "title": "Theeb", "original_title": "ذيب", "release_date": "2014-09-04",
+     "titles": {"ar": "ذيب"}, "vote_average": 7.0},
+]
+
+
+def public(m, language="en"):
+    title = m["titles"].get(language[:2], m["title"])
+    return {"id": m["id"], "title": title, "original_title": m["original_title"],
+            "release_date": m["release_date"], "poster_path": None, "vote_average": m["vote_average"]}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        url = urlsplit(self.path)
+        q = {k: v[0] for k, v in parse_qs(url.query).items()}
+        if self.headers.get("Authorization") != f"Bearer {TOKEN}":
+            return self.reply(401, {"status_message": "Invalid API key"})
+        if url.path == "/3/search/movie":
+            # بحث متسامح مثل TMDB: يكفي أن تشترك كلمة واحدة
+            words = set(normalize(q.get("query", "")).split())
+            found = [m for m in MOVIES
+                     if words &amp; set(normalize(" ".join([m["title"], m["original_title"], *m["titles"].values()])).split())]
+            return self.reply(200, {"results": [public(m) for m in found]})
+        if url.path.startswith("/3/movie/"):
+            m = next((m for m in MOVIES if str(m["id"]) == url.path.rsplit("/", 1)[1]), None)
+            if m is None:
+                return self.reply(404, {"status_message": "Not found"})
+            return self.reply(200, public(m, q.get("language", "en")))
+        return self.reply(404, {"status_message": "Not found"})
+
+    def reply(self, code, data):
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+if __name__ == "__main__":
+    print("Fake TMDB: http://127.0.0.1:8810/3  (Ctrl+C to stop)")
+    HTTPServer(("127.0.0.1", 8810), Handler).serve_forever()</code></pre>
+<ul>
+<li>الأرقام مخترعة، والعناوين لأفلام معروفة.</li>
+<li>البحث <strong>متسامح عمدًا</strong>: يكفي أن تشترك كلمة واحدة. TMDB الحقيقي أيضًا يعيد نتائج كثيرة، واختيار الصحيحة مسؤوليتنا.</li>
+<li>فيلمان بنفس العنوان "Le Grand Voyage" وسنتين مختلفتين، لنختبر دور السنة.</li>
+</ul>
+<p>وفي خادم Xtream الوهمي نضيف نسخة إنجليزية من الرسالة:</p>
+<pre><code>    {"stream_id": 113, "name": "|EN| The Message (1976) HD", "category_id": "2", "added": "1700001200"},</code></pre>
+
+<h2>6. الرمز في الخزنة</h2>
+<p>في آخر <code>config.py</code>:</p>
+<pre><code>def save_tmdb_token(token):
+    keyring.set_password(SERVICE, "tmdb_token", token)
+
+
+def load_tmdb_token():
+    return os.environ.get("TMDB_TOKEN") or keyring.get_password(SERVICE, "tmdb_token")</code></pre>
+<p>وفي آخر <code>login.py</code>:</p>
+<pre><code>token = getpass("TMDB read access token (hidden, Enter to skip): ").strip()
+if token:
+    config.save_tmdb_token(token)
+    print("TMDB token saved.")</code></pre>
+
+<h2>7. جدولان جديدان</h2>
+<p>في <code>SCHEMA</code> بـ<code>catalog.py</code>:</p>
+<pre><code>CREATE TABLE IF NOT EXISTS tmdb_links(
+    group_key TEXT PRIMARY KEY,     -- العمل
+    tmdb_id INTEGER,                -- NULL إذا لم يُربط
+    status TEXT NOT NULL,           -- auto, none, manual, manual_none
+    score REAL,
+    checked TEXT
+);
+CREATE TABLE IF NOT EXISTS tmdb_movies(
+    tmdb_id INTEGER PRIMARY KEY,
+    title TEXT, title_ar TEXT, original_title TEXT,
+    year TEXT, poster TEXT, vote REAL
+);</code></pre>
+<table>
+<tr><th>status</th><th>المعنى</th></tr>
+<tr><td><code>auto</code></td><td>ربط آلي واضح</td></tr>
+<tr><td><code>none</code></td><td>فُحص، ولا نتيجة واضحة: لم يُربط</td></tr>
+<tr><td><code>manual</code></td><td>ربطته أنت</td></tr>
+<tr><td><code>manual_none</code></td><td>قررت أنت: لا يُربط أبدًا</td></tr>
+</table>
+<p>حتى "لم يُربط" نحفظها. هكذا لا نسأل TMDB عن نفس العمل في كل تشغيل.</p>
+
+<h2>8. tmdb.py</h2>
+<pre><code>"""ربط الأعمال بـTMDB: عند الشك لا نربط.
+This product uses the TMDB API but is not endorsed or certified by TMDB."""
+import json
+import os
+import re
+import time
+from datetime import datetime
+from difflib import SequenceMatcher
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+import search
+from search import normalize
+
+API = os.environ.get("TMDB_API", "https://api.themoviedb.org/3")   # يتغيّر للخادم الوهمي فقط
+LINKED = ("auto", "manual")
+
+
+class TmdbError(Exception):
+    pass
+
+
+class Tmdb:
+    def __init__(self, token):
+        self.token = token
+
+    def get(self, path, **params):
+        time.sleep(0.05)                       # لا نُغرق TMDB بالطلبات
+        req = Request(f"{API}{path}?{urlencode(params)}",
+                      headers={"Authorization": f"Bearer {self.token}", "Accept": "application/json"})
+        try:
+            with urlopen(req, timeout=20) as r:
+                return json.load(r)
+        except HTTPError as e:
+            if e.code == 401:
+                raise TmdbError("TMDB rejected the token") from None
+            if e.code == 404:
+                return None
+            raise TmdbError(f"TMDB error {e.code}") from None
+        except URLError as e:
+            raise TmdbError(f"Cannot reach TMDB: {e.reason}") from None
+
+    def search(self, title):
+        return (self.get("/search/movie", query=title) or {}).get("results", [])
+
+    def movie(self, tmdb_id, language="en"):
+        return self.get(f"/movie/{tmdb_id}", language=language)
+
+
+def similarity(a, b):
+    return SequenceMatcher(None, normalize(a), normalize(b)).ratio()
+
+
+def choose(results, title, year):
+    """نتيجة واحدة واضحة أو لا شيء. يعيد (النتيجة أو None، أفضل تشابه)."""
+    good, best = [], 0.0
+    for r in results:
+        score = max(similarity(title, t) for t in (r.get("title") or "", r.get("original_title") or ""))
+        best = max(best, score)
+        r_year = (r.get("release_date") or "")[:4]
+        if year and r_year != year:
+            continue                           # السنة يجب أن تتفق
+        if score &gt;= (0.9 if year else 0.97):   # بلا سنة: نطلب تطابقًا شبه كامل
+            good.append(r)
+    if len(good) != 1:
+        return None, best                      # لا مرشح، أو مرشحان: لا نخمّن
+    return good[0], best
+
+
+def save_movie(conn, data, data_ar):
+    poster = data.get("poster_path") or ""
+    if not re.fullmatch(r"/[A-Za-z0-9_-]+\.(jpg|png)", poster):
+        poster = ""                            # لا نحفظ إلا مسارًا بالشكل المتوقع
+    conn.execute(
+        "INSERT OR REPLACE INTO tmdb_movies(tmdb_id, title, title_ar, original_title, year, poster, vote) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (data["id"], data.get("title"), (data_ar or {}).get("title"), data.get("original_title"),
+         (data.get("release_date") or "")[:4], poster, data.get("vote_average")))
+
+
+def link_pending(conn, client, limit=200):
+    """يفحص الأعمال التي لم تُفحص بعد. ما فُحص لا يُطلب مرة ثانية."""
+    pending = conn.execute(
+        "SELECT group_key, MIN(title), MAX(year) FROM movies "
+        "WHERE group_key NOT LIKE 'id:%' AND group_key NOT IN (SELECT group_key FROM tmdb_links) "
+        "GROUP BY group_key LIMIT ?", (limit,)).fetchall()
+    linked = 0
+    for key, title, year in pending:
+        result, score = choose(client.search(title), title, year)
+        now = datetime.now().isoformat(timespec="seconds")
+        with conn:                             # عمل واحد = Transaction واحدة
+            if result:
+                save_movie(conn, client.movie(result["id"]), client.movie(result["id"], "ar"))
+                conn.execute("INSERT INTO tmdb_links VALUES (?, ?, 'auto', ?, ?)", (key, result["id"], score, now))
+                linked += 1
+            else:
+                conn.execute("INSERT INTO tmdb_links VALUES (?, NULL, 'none', ?, ?)", (key, score, now))
+    with conn:
+        search.rebuild(conn)                   # العناوين الجديدة تدخل البحث
+    return len(pending), linked
+
+
+def link_manual(conn, client, group_key, tmdb_id):
+    """قرارك أنت. tmdb_id = 0: هذا العمل لا يُربط أبدًا. الربط الآلي لا يغيّر قرارك."""
+    now = datetime.now().isoformat(timespec="seconds")
+    with conn:
+        if tmdb_id == 0:
+            conn.execute("INSERT OR REPLACE INTO tmdb_links VALUES (?, NULL, 'manual_none', 1, ?)", (group_key, now))
+        else:
+            data = client.movie(tmdb_id)
+            if data is None:
+                raise TmdbError(f"TMDB has no movie {tmdb_id}")
+            save_movie(conn, data, client.movie(tmdb_id, "ar"))
+            conn.execute("INSERT OR REPLACE INTO tmdb_links VALUES (?, ?, 'manual', 1, ?)", (group_key, tmdb_id, now))
+        search.rebuild(conn)</code></pre>
+
+<h2>9. choose: نتيجة واحدة أو لا شيء</h2>
+<ol>
+<li>لكل نتيجة نحسب التشابه بين عنوان العمل وعنوانها، ونأخذ الأعلى بين العنوان والعنوان الأصلي. "الرسالة" تطابق العنوان الأصلي للفيلم، و"The Message" تطابق عنوانه.</li>
+<li><strong>السنة يجب أن تتفق.</strong> Le Grand Voyage 2004 لا يُربط بفيلم 1971.</li>
+<li>مع سنة نقبل تشابهًا من 0.9. بلا سنة نطلب 0.97: الاسم وحده دليل أضعف.</li>
+<li>إذا بقيت نتيجتان أو أكثر: <strong>لا نخمّن</strong>.</li>
+</ol>
+<table>
+<tr><th>العمل</th><th>النتيجة</th><th>لماذا</th></tr>
+<tr><td>الرسالة 1976</td><td>مربوط: 1001</td><td>يطابق العنوان الأصلي والسنة</td></tr>
+<tr><td>The Message 1976</td><td>مربوط: 1001</td><td>يطابق العنوان والسنة</td></tr>
+<tr><td>Le Grand Voyage 1971</td><td>مربوط: 1003</td><td>السنة تختار الفيلم الصحيح</td></tr>
+<tr><td>Le Grand Voyage بلا سنة</td><td>لم يُربط</td><td>فيلمان يطابقان تمامًا</td></tr>
+<tr><td>الرسالة - النسخة الإنجليزية</td><td>لم يُربط</td><td>قريب، لكن التشابه 0.42</td></tr>
+<tr><td>إشاعة حب 1960</td><td>لم يُربط</td><td>لا نتيجة</td></tr>
+</table>
+
+<h2>10. link_pending: ما فُحص لا يُطلب مرتين</h2>
+<ul>
+<li>نختار الأعمال التي ليس لها سطر في <code>tmdb_links</code>، 200 في كل تشغيل كحد أقصى.</li>
+<li>لكل عمل: بحث، ثم عند الربط طلبان للتفاصيل بالإنجليزية والعربية.</li>
+<li>كل عمل في Transaction خاصة: إذا انقطعت الشبكة في المنتصف، يبقى ما انتهى، ويُستأنف الباقي في المرة القادمة.</li>
+<li>في النهاية نعيد بناء البحث، لتدخل العناوين الجديدة.</li>
+</ul>
+<p><code>time.sleep(0.05)</code> قبل كل طلب: لا نتجاوز حدود TMDB.</p>
+
+<h2>11. حدود ما نقبله من TMDB</h2>
+<p>مسار الملصق يصبح جزءًا من رابط صورة في صفحتك. نقبله فقط إذا كان بالشكل المتوقع، مثل <code>/abc123.jpg</code>. أي شيء آخر يُحفظ فارغًا.</p>
+
+<h2>12. البحث بكل العناوين</h2>
+<p>نستبدل <code>rebuild()</code> في <code>search.py</code>:</p>
+<pre><code>def rebuild(conn):
+    """يعيد بناء فهرس البحث: اسم المزوّد، وعناوين TMDB إن كان العمل مربوطًا."""
+    tmdb_titles = dict(conn.execute(
+        "SELECT l.group_key, m.title || ' ' || IFNULL(m.title_ar, '') || ' ' || IFNULL(m.original_title, '') "
+        "FROM tmdb_links l JOIN tmdb_movies m ON m.tmdb_id = l.tmdb_id WHERE l.status IN ('auto', 'manual')"))
+    conn.execute("DELETE FROM movies_fts")
+    conn.executemany("INSERT INTO movies_fts(rowid, search) VALUES (?, ?)",
+                     [(i, normalize(name + " " + tmdb_titles.get(key, "")))
+                      for i, name, key in conn.execute("SELECT id, name, group_key FROM movies")])</code></pre>
+<p>نص البحث لكل نسخة = اسم المزوّد + عنوان TMDB الإنجليزي والعربي والأصلي. الآن "الرحلة الكبرى" تجد "Le Grand Voyage"، مع أن المزوّد لم يكتبها أبدًا.</p>
+
+<h2>13. بطاقة واحدة لكل فيلم</h2>
+<p>نستبدل <code>find_works()</code> في <code>groups.py</code>:</p>
+<pre><code>def find_works(conn, q):
+    """نتائج البحث كأعمال. الأعمال المربوطة بنفس فيلم TMDB تصبح بطاقة واحدة."""
+    works = {}                                 # المفتاح: tmdb:رقم، أو group_key
+    for movie_id, _ in search(conn, q):
+        key, tmdb_id = conn.execute(
+            "SELECT m.group_key, l.tmdb_id FROM movies m LEFT JOIN tmdb_links l "
+            "ON l.group_key = m.group_key AND l.status IN ('auto', 'manual') WHERE m.id = ?", (movie_id,)).fetchone()
+        if key is None:
+            raise RuntimeError("The index is not grouped yet: run sync.py once.")
+        work = f"tmdb:{tmdb_id}" if tmdb_id else key
+        if work in works:
+            continue
+        if tmdb_id:
+            versions = conn.execute(
+                "SELECT m.id, m.title, m.year, m.lang, m.quality FROM movies m JOIN tmdb_links l "
+                "ON l.group_key = m.group_key AND l.status IN ('auto', 'manual') "
+                "WHERE l.tmdb_id = ? ORDER BY m.lang, m.quality", (tmdb_id,)).fetchall()
+            t = conn.execute("SELECT title, title_ar, year, poster, vote FROM tmdb_movies WHERE tmdb_id = ?",
+                             (tmdb_id,)).fetchone()
+            info = {"id": tmdb_id, "title": t[0], "title_ar": t[1], "poster": t[3], "vote": t[4]}
+            title, year = t[1] or t[0], t[2]
+        else:
+            versions = conn.execute(
+                "SELECT id, title, year, lang, quality FROM movies WHERE group_key = ? ORDER BY lang, quality",
+                (key,)).fetchall()
+            info, title, year = None, versions[0][1], versions[0][2]
+        works[work] = {
+            "title": title, "year": year, "key": key, "tmdb": info,
+            "versions": [{"id": v[0], "lang": v[3], "quality": v[4]} for v in versions],
+        }
+    return list(works.values())</code></pre>
+<p>مفتاح البطاقة صار <code>tmdb:1001</code> للأعمال المربوطة. فـ"الرسالة" و"The Message"، وهما مجموعتان مختلفتان من الدرس 42، تصبحان بطاقة واحدة بنسختين AR وEN، بعنوان عربي من TMDB.</p>
+<p>وفي <code>find.py</code> نعرض حالة الربط، و<code>group_key</code> للأعمال غير المربوطة لنستعمله في الربط اليدوي.</p>
+
+<h2>14. match.py</h2>
+<pre><code>"""اربط الأعمال الجديدة بـTMDB: python match.py"""
+import sys
+
+import config
+from catalog import connect
+from tmdb import Tmdb, TmdbError, link_pending
+
+token = config.load_tmdb_token()
+if not token:
+    sys.exit("No TMDB token: set TMDB_TOKEN or run login.py")
+try:
+    checked, linked = link_pending(connect(), Tmdb(token))
+    print(f"{checked} work(s) checked, {linked} linked, {checked - linked} left unlinked.")
+except TmdbError as e:
+    sys.exit(f"Error: {e}")</code></pre>
+
+<h2>15. قرارك أنت: link.py</h2>
+<pre><code>"""ربط يدوي: python link.py "le grand voyage|" 1002   (أو 0 = لا يُربط أبدًا)"""
+import sys
+
+import config
+from catalog import connect
+from tmdb import Tmdb, TmdbError, link_manual
+
+if len(sys.argv) != 3 or not sys.argv[2].isdigit():
+    sys.exit('Usage: python link.py "group_key" TMDB_ID')
+conn = connect()
+if not conn.execute("SELECT 1 FROM movies WHERE group_key = ?", (sys.argv[1],)).fetchone():
+    sys.exit("No work has this group_key (see find.py)")
+try:
+    link_manual(conn, Tmdb(config.load_tmdb_token()), sys.argv[1], int(sys.argv[2]))
+    print("Saved.")
+except TmdbError as e:
+    sys.exit(f"Error: {e}")</code></pre>
+<ul>
+<li><code>python link.py "le grand voyage|" 1002</code>: النسخة بلا سنة هي فيلم 2004.</li>
+<li><code>python link.py "le grand voyage|1971" 0</code>: هذا العمل لا يُربط أبدًا.</li>
+</ul>
+<p><code>link_pending</code> يختار فقط الأعمال التي ليس لها سطر، فقرارك لا يُلمس، حتى لو أعدنا الربط الآلي للكل.</p>
+<div class="success"><strong>الآلة تقترح، وأنت تقرر.</strong> الربط الآلي يحل الحالات الواضحة. الحالات الصعبة تُترك لك، وقرارك يبقى.</div>
+
+<h2>16. الصفحة: الملصق والتقييم وذكر TMDB</h2>
+<p>في <code>showWork</code>، بعد <code>h2.append(year)</code>:</p>
+<pre><code>  const head = document.createElement('div');
+  head.className = 'head';
+  const text = document.createElement('div');
+  text.append(h2);
+  if (work.tmdb) {
+    if (work.tmdb.poster) {
+      const img = document.createElement('img');
+      img.className = 'poster';
+      img.alt = '';
+      img.src = 'https://image.tmdb.org/t/p/w185' + work.tmdb.poster;
+      head.append(img);
+    }
+    const vote = document.createElement('div');
+    vote.className = 'vote';
+    vote.textContent = '★ ' + work.tmdb.vote + (work.tmdb.title !== work.title ? ' · ' + work.tmdb.title : '');
+    text.append(vote);
+  }
+  head.append(text);</code></pre>
+<p>ونستبدل <code>card.append(h2, versions, info)</code> بـ<code>card.append(head, versions, info)</code>، ونضيف بعد <code>&lt;/main&gt;</code>:</p>
+<pre><code>&lt;footer&gt;This product uses the TMDB API but is not endorsed or certified by TMDB.&lt;/footer&gt;</code></pre>
+<p>هذه الجملة من شروط TMDB، وتظهر في كل تطبيق يستعمل الـAPI. وأنماط CSS للأصناف <code>head</code> و<code>poster</code> و<code>vote</code> و<code>footer</code> اكتبها كما تحب.</p>
+
+<h2>17. جرّب</h2>
+<p>في نافذة: <code>python fake_tmdb.py</code>. وفي نافذة التطبيق، مع خادم Xtream الوهمي شغّالًا:</p>
+<pre><code>$env:TMDB_API = "http://127.0.0.1:8810/3"
+$env:TMDB_TOKEN = "demo-token"
+python sync.py
+python match.py</code></pre>
+<pre><code>9 work(s) checked, 6 linked, 3 left unlinked.</code></pre>
+<p>شغّل <code>match.py</code> مرة ثانية: <code>0 work(s) checked</code>. ثم:</p>
+<pre><code>python find.py the message</code></pre>
+<pre><code>الرسالة (1976) — 2 version(s)  [TMDB 1001]
+      101  AR  HD
+      113  EN  HD</code></pre>
+
+<h2>18. Debugging: أخطاء شائعة</h2>
+<ul>
+<li><strong>TMDB rejected the token:</strong> نسخت API Key القصير بدل API Read Access Token الطويل.</li>
+<li><strong>Cannot reach TMDB:</strong> TMDB الوهمي غير شغّال، أو <code>TMDB_API</code> ما زال يشير إليه وأنت تريد الحقيقي.</li>
+<li><strong>لا شيء يُربط:</strong> شغّلت <code>match.py</code> قبل <code>sync.py</code>، أو الفهرس غير مجمّع.</li>
+<li><strong>عمل تغيّر اسمه ولم يُفحص:</strong> إذا تغيّر <code>group_key</code> صار عملًا جديدًا، فيُفحص في التشغيل القادم.</li>
+<li><strong>ربط آلي خاطئ:</strong> صحّحه بـ<code>link.py</code>، ثم اجمع المثال لتحسين القواعد في الدرس القادم.</li>
+</ul>
+
+<h2>19. Prompt جيد لهذا الدرس</h2>
+<pre><code>Here is choose() from my TMDB matcher. A wrong link is worse than no link.
+Give me 10 realistic cases where it would link the wrong film
+(remakes, same title different year, sequels, titles with numbers),
+and say which rule would stop each one. Do not loosen any rule.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>هذه choose() من أداة الربط بـTMDB عندي. الربط الخاطئ أسوأ من عدم الربط.<br>أعطني 10 حالات واقعية تربط فيها فيلمًا خاطئًا<br>(إعادة إنتاج، نفس العنوان بسنة مختلفة، أجزاء متتالية، عناوين فيها أرقام)،<br>وقل أي قاعدة توقف كل حالة. لا تخفف أي قاعدة.</p></div></details>
+
+<h2>20. Prompt لمراجعة الطلبات</h2>
+<pre><code>Review tmdb.py: how many requests does link_pending send for 5,000 works?
+Check that a work checked once is never searched again,
+that an interrupted run keeps what it finished,
+and that the token never appears in a URL or a message.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>راجع tmdb.py: كم طلبًا ترسل link_pending لـ5000 عمل؟<br>تحقق أن العمل الذي فُحص مرة لا يُبحث عنه مرة أخرى،<br>وأن التشغيل المنقطع يحتفظ بما أنهاه،<br>وأن الرمز لا يظهر أبدًا في رابط أو رسالة.</p></div></details>
+
+<h2>21. تمرين</h2>
+<div class="exercise">
+<p>أضف إلى TMDB الوهمي فيلمًا "The Message" من سنة 2009. توقّع: هل يتغيّر شيء في ربط الرسالة 1976؟ ثم احذف سطر الرسالة من <code>tmdb_links</code> وشغّل <code>match.py</code> وتحقق.</p>
+</div>
+
+<h2>22. تمرين ثانٍ</h2>
+<div class="exercise">
+<p>اكتب <code>unlinked.py</code> يطبع الأعمال ذات الحالة <code>none</code> مرتبة بأعلى <code>score</code>: هذه أقرب الأعمال إلى الربط، وأولى بقرارك اليدوي.</p>
+</div>
+
+<h2>23. اختبار ذاتي</h2>
+<ol class="quiz">
+<li data-choices="لا نربط|نربط بالأقرب|نربط بالأحدث" data-answer="0">نتيجتان من TMDB تطابقان العمل تمامًا. ماذا نفعل؟</li>
+<li data-choices="لأن الربط الخاطئ يُظهر فيلمًا آخر ويجمع نسخًا لا علاقة لها|لأن TMDB يمنع ذلك|لأنه أبطأ" data-answer="0">لماذا الربط الخاطئ أسوأ من عدم الربط؟</li>
+<li data-choices="حتى لا نسأل TMDB عن نفس العمل في كل تشغيل|لأن SQLite تتطلب ذلك|لإخفائه من البحث" data-answer="0">لماذا نحفظ حتى نتيجة "لم يُربط"؟</li>
+<li data-choices="في Header: Authorization: Bearer|في الرابط|في جسم الطلب" data-answer="0">أين نضع رمز TMDB؟</li>
+<li data-choices="لأن الاثنين مربوطان بنفس رقم TMDB|لأن الاسمين متشابهان|لأن السنة واحدة فقط" data-answer="0">لماذا تظهر "الرسالة" و"The Message" في بطاقة واحدة؟</li>
+<li data-choices="لا يغيّره، لأنه يفحص فقط الأعمال التي ليس لها سطر|يستبدله إذا وجد نتيجة أفضل|يحذفه" data-answer="0">ربطت عملًا يدويًا. ماذا يفعل match.py بقرارك؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>لا نربط: لا نخمّن.</li>
+<li>يصبح الخطأ ظاهرًا للمستخدم ويقوده إلى فيلم آخر.</li>
+<li>ما فُحص لا يُطلب مرتين.</li>
+<li>في Header، فلا يظهر في السجلات.</li>
+<li>نفس رقم TMDB = نفس الفيلم.</li>
+<li>قرارك يبقى.</li>
+</ol>
+</details>
+
+<h2>24. مهمة المشروع</h2>
+<div class="exercise">
+<p>أضف <code>tmdb.py</code> و<code>match.py</code> و<code>link.py</code> و<code>fake_tmdb.py</code>، وحدّث بقية الملفات، ثم:</p>
+<ul>
+<li>جرّب القسم 17، وطابق نتائجك مع جدول القسم 9.</li>
+<li>جرّب الربط اليدوي في القسم 15 بالحالتين، ثم احذف الأسطر الآلية من <code>tmdb_links</code> وشغّل <code>match.py</code>: قراراتك بقيت.</li>
+<li>افتح الصفحة وابحث عن <code>the message</code>: بطاقة واحدة، وتقييم، وذكر TMDB في الأسفل.</li>
+<li>اختياري: جرّب برمز TMDB حقيقي، بعد إزالة <code>TMDB_API</code>.</li>
+</ul>
+<pre><code>git add .
+git commit -m "Link works to TMDB, never on doubt"</code></pre>
+</div>
+
+<h2>25. جسر إلى الدرس القادم</h2>
+<p>القواعد الحالية حذرة، لكنها ليست كاملة: إعادة إنتاج بنفس العنوان والسنة، أو مزوّد يكتب سنة خاطئة، قد تمر. ومع آلاف الأعمال لا تستطيع مراجعة كل ربط بعينك.</p>
+<p>في الدرس القادم نقيس جودة الربط: أدلة إضافية، وتقرير يُظهر الروابط المشكوك فيها، وتصحيحات محفوظة، وإعادة فحص دوري.</p>
+
+<h2>26. خلاصة الدرس</h2>
+<div class="summary">
+<strong>TMDB</strong> → رقم ثابت لكل فيلم، وعناوين بلغات كثيرة. نرسل العنوان فقط.<br>
+<strong>Bearer token</strong> → في Header، ومحفوظ في الخزنة.<br>
+<strong>choose</strong> → السنة تتفق، والتشابه عالٍ، ونتيجة واحدة فقط. وإلا لا ربط.<br>
+<strong>tmdb_links</strong> → كل فحص محفوظ، حتى "لم يُربط".<br>
+<strong>manual</strong> → قرارك لا يغيّره الربط الآلي.<br>
+<strong>البحث والبطاقات</strong> → كل عناوين الفيلم في البحث، ونسخ نفس الفيلم في بطاقة واحدة.<br>
+<strong>قاعدة Vibe Coding:</strong> عندما يقترح AI "خفّض حد التشابه لنربط أكثر"، اطلب منه أولًا أمثلة الأفلام الخاطئة التي ستُربط.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-45">الدرس السابق: التشغيل في VLC</a>
+<span class="nav-btn nav-disabled">الدرس 47 قريبًا</span>
+</div>
+</article>
