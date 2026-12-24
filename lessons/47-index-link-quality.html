@@ -1,0 +1,424 @@
+<article class="lesson" id="lesson-47">
+<h1>الدرس السابع والأربعون: فهرس أفلام IPTV — قياس جودة الربط</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> الدرس 46 (الربط بـTMDB).<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فحص كل ربط آلي بأدلة مستقلة عن قاعدة الربط نفسها.</li>
+<li>إلغاء استعمال ربط يعارضه دليل، وتركه لقرارك.</li>
+<li>كتابة تقرير يُظهر ما يحتاج انتباهك فقط.</li>
+<li>حفظ قراراتك في ملف داخل المستودع، يُطبّق في كل تشغيل.</li>
+<li>إعادة فحص الأعمال غير المربوطة بعد مدة.</li>
+<li>اكتشاف روابط إلى أفلام حذفها TMDB.</li>
+</ul>
+</div>
+
+<h2>1. أين وصلنا؟</h2>
+<p>قاعدة <code>choose()</code> حذرة، لكنها تعتمد على دليلين فقط: العنوان والسنة. إعادة إنتاج بنفس العنوان والسنة، أو مزوّد يكتب سنة خاطئة، تمر منها. ومع آلاف الأعمال لا تستطيع مراجعة كل ربط بعينك.</p>
+<div class="flow">ربط آلي → أدلة مستقلة → متفقة: يبقى → متعارضة: جانبًا → تقرير → قرارك → corrections.json</div>
+
+<h2>2. ما الدليل المستقل؟</h2>
+<p>دليل لا يأتي من العنوان والسنة اللذين استعملناهما للربط. إذا اعتمدنا على نفس المعلومة مرتين، فلن نكتشف خطأها.</p>
+<p>المزوّد نفسه يعطينا دليلين في <code>get_vod_info</code>، لبعض الأفلام:</p>
+<ul>
+<li><code>tmdb_id</code>: رقم TMDB الذي يظنه المزوّد. أحيانًا صحيح، وأحيانًا خاطئ.</li>
+<li><code>duration_secs</code>: مدة الفيلم. فيلمان بنفس العنوان نادرًا ما يتفقان في المدة.</li>
+</ul>
+<div class="warning"><strong>لا نربط برقم المزوّد آليًا.</strong> المزوّد يخطئ أيضًا. رقمه دليل يُقارن، أو اقتراح تراجعه أنت.</div>
+
+<h2>3. أدلة في الخادمين الوهميين</h2>
+<p>في <code>fake_xtream.py</code>، قبل <code>vod_info</code>:</p>
+<pre><code># ما يقوله المزوّد عن بعض الأفلام: رقم TMDB والمدة بالثواني. بعضه خاطئ عمدًا
+PROVIDER_INFO = {
+    "101": {"tmdb_id": "1001", "duration_secs": 10620},
+    "113": {"duration_secs": 10620},
+    "106": {"tmdb_id": "1004", "duration_secs": 7320},
+    "102": {"duration_secs": 6480},
+    "111": {"tmdb_id": "2222", "duration_secs": 5400},
+    "104": {"duration_secs": 5880},
+    "108": {"tmdb_id": "1007", "duration_secs": 6000},
+}</code></pre>
+<p>ونجعل <code>info</code> في <code>vod_info</code> تضم هذه القيم:</p>
+<pre><code>        "info": {"plot": f"وصف تجريبي للفيلم رقم {vod_id}.", "genre": "Drama", "duration": "01:45:00",
+                 **PROVIDER_INFO.get(vod_id, {})},</code></pre>
+<p>وفي <code>fake_tmdb.py</code> نضيف <code>"runtime"</code> (بالدقائق) لكل فيلم، وإلى الدالة <code>public</code>، ونضيف فيلمًا لا يجده البحث بالعربية:</p>
+<pre><code>    {"id": 1007, "title": "A Rumor of Love", "original_title": "Esha'et Hob", "release_date": "1960-01-01",
+     "titles": {}, "vote_average": 7.2, "runtime": 100},</code></pre>
+
+<h2>4. جدول الأدلة</h2>
+<p>في <code>SCHEMA</code>:</p>
+<pre><code>CREATE TABLE IF NOT EXISTS link_evidence(
+    group_key TEXT PRIMARY KEY,
+    provider_tmdb INTEGER,          -- رقم TMDB الذي يذكره المزوّد، إن ذكره
+    provider_minutes INTEGER,
+    tmdb_minutes INTEGER,
+    verdict TEXT NOT NULL,          -- confirmed, consistent, conflict, unclear, unknown
+    checked TEXT
+);</code></pre>
+
+<h2>5. evidence.py</h2>
+<pre><code>"""أدلة مستقلة على كل ربط: ماذا يقول المزوّد؟ وهل تتفق المدة؟"""
+from datetime import datetime
+
+from xtream import call
+
+DOUBT_MINUTES = 20      # فرق أكبر في المدة: فيلمان مختلفان غالبًا
+SAME_MINUTES = 10
+
+
+def verdict(our_id, provider_tmdb, provider_minutes, tmdb_minutes):
+    if provider_tmdb:
+        return "confirmed" if provider_tmdb == our_id else "conflict"
+    if provider_minutes and tmdb_minutes:
+        diff = abs(provider_minutes - tmdb_minutes)
+        if diff &lt;= SAME_MINUTES:
+            return "consistent"
+        return "conflict" if diff &gt; DOUBT_MINUTES else "unclear"
+    return "unknown"
+
+
+def to_int(value):
+    return int(value) if str(value or "").isdigit() else None
+
+
+def collect(conn, client, limit=50):
+    """للأعمال الآلية وغير المربوطة التي لا دليل لها بعد. طلب واحد للمزوّد لكل عمل."""
+    rows = conn.execute(
+        "SELECT l.group_key, l.tmdb_id, l.status, MIN(m.id) FROM tmdb_links l JOIN movies m ON m.group_key = l.group_key "
+        "WHERE l.status IN ('auto', 'none') AND l.group_key NOT IN (SELECT group_key FROM link_evidence) "
+        "GROUP BY l.group_key LIMIT ?", (limit,)).fetchall()
+    conflicts = 0
+    for key, tmdb_id, status, movie_id in rows:
+        info = call("get_vod_info", vod_id=movie_id).get("info") or {}
+        provider_tmdb = to_int(info.get("tmdb_id"))
+        seconds = to_int(info.get("duration_secs"))
+        provider_minutes = round(seconds / 60) if seconds else None
+        tmdb_minutes = None
+        if status == "auto":
+            tmdb_minutes = (client.movie(tmdb_id) or {}).get("runtime") or None
+            result = verdict(tmdb_id, provider_tmdb, provider_minutes, tmdb_minutes)
+        else:
+            result = "unknown"                 # غير مربوط: نحفظ ما يقوله المزوّد كاقتراح فقط
+        with conn:
+            conn.execute("INSERT OR REPLACE INTO link_evidence VALUES (?, ?, ?, ?, ?, ?)",
+                         (key, provider_tmdb, provider_minutes, tmdb_minutes, result,
+                          datetime.now().isoformat(timespec="seconds")))
+            if result == "conflict":
+                # ربط آلي يعارضه دليل: نلغي استعماله حتى تقرر أنت
+                conn.execute("UPDATE tmdb_links SET status = 'doubtful' WHERE group_key = ?", (key,))
+                conflicts += 1
+    return len(rows), conflicts</code></pre>
+
+<h2>6. verdict: الحكم</h2>
+<table>
+<tr><th>المزوّد يقول</th><th>المدة</th><th>الحكم</th></tr>
+<tr><td>نفس رقمنا</td><td>—</td><td><code>confirmed</code></td></tr>
+<tr><td>رقمًا آخر</td><td>—</td><td><code>conflict</code></td></tr>
+<tr><td>لا شيء</td><td>فرق 10 دقائق أو أقل</td><td><code>consistent</code></td></tr>
+<tr><td>لا شيء</td><td>فرق بين 10 و20</td><td><code>unclear</code></td></tr>
+<tr><td>لا شيء</td><td>فرق أكثر من 20</td><td><code>conflict</code></td></tr>
+<tr><td>لا شيء</td><td>غير معروفة</td><td><code>unknown</code></td></tr>
+</table>
+<p>الحكم دالة صغيرة بلا شبكة: سهلة الاختبار، وسهل تغيير حدودها.</p>
+
+<h2>7. التعارض: جانبًا حتى تقرر</h2>
+<p>عند <code>conflict</code> تصبح حالة الربط <code>doubtful</code>. الربط لا يُحذف، لكنه لا يُستعمل: البطاقة تنفصل، وعناوين TMDB تخرج من البحث.</p>
+<p>هذه نفس قاعدة الدرس 46: الربط الخاطئ أسوأ من عدم الربط. والآن نطبّقها بعد الربط أيضًا.</p>
+
+<h2>8. لماذا لكل عمل طلب واحد فقط؟</h2>
+<ul>
+<li>نأخذ نسخة واحدة من كل عمل (<code>MIN(m.id)</code>)، لا كل النسخ.</li>
+<li>نفحص 50 عملًا في كل تشغيل كحد أقصى، والدليل يُحفظ فلا يُطلب مرة ثانية.</li>
+<li>للأعمال غير المربوطة نحفظ رقم المزوّد كاقتراح، دون طلب لـTMDB.</li>
+</ul>
+
+<h2>9. قراراتك في ملف: corrections.py</h2>
+<p>في الدرس 46 كان <code>link.py</code> يحفظ قرارك في <code>catalog.db</code> فقط. إذا حذفت الفهرس، أو انتقلت إلى حاسوب آخر، أو شغّلت التحديث في GitHub Actions لاحقًا، يضيع القرار.</p>
+<pre><code>"""قراراتك اليدوية في ملف داخل المستودع: تبقى إذا حذفت الفهرس أو انتقلت إلى حاسوب آخر."""
+import json
+from pathlib import Path
+
+from tmdb import link_manual
+
+FILE = Path("corrections.json")
+
+
+def load():
+    return json.loads(FILE.read_text(encoding="utf-8")) if FILE.exists() else {}
+
+
+def save(group_key, tmdb_id):
+    data = load()
+    data[group_key] = tmdb_id
+    FILE.write_text(json.dumps(dict(sorted(data.items())), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def apply(conn, client):
+    """يطبّق ما لم يُطبّق بعد. يعيد مفاتيح الأعمال غير الموجودة في الفهرس."""
+    missing = []
+    for key, tmdb_id in load().items():
+        if not conn.execute("SELECT 1 FROM movies WHERE group_key = ?", (key,)).fetchone():
+            missing.append(key)                # اسم تغيّر عند المزوّد، أو عمل حُذف
+            continue
+        status = "manual_none" if tmdb_id == 0 else "manual"
+        row = conn.execute("SELECT tmdb_id, status FROM tmdb_links WHERE group_key = ?", (key,)).fetchone()
+        if row != ((tmdb_id or None), status):
+            link_manual(conn, client, key, tmdb_id)
+    return missing</code></pre>
+<pre><code>{
+  "le grand voyage|1971": 0,
+  "اشاعه حب|1960": 1007
+}</code></pre>
+<ul>
+<li>الملف صغير ومقروء، يُرفع إلى Git، فترى في كل Commit أي قرار تغيّر.</li>
+<li><code>apply()</code> تطبّق فقط ما يختلف عن الفهرس، فلا طلبات زائدة.</li>
+<li>قرار لعمل لم يعد في الفهرس لا يُحذف: يُذكر في المخرجات لتراجعه. غالبًا تغيّر الاسم عند المزوّد.</li>
+</ul>
+
+<h2>10. link.py يكتب في الملف</h2>
+<pre><code>"""قرار يدوي: python link.py "le grand voyage|" 1002   (أو 0 = لا يُربط أبدًا)"""
+import sys
+
+import config
+import corrections
+from catalog import connect
+from tmdb import Tmdb, TmdbError, link_manual
+
+if len(sys.argv) != 3 or not sys.argv[2].isdigit():
+    sys.exit('Usage: python link.py "group_key" TMDB_ID')
+key, tmdb_id = sys.argv[1], int(sys.argv[2])
+conn = connect()
+if not conn.execute("SELECT 1 FROM movies WHERE group_key = ?", (key,)).fetchone():
+    sys.exit("No work has this group_key (see find.py or quality.py)")
+try:
+    link_manual(conn, Tmdb(config.load_tmdb_token()), key, tmdb_id)   # يتحقق من الرقم أولًا
+    corrections.save(key, tmdb_id)                                     # ثم يحفظ القرار في الملف
+    print("Saved in the index and in corrections.json.")
+except TmdbError as e:
+    sys.exit(f"Error: {e}")</code></pre>
+<p>الترتيب مهم: <code>link_manual</code> تتحقق من وجود الفيلم في TMDB أولًا. رقم خاطئ لا يصل إلى الملف.</p>
+
+<h2>11. إعادة الفحص والتدقيق</h2>
+<p>في آخر <code>tmdb.py</code> (مع <code>timedelta</code> في سطر استيراد datetime):</p>
+<pre><code>def recheck_unlinked(conn, days=30):
+    """TMDB يضيف أفلامًا كل يوم: ما لم يُربط يُعاد فحصه بعد مدة."""
+    cutoff = (datetime.now() - timedelta(days=days)).isoformat(timespec="seconds")
+    with conn:
+        keys = [k for (k,) in conn.execute("SELECT group_key FROM tmdb_links WHERE status = 'none' AND checked &lt; ?", (cutoff,))]
+        conn.executemany("DELETE FROM tmdb_links WHERE group_key = ?", [(k,) for k in keys])
+        conn.executemany("DELETE FROM link_evidence WHERE group_key = ?", [(k,) for k in keys])
+    return len(keys)
+
+
+def audit_links(conn, client, limit=100):
+    """فيلم حذفه TMDB (مكرر مثلًا): الربط يصبح gone وينتظر قرارك."""
+    rows = conn.execute("SELECT group_key, tmdb_id FROM tmdb_links WHERE status IN ('auto', 'manual') "
+                        "ORDER BY checked LIMIT ?", (limit,)).fetchall()
+    gone = 0
+    for key, tmdb_id in rows:
+        status = "gone" if client.movie(tmdb_id) is None else None
+        with conn:
+            conn.execute("UPDATE tmdb_links SET status = IFNULL(?, status), checked = ? WHERE group_key = ?",
+                         (status, datetime.now().isoformat(timespec="seconds"), key))
+        gone += status == "gone"
+    return gone</code></pre>
+<ul>
+<li><strong>recheck_unlinked:</strong> عمل لم يُربط قبل 30 يومًا يُفحص مجددًا. TMDB يضيف أفلامًا وترجمات كل يوم.</li>
+<li><strong>audit_links:</strong> TMDB يحذف أحيانًا فيلمًا مكررًا. ربط إلى رقم محذوف يصبح <code>gone</code>، ويظهر في التقرير. نفحص الأقدم فحصًا أولًا.</li>
+</ul>
+<p>أما <code>doubtful</code> و<code>gone</code> فلا يُعاد فحصهما آليًا: ينتظران قرارك.</p>
+
+<h2>12. match.py: كل الخطوات بالترتيب</h2>
+<pre><code>"""اربط الأعمال بـTMDB وافحص جودة الروابط: python match.py"""
+import sys
+
+import config
+import corrections
+import evidence
+import search
+from catalog import connect
+from tmdb import Tmdb, TmdbError, audit_links, link_pending, recheck_unlinked
+from xtream import XtreamError
+
+token = config.load_tmdb_token()
+if not token:
+    sys.exit("No TMDB token: set TMDB_TOKEN or run login.py")
+conn, client = connect(), Tmdb(token)
+try:
+    for key in corrections.apply(conn, client):
+        print("Correction for a work no longer in the index:", key)
+    print("Unlinked works to check again:", recheck_unlinked(conn))
+    checked, linked = link_pending(conn, client)
+    print(f"{checked} work(s) checked, {linked} linked, {checked - linked} left unlinked.")
+    seen, conflicts = evidence.collect(conn, client)
+    print(f"Evidence for {seen} work(s): {conflicts} conflict(s) set aside for review.")
+    print("Links to deleted TMDB movies:", audit_links(conn, client))
+    with conn:
+        search.rebuild(conn)
+except (TmdbError, XtreamError) as e:
+    sys.exit(f"Error: {e}")</code></pre>
+<ol>
+<li>قراراتك أولًا، فلا يفحص الربط الآلي عملًا قررت فيه.</li>
+<li>إعادة فحص القديم غير المربوط.</li>
+<li>الربط الآلي للجديد.</li>
+<li>الأدلة.</li>
+<li>التدقيق.</li>
+<li>بناء البحث مرة واحدة في النهاية.</li>
+</ol>
+
+<h2>13. quality.py: التقرير</h2>
+<pre><code>"""تقرير جودة الربط، للقراءة فقط: python quality.py"""
+from catalog import connect
+
+conn = connect()
+print("== Works by status")
+for status, n in conn.execute("SELECT status, COUNT(*) FROM tmdb_links GROUP BY status ORDER BY 2 DESC"):
+    print(f"   {status:&lt;12} {n}")
+
+print("\n== Evidence for automatic links")
+for result, n in conn.execute("SELECT verdict, COUNT(*) FROM link_evidence e JOIN tmdb_links l USING(group_key) "
+                              "WHERE l.status IN ('auto', 'doubtful') GROUP BY verdict ORDER BY 2 DESC"):
+    print(f"   {result:&lt;12} {n}")
+
+print("\n== Need your decision (set aside)")
+for key, ours, prov, pm, tm, status in conn.execute(
+        "SELECT l.group_key, l.tmdb_id, e.provider_tmdb, e.provider_minutes, e.tmdb_minutes, l.status "
+        "FROM tmdb_links l LEFT JOIN link_evidence e USING(group_key) WHERE l.status IN ('doubtful', 'gone')"):
+    why = "TMDB deleted it" if status == "gone" else (
+        f"provider says {prov}" if prov else f"{pm} min at the provider, {tm} min on TMDB")
+    print(f'   "{key}"  ours: {ours}  ({why})')
+
+print("\n== Provider suggestions for unlinked works")
+for key, prov in conn.execute("SELECT l.group_key, e.provider_tmdb FROM tmdb_links l JOIN link_evidence e "
+                              "USING(group_key) WHERE l.status = 'none' AND e.provider_tmdb IS NOT NULL"):
+    print(f'   "{key}"  provider says {prov}   → check it, then: python link.py "{key}" {prov}')
+
+print("\n== Closest unlinked works")
+for key, score in conn.execute("SELECT group_key, score FROM tmdb_links WHERE status = 'none' "
+                               "ORDER BY score DESC LIMIT 5"):
+    print(f'   "{key}"  best similarity {score:.2f}')</code></pre>
+<p>يقرأ فقط ولا يغيّر شيئًا، فشغّله متى شئت. ويعرض الأمر الجاهز لكل اقتراح.</p>
+
+<h2>14. جرّب</h2>
+<p>شغّل الخادمين الوهميين، ثم (مع متغيرات الدرس 46):</p>
+<pre><code>python sync.py
+python match.py
+python quality.py</code></pre>
+<pre><code>== Works by status
+   auto         5
+   none         3
+   doubtful     1
+
+== Evidence for automatic links
+   consistent   3
+   confirmed    2
+   conflict     1
+
+== Need your decision (set aside)
+   "le grand voyage|1971"  ours: 1003  (provider says 2222)
+
+== Provider suggestions for unlinked works
+   "اشاعه حب|1960"  provider says 1007   → check it, then: python link.py "اشاعه حب|1960" 1007
+
+== Closest unlinked works
+   "le grand voyage|"  best similarity 1.00
+   "رساله نسخه انجليزيه|1976"  best similarity 0.42
+   "اشاعه حب|1960"  best similarity 0.00</code></pre>
+<p>اقرأ التقرير كما يقرؤه صاحب المشروع:</p>
+<ul>
+<li>Le Grand Voyage 1971: العنوان والسنة اتفقا، لكن المزوّد يقول فيلمًا آخر. وُضع جانبًا.</li>
+<li>إشاعة حب: لم يجدها البحث بالعربية، والمزوّد يقترح 1007. تحقق منه في موقع TMDB، ثم نفّذ الأمر.</li>
+</ul>
+
+<h2>15. قرّر، ثم احذف الفهرس</h2>
+<pre><code>python link.py "اشاعه حب|1960" 1007
+python link.py "le grand voyage|1971" 0</code></pre>
+<p>الآن <code>python find.py rumor of love</code> يجد "إشاعة حب" بعنوانها الإنجليزي. ثم احذف <code>catalog.db</code> وشغّل <code>sync.py</code> و<code>match.py</code>: القراران عادا من <code>corrections.json</code>.</p>
+
+<h2>16. Debugging: أخطاء شائعة</h2>
+<ul>
+<li><strong>Correction for a work no longer in the index:</strong> تغيّر اسم العمل فتغيّر <code>group_key</code>. ابحث عنه بـ<code>find.py</code>، وانقل القرار إلى المفتاح الجديد.</li>
+<li><strong>كل الأدلة unknown:</strong> المزوّد لا يرسل <code>tmdb_id</code> ولا <code>duration_secs</code>. هذا يحدث. الربط يبقى، والتقرير يقول إن الدليل ناقص.</li>
+<li><strong>doubtful كثيرة:</strong> افحص بعضها بيدك. إذا كان المزوّد هو المخطئ غالبًا، فقرارك الجماعي يُكتب في corrections.json، ولا تخفّف القاعدة.</li>
+<li><strong>Error: TMDB has no movie:</strong> الرقم خاطئ، ولم يُكتب شيء في الملف.</li>
+</ul>
+
+<h2>17. Prompt جيد لهذا الدرس</h2>
+<pre><code>Here is verdict() from my link checker. It compares our TMDB link
+with the provider's tmdb_id and the runtime.
+Which real cases would it judge wrongly?
+(director's cut, TV edits, runtime missing on TMDB, provider ids for the series instead of the film)
+Suggest a test for each. Do not make conflicts easier to ignore.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>هذه verdict() من أداة فحص الروابط عندي. تقارن ربطنا بـTMDB<br>مع tmdb_id الذي يرسله المزوّد ومع المدة.<br>أي حالات حقيقية ستحكم فيها خطأ؟<br>(نسخة المخرج، نسخ تلفزيونية مقصوصة، مدة غير موجودة في TMDB، أرقام المزوّد للمسلسل بدل الفيلم)<br>اقترح اختبارًا لكل حالة. لا تجعل تجاهل التعارض أسهل.</p></div></details>
+
+<h2>18. Prompt لتقرير أوضح</h2>
+<pre><code>Improve quality.py so I can review 20 doubtful links in a few minutes:
+show the provider name of one version, our TMDB title and year,
+and the TMDB link for each. Keep it read-only.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>حسّن quality.py لأراجع 20 ربطًا مشكوكًا فيه في دقائق:<br>اعرض اسم نسخة واحدة كما يكتبه المزوّد، وعنوان TMDB وسنته عندنا،<br>ورابط TMDB لكل واحد. أبقِه للقراءة فقط.</p></div></details>
+
+<h2>19. تمرين</h2>
+<div class="exercise">
+<p>غيّر مدة الفيلم 113 في <code>PROVIDER_INFO</code> إلى 7200 ثانية (120 دقيقة، وTMDB يقول 177). احذف سطره من <code>link_evidence</code>، وشغّل <code>match.py</code>. توقّع: أي حكم؟ وماذا يحدث لبطاقة الرسالة؟</p>
+</div>
+
+<h2>20. تمرين ثانٍ</h2>
+<div class="exercise">
+<p>اكتب <code>test_evidence.py</code> لـ<code>verdict</code> بالحالات السبع في جدول القسم 6. ثم أضف حالة لم يغطّها الجدول، وقرر ما يجب أن تعيده الدالة قبل أن تشغّل الاختبار.</p>
+</div>
+
+<h2>21. اختبار ذاتي</h2>
+<ol class="quiz">
+<li data-choices="دليل لا يعتمد على العنوان والسنة اللذين ربطنا بهما|دليل من TMDB نفسه|رأي AI" data-answer="0">ما الدليل المستقل؟</li>
+<li data-choices="نضع الربط جانبًا (doubtful) حتى تقرر|نربط برقم المزوّد|نتجاهل المزوّد" data-answer="0">المزوّد يذكر رقم TMDB مختلفًا عن ربطنا الآلي. ماذا نفعل؟</li>
+<li data-choices="نعرضه كاقتراح في التقرير|نربط به آليًا|نحذفه" data-answer="0">عمل غير مربوط، والمزوّد يذكر له رقم TMDB. ماذا نفعل؟</li>
+<li data-choices="لأن القرار يبقى إذا حذفت الفهرس أو غيّرت الحاسوب|لأنه أسرع من SQLite|لأن TMDB يقرؤه" data-answer="0">لماذا نحفظ القرارات في corrections.json داخل المستودع؟</li>
+<li data-choices="لأن TMDB يضيف أفلامًا وترجمات باستمرار|لأن الفحص الأول خاطئ دائمًا|لتسريع البحث" data-answer="0">لماذا نعيد فحص غير المربوط بعد 30 يومًا؟</li>
+<li data-choices="الربط يصبح gone وينتظر قرارك|نتركه كما هو|نحذف العمل من الفهرس" data-answer="0">TMDB حذف فيلمًا مربوطًا. ماذا يحدث؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>معلومة لم نستعملها في الربط: رقم المزوّد والمدة.</li>
+<li>جانبًا: لا نعرف أيهما المخطئ.</li>
+<li>اقتراح فقط، والقرار لك.</li>
+<li>القرار جزء من المشروع، لا من قاعدة بيانات محلية.</li>
+<li>عمل لم يوجد اليوم قد يوجد غدًا.</li>
+<li>gone، ويظهر في التقرير.</li>
+</ol>
+</details>
+
+<h2>22. مهمة المشروع</h2>
+<div class="exercise">
+<p>أضف <code>evidence.py</code> و<code>corrections.py</code> و<code>quality.py</code>، وحدّث بقية الملفات، ثم:</p>
+<ul>
+<li>طابق تقريرك مع القسم 14.</li>
+<li>نفّذ القرارين في القسم 15، واحذف الفهرس، وتأكد أنهما عادا.</li>
+<li>أكمل التمرين الأول، ولاحظ انفصال البطاقة.</li>
+<li>ارفع <code>corrections.json</code> إلى Git مع الكود.</li>
+</ul>
+<pre><code>git add .
+git commit -m "Link quality: evidence, report and corrections file"</code></pre>
+</div>
+
+<h2>23. جسر إلى الدرس القادم</h2>
+<p>التقرير يضع أمامك الحالات الصعبة. مع كتالوج كبير قد تكون مئات. في الدرس القادم نستعين بـAI داخل البرنامج نفسه، لا في المحادثة: يقترح روابط للحالات الصعبة، لكن بضوابط صارمة: حد للطلبات، واشتراط اتفاق الأدلة، ولا شيء يُطبّق دون أن يمر بنفس القواعد.</p>
+
+<h2>24. خلاصة الدرس</h2>
+<div class="summary">
+<strong>الأدلة المستقلة</strong> → رقم المزوّد والمدة، لا العنوان والسنة مرة ثانية.<br>
+<strong>verdict</strong> → confirmed، consistent، unclear، conflict، unknown.<br>
+<strong>doubtful</strong> → ربط يعارضه دليل: لا يُحذف، ولا يُستعمل.<br>
+<strong>quality.py</strong> → تقرير للقراءة، يعرض ما يحتاج قرارك فقط.<br>
+<strong>corrections.json</strong> → قراراتك في المستودع، تُطبّق في كل تشغيل.<br>
+<strong>recheck و audit</strong> → غير المربوط يُعاد بعد 30 يومًا، والمحذوف من TMDB يصبح gone.<br>
+<strong>قاعدة Vibe Coding:</strong> لا تقِس جودة كود AI بالحالات التي نجح فيها. اطلب تقريرًا يُظهر الحالات التي يشك فيها.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-46">الدرس السابق: الربط بـTMDB</a>
+<span class="nav-btn nav-disabled">الدرس 48 قريبًا</span>
+</div>
+</article>
