@@ -1,7 +1,7 @@
 // Offline cache. Each build gets its own cache name ({{VERSION}} is filled in by build.py),
 // so a new build installs a fresh copy and the page offers to switch to it.
 const CACHE = 'vibe-course-{{VERSION}}';
-const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)

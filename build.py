@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-STATIC = ["sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", ".nojekyll"]
+STATIC = ["sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", ".nojekyll"]
 
 
 def read(path):

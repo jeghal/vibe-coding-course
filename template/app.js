@@ -234,6 +234,17 @@ else if(!location.hash){$('#resume').innerHTML=`<div class="resume"><span>تاب
 let tick=false;addEventListener('scroll',()=>{if(tick)return;tick=true;requestAnimationFrame(()=>{tick=false;
  const d=document.documentElement,p=d.scrollTop/(d.scrollHeight-d.clientHeight||1);$('#readFill').style.width=(p*100)+'%';
  if(!st.single){const y=innerHeight*.3;const l=lessons.find(l=>{const r=l.getBoundingClientRect();return r.top<=y&&r.bottom>y});if(l&&l.id!==cur)setCurrent(l.id)}})},{passive:true});
+// install as an app (Android): the browser's own prompt when it offers one, otherwise short steps
+{const box=$('#install');let evt=null;
+ const app=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+ const android=/Android/i.test(navigator.userAgent);
+ const draw=()=>{if(!box)return;if(app()||st.instHide||(!evt&&!android)){box.innerHTML='';return}
+  box.innerHTML=`<div class="install"><div><b>ثبّت الدورة كتطبيق</b><small>${evt?'أيقونة على الشاشة الرئيسية، تفتح بملء الشاشة وتعمل دون اتصال.':'من قائمة المتصفح ⋮ اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».'}</small></div>${evt?'<button class="inst-go">تثبيت</button>':''}<button class="inst-x" aria-label="إخفاء">✕</button></div>`;
+  box.querySelector('.inst-go')?.addEventListener('click',async()=>{const e=evt;evt=null;e.prompt();const r=await e.userChoice.catch(()=>null);if(r&&r.outcome==='accepted'){st.instHide=1;save()}draw()});
+  box.querySelector('.inst-x').onclick=()=>{st.instHide=1;save();draw()}};
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();evt=e;draw()});
+ addEventListener('appinstalled',()=>{st.instHide=1;save();draw();toast('ثُبّتت الدورة على هاتفك')});
+ draw()}
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
  navigator.serviceWorker.register('sw.js').then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{});
  // a new version of the course was installed in the background: offer to open it
