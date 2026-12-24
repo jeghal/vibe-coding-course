@@ -230,13 +230,13 @@
       ]
     },
     {
-      "title": "المشروع الثاني: IPTV على التلفاز",
+      "title": "المشروع الثاني: فهرس أفلام IPTV",
       "note": "الدرس 39 — والدروس التالية قريبًا",
       "lessons": [
         {
           "id": "lesson-39",
-          "file": "39-webos-first-app.html",
-          "nav": "39. تطبيق للتلفاز: أول تطبيق webOS"
+          "file": "39-index-xtream-client.html",
+          "nav": "39. فهرس IPTV: أول اتصال بـXtream API"
         }
       ]
     },

@@ -1,0 +1,342 @@
+<article class="lesson" id="lesson-39">
+<h1>الدرس التاسع والثلاثون: فهرس أفلام IPTV — الفكرة وأول اتصال بـXtream API</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> Python (الدروس 6–12)، وAPIs (الدرس 15)، وEnvironment Variables (الدرس 35).<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>فهم فكرة الفهرس: البحث في كتالوج كبير دون الاتصال بالمزوّد في كل مرة.</li>
+<li>رسم مسار البيانات من المزوّد إلى البحث.</li>
+<li>فهم طلبات Xtream API الأساسية وشكل أجوبتها.</li>
+<li>تشغيل خادم Xtream وهمي على حاسوبك للتجربة.</li>
+<li>كتابة أول Client بـPython يتحقق من الدخول ويجلب الأفلام.</li>
+<li>إبقاء كلمة المرور خارج الكود وخارج الرسائل والسجلات.</li>
+<li>تحويل أخطاء الشبكة إلى رسائل واضحة.</li>
+</ul>
+</div>
+
+<h2>1. المشروع الثاني: فهرس أفلام IPTV</h2>
+<p>MyTasks كان تطبيقًا تبنيه من الصفر. المشروع الثاني من نوع آخر: <strong>برنامج يقرأ بيانات من خدمة خارجية وينظّمها</strong>.</p>
+<p>الفكرة: اشتراك IPTV فيه عشرات آلاف الأفلام والمسلسلات، والبحث في تطبيق المزوّد بطيء وغير دقيق. نبني فهرسًا على حاسوبك:</p>
+<ul>
+<li>ينزّل <strong>قائمة</strong> الأعمال مرة واحدة، لا الفيديو.</li>
+<li>يحفظها في SQLite.</li>
+<li>يسمح ببحث سريع، حتى مع خطأ إملائي، ودون إنترنت.</li>
+<li>يجمع نسخ الفيلم الواحد (لغات وجودات مختلفة) في بطاقة واحدة.</li>
+</ul>
+<div class="warning"><strong>قاعدة هذا المشروع:</strong> الفهرس يعمل فقط مع اشتراك يحق لك استعماله. لا يحمّل أي فيديو ولا يخزّنه. وفي الدروس كلها نعمل على <strong>خادم وهمي</strong> ببيانات مخترعة، فلا تحتاج أي اشتراك لتتعلم.</div>
+
+<h2>2. مسار البيانات</h2>
+<div class="flow">المزوّد (Xtream API) → sync.py → SQLite → البحث</div>
+<p>كل درس من هذه المرحلة يبني حلقة من هذه السلسلة:</p>
+<ul>
+<li>الدرس 39: الاتصال بالمزوّد وجلب القائمة.</li>
+<li>الدرس 40: الحفظ في SQLite والتحديث دون فقدان البيانات.</li>
+<li>الدرس 41: البحث السريع بـFTS5، وتوحيد الحروف العربية.</li>
+<li>الدرس 42: تجميع نسخ العمل الواحد.</li>
+<li>ثم: واجهة بحث، واختبارات، وتحديث يومي على GitHub.</li>
+</ul>
+
+<h2>3. ما هو Xtream API؟</h2>
+<p>كثير من مزوّدي IPTV يستعملون نظامًا اسمه Xtream Codes، وله API بسيط: رابط واحد <code>player_api.php</code>، والمعلومات في Query Parameters كما رأيت في الدرس 15.</p>
+<pre><code>http://SERVER/player_api.php?username=USER&amp;password=PASS&amp;action=get_vod_streams</code></pre>
+<table>
+<tr><th>action</th><th>الجواب</th></tr>
+<tr><td>بدون action</td><td>معلومات الحساب: هل الدخول صحيح، وحالة الاشتراك</td></tr>
+<tr><td><code>get_vod_categories</code></td><td>فئات الأفلام</td></tr>
+<tr><td><code>get_vod_streams</code></td><td>كل الأفلام</td></tr>
+<tr><td><code>get_series_categories</code></td><td>فئات المسلسلات</td></tr>
+<tr><td><code>get_series</code></td><td>كل المسلسلات</td></tr>
+</table>
+<p>كل جواب JSON. هذا شكل فيلم واحد في <code>get_vod_streams</code>:</p>
+<pre><code>{"stream_id": 102, "name": "|FR| Le Grand Voyage (2004)", "category_id": "2", "added": "1700000100"}</code></pre>
+
+<h2>4. لاحظ الأسماء</h2>
+<p>الأسماء عند المزوّدين غير منظمة. نفس الفيلم قد يأتي هكذا:</p>
+<pre><code>|FR| Le Grand Voyage (2004)
+|FR| Le Grand Voyage 2004 FHD</code></pre>
+<p>فيها رمز لغة، وسنة بين قوسين أو بدونهما، وجودة. تنظيف هذه الأسماء وتجميعها هو قلب المشروع، وسنبنيه في الدرس 42. الآن نجلبها كما هي.</p>
+
+<h2>5. خطر في الرابط نفسه</h2>
+<p>كلمة المرور جزء من الرابط. أي مكان يُطبع فيه الرابط يكشفها:</p>
+<ul>
+<li>رسائل الخطأ.</li>
+<li>السجلات (Logs).</li>
+<li>لقطة شاشة ترسلها إلى صديق أو إلى AI.</li>
+<li>كود مرفوع إلى GitHub.</li>
+</ul>
+<div class="danger"><strong>قاعدة لا استثناء فيها:</strong> لا يُطبع رابط فيه <code>password=</code> أبدًا، ولا تُكتب كلمة المرور في الكود. نطبّق هذا من أول سطر.</div>
+
+<h2>6. بنية المشروع</h2>
+<pre><code>my-index/
+├── fake_xtream.py   ← خادم وهمي للتجربة
+├── xtream.py        ← كل الطلبات إلى المزوّد
+├── sync.py          ← البرنامج الذي نشغّله
+└── .gitignore</code></pre>
+<p>نفصل الاتصال في <code>xtream.py</code> لنفس سبب فصل <code>database.py</code> في الدرس 18: مكان واحد لكل مسؤولية.</p>
+
+<h2>7. الخادم الوهمي</h2>
+<p>لا نجرّب على مزوّد حقيقي: قد يغلق حسابك إذا أرسلت طلبات كثيرة، والبيانات تتغيّر فلا تعرف إن كان الخطأ منك. نكتب خادمًا صغيرًا يجيب مثل Xtream:</p>
+<pre><code>"""خادم Xtream وهمي للتجربة: بيانات مخترعة، على حاسوبك فقط."""
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import urlsplit, parse_qs
+
+USER, PASSWORD = "demo", "demo123"
+
+CATEGORIES = [
+    {"category_id": "1", "category_name": "أفلام عربية"},
+    {"category_id": "2", "category_name": "Films FR"},
+]
+MOVIES = [
+    {"stream_id": 101, "name": "|AR| الرسالة (1976) HD", "category_id": "1", "added": "1700000000"},
+    {"stream_id": 102, "name": "|FR| Le Grand Voyage (2004)", "category_id": "2", "added": "1700000100"},
+    {"stream_id": 103, "name": "|FR| Le Grand Voyage 2004 FHD", "category_id": "2", "added": "1700000200"},
+    {"stream_id": 104, "name": "|AR| وجدة (2012)", "category_id": "1", "added": "1700000300"},
+]
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        url = urlsplit(self.path)
+        q = {k: v[0] for k, v in parse_qs(url.query).items()}
+        if url.path != "/player_api.php":
+            return self.reply(404, {"error": "not found"})
+        if q.get("username") != USER or q.get("password") != PASSWORD:
+            return self.reply(200, {"user_info": {"auth": 0}})
+        action = q.get("action")
+        if action is None:
+            return self.reply(200, {"user_info": {"auth": 1, "status": "Active", "max_connections": "1"}})
+        if action == "get_vod_categories":
+            return self.reply(200, CATEGORIES)
+        if action == "get_vod_streams":
+            return self.reply(200, MOVIES)
+        return self.reply(200, [])
+
+    def reply(self, code, data):
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass  # لا نطبع الروابط: فيها كلمة المرور
+
+
+if __name__ == "__main__":
+    print("Fake Xtream server: http://127.0.0.1:8800  (Ctrl+C to stop)")
+    HTTPServer(("127.0.0.1", 8800), Handler).serve_forever()</code></pre>
+<ul>
+<li><code>http.server</code> من مكتبة Python القياسية، لا نثبّت شيئًا.</li>
+<li>يعمل على <code>127.0.0.1</code> فقط، أي حاسوبك وحده.</li>
+<li>كلمة مرور خاطئة: يجيب <code>auth: 0</code> كما يفعل كثير من الخوادم الحقيقية، لا رمز خطأ HTTP.</li>
+<li><code>log_message</code> فارغة حتى لا يطبع الروابط وفيها كلمة المرور.</li>
+<li>الأسماء مخترعة، ومكتوبة بفوضى المزوّدين عمدًا.</li>
+</ul>
+
+<h2>8. شغّل الخادم</h2>
+<p>في Terminal أول:</p>
+<pre><code>python fake_xtream.py</code></pre>
+<p>اتركه يعمل. افتح في المتصفح:</p>
+<pre><code>http://127.0.0.1:8800/player_api.php?username=demo&amp;password=demo123&amp;action=get_vod_streams</code></pre>
+<p>ستظهر الأفلام الأربعة بصيغة JSON. هذا ما سيقرؤه برنامجنا.</p>
+
+<h2>9. xtream.py — كل الطلبات من مكان واحد</h2>
+<pre><code>"""اتصال بخادم Xtream: كل الطلبات تمر من هنا."""
+import json
+import os
+from urllib.error import URLError
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+
+class XtreamError(Exception):
+    pass
+
+
+def settings():
+    """بيانات الدخول من Environment Variables، لا من الكود."""
+    try:
+        return os.environ["XTREAM_URL"].rstrip("/"), os.environ["XTREAM_USER"], os.environ["XTREAM_PASS"]
+    except KeyError as e:
+        raise XtreamError(f"Missing environment variable {e.args[0]}") from None
+
+
+def call(action=None):
+    base, user, password = settings()
+    params = {"username": user, "password": password}
+    if action:
+        params["action"] = action
+    url = f"{base}/player_api.php?{urlencode(params)}"
+    try:
+        with urlopen(url, timeout=20) as r:
+            return json.load(r)
+    except URLError as e:
+        # لا نطبع url: فيه كلمة المرور
+        raise XtreamError(f"Cannot reach the server: {e.reason}") from None
+    except ValueError:
+        raise XtreamError("The server did not answer with JSON") from None
+
+
+def login():
+    info = call().get("user_info", {})
+    if info.get("auth") != 1:
+        raise XtreamError("Wrong username or password")
+    return info</code></pre>
+
+<h2>10. بيانات الدخول من Environment</h2>
+<p><code>settings()</code> تقرأ الخادم والمستخدم وكلمة المرور من Environment Variables، كما فعلنا مع <code>DATABASE_URL</code> في الدرس 35.</p>
+<p>إذا نقص متغير، ترفع خطأ واضحًا باسمه، ولا تكمل بقيمة فارغة.</p>
+
+<h2>11. call() — طلب واحد آمن</h2>
+<ul>
+<li><code>urlencode</code> تبني Query Parameters وتعالج الرموز الخاصة في كلمة المرور مثل <code>&amp;</code> و<code>+</code>.</li>
+<li><code>timeout=20</code>: لا ينتظر البرنامج إلى الأبد إذا كان الخادم معطلًا.</li>
+<li>عند الخطأ نرفع <code>XtreamError</code> برسالة <strong>لا تحتوي الرابط</strong>.</li>
+<li>إذا أجاب الخادم بصفحة HTML بدل JSON (صيانة مثلًا)، نقول ذلك بوضوح.</li>
+</ul>
+<div class="note"><strong>لماذا <code>from None</code>؟</strong> بدونها يطبع Python الخطأ الأصلي أيضًا، وقد يكون فيه الرابط كاملًا.</div>
+
+<h2>12. login() — هل الدخول صحيح؟</h2>
+<p>الطلب بدون action يعيد <code>user_info</code>. إذا لم تكن <code>auth</code> تساوي 1، فالدخول خاطئ.</p>
+<p>نتحقق من الدخول <strong>قبل</strong> جلب آلاف الأفلام: خطأ في كلمة المرور يظهر في ثانية، لا بعد دقائق.</p>
+
+<h2>13. sync.py — البرنامج</h2>
+<pre><code>"""أول خطوة في الفهرس: تحقق من الدخول واجلب قائمة الأفلام."""
+from xtream import XtreamError, call, login
+
+try:
+    info = login()
+    print("Login OK. Status:", info.get("status"))
+    categories = {c["category_id"]: c["category_name"] for c in call("get_vod_categories")}
+    movies = call("get_vod_streams")
+    print(len(movies), "movies")
+    for m in movies:
+        print(f'{m["stream_id"]:&gt;6}  {m["name"]}  [{categories.get(m["category_id"], "?")}]')
+except XtreamError as e:
+    print("Error:", e)</code></pre>
+<p>يتحقق من الدخول، ثم يجلب الفئات في Dictionary ‏(رقم الفئة ← اسمها)، ثم الأفلام، ويطبع كل فيلم مع فئته.</p>
+
+<h2>14. شغّله</h2>
+<p>في Terminal ثانٍ، ضع المتغيرات ثم شغّل. في PowerShell:</p>
+<pre><code>$env:XTREAM_URL = "http://127.0.0.1:8800"
+$env:XTREAM_USER = "demo"
+$env:XTREAM_PASS = "demo123"
+python sync.py</code></pre>
+<p>في macOS أو Linux:</p>
+<pre><code>export XTREAM_URL=http://127.0.0.1:8800 XTREAM_USER=demo XTREAM_PASS=demo123
+python3 sync.py</code></pre>
+<p>النتيجة:</p>
+<pre><code>Login OK. Status: Active
+4 movies
+   101  |AR| الرسالة (1976) HD  [أفلام عربية]
+   102  |FR| Le Grand Voyage (2004)  [Films FR]
+   103  |FR| Le Grand Voyage 2004 FHD  [Films FR]
+   104  |AR| وجدة (2012)  [أفلام عربية]</code></pre>
+
+<h2>15. اختبر الأخطاء عمدًا</h2>
+<p>البرنامج الجيد يفشل بوضوح. جرّب كل حالة وتأكد من الرسالة:</p>
+<table>
+<tr><th>ماذا تفعل</th><th>الرسالة المتوقعة</th></tr>
+<tr><td>ضع <code>XTREAM_PASS</code> خاطئة</td><td>Wrong username or password</td></tr>
+<tr><td>احذف <code>XTREAM_PASS</code></td><td>Missing environment variable XTREAM_PASS</td></tr>
+<tr><td>أوقف الخادم الوهمي بـCtrl+C</td><td>Cannot reach the server: …</td></tr>
+</table>
+<p>في الحالات الثلاث تحقق: هل ظهرت كلمة المرور في أي مكان؟ يجب ألا تظهر.</p>
+
+<h2>16. .gitignore من الآن</h2>
+<pre><code>__pycache__/
+.venv/
+*.db
+.env</code></pre>
+<p>قاعدة البيانات التي سننشئها في الدرس القادم لا تُرفع إلى Git، ولا ملف <code>.env</code> إن استعملته.</p>
+
+<h2>17. Debugging: أخطاء شائعة</h2>
+<ul>
+<li><strong>Connection refused:</strong> الخادم الوهمي غير شغّال، أو المنفذ في <code>XTREAM_URL</code> ليس 8800.</li>
+<li><strong>Missing environment variable:</strong> وضعت المتغيرات في Terminal آخر. المتغيرات تخص الـTerminal الذي وضعتها فيه.</li>
+<li><strong>Wrong username or password مع أنها صحيحة:</strong> مسافة زائدة في قيمة المتغير، أو علامات تنصيص داخل القيمة.</li>
+<li><strong>حروف عربية غريبة في Terminal على Windows:</strong> مشكلة عرض في Terminal، لا في البيانات. Windows Terminal يعرضها صحيحة.</li>
+</ul>
+
+<h2>18. Prompt جيد لهذا الدرس</h2>
+<pre><code>I am writing a Python client for an Xtream Codes API (player_api.php).
+Credentials come from environment variables.
+Review my xtream.py:
+- the password must never appear in errors, logs or printed text
+- every request needs a timeout
+- network errors must become one clear exception type
+Use only the standard library.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>أكتب Client بـPython لـXtream Codes API ‏(player_api.php).<br>بيانات الدخول تأتي من Environment Variables.<br>راجع ملف xtream.py:<br>- يجب ألا تظهر كلمة المرور أبدًا في الأخطاء أو السجلات أو النص المطبوع<br>- كل طلب يحتاج مهلة Timeout<br>- أخطاء الشبكة يجب أن تصبح نوع Exception واحدًا واضحًا<br>استعمل المكتبة القياسية فقط.</p></div></details>
+<div class="warning"><strong>عند طلب المساعدة من AI:</strong> أرسل الكود ورسالة الخطأ، لا الرابط الكامل ولا كلمة المرور الحقيقية.</div>
+
+<h2>19. Prompt لتوسيع الخادم الوهمي</h2>
+<pre><code>Here is my fake Xtream server (fake_xtream.py).
+Add get_series_categories and get_series with 3 invented series,
+using the same messy naming style as the movies.
+Do not change the existing answers.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>هذا خادم Xtream الوهمي عندي (fake_xtream.py).<br>أضف get_series_categories وget_series مع 3 مسلسلات مخترعة،<br>بنفس أسلوب الأسماء الفوضوي الذي في الأفلام.<br>لا تغيّر الأجوبة الموجودة.</p></div></details>
+
+<h2>20. تمرين</h2>
+<div class="exercise">
+<p>أضف إلى الخادم الوهمي <code>get_series_categories</code> و<code>get_series</code> (يمكنك استعمال البرومبت السابق)، ثم اجعل <code>sync.py</code> يطبع عدد المسلسلات أيضًا. في المسلسلات يكون المعرّف <code>series_id</code> بدل <code>stream_id</code>.</p>
+</div>
+
+<h2>21. اختبار ذاتي</h2>
+<ol class="quiz">
+<li data-choices="قائمة الأفلام والمسلسلات فقط، دون أي فيديو|الأفلام نفسها لمشاهدتها دون إنترنت|كلمة مرور الاشتراك" data-answer="0">ماذا ينزّل الفهرس من المزوّد؟</li>
+<li data-choices="get_vod_streams|get_vod_categories|بدون action" data-answer="0">أي action تعيد كل الأفلام؟</li>
+<li data-choices="لأن كلمة المرور جزء من الرابط|لأن الرابط طويل|لأن Python لا تطبع الروابط" data-answer="0">لماذا لا نطبع رابط الطلب أبدًا؟</li>
+<li data-choices="لأن الخادم الحقيقي قد يغلق الحساب وبياناته تتغيّر|لأن الخادم الحقيقي لا يجيب بـJSON|لأن Python لا تتصل بالإنترنت" data-answer="0">لماذا نجرّب على خادم وهمي؟</li>
+<li data-choices="الدخول خاطئ|الخادم متوقف|لا توجد أفلام" data-answer="0">ماذا يعني auth: 0 في user_info؟</li>
+<li data-choices="حتى لا ينتظر البرنامج إلى الأبد إذا تعطّل الخادم|لتسريع التحميل|لتشفير الطلب" data-answer="0">لماذا نضع timeout في كل طلب؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>القائمة فقط: الأسماء والمعرّفات والفئات. لا فيديو.</li>
+<li>get_vod_streams.</li>
+<li>الرابط يحمل password، فطباعته تكشفها.</li>
+<li>لا نخاطر بالحساب، والبيانات الثابتة تجعل الخطأ واضح المصدر.</li>
+<li>بيانات الدخول خاطئة.</li>
+<li>حتى يفشل البرنامج برسالة واضحة بدل أن يتجمّد.</li>
+</ol>
+</details>
+
+<h2>22. مهمة المشروع</h2>
+<div class="exercise">
+<p>أنشئ مجلد <code>my-index</code> بالملفات الثلاثة و<code>.gitignore</code>، ثم:</p>
+<ul>
+<li>شغّل الخادم الوهمي و<code>sync.py</code>، وتأكد من ظهور الأفلام الأربعة.</li>
+<li>جرّب حالات الخطأ الثلاث، وتأكد أن كلمة المرور لم تظهر.</li>
+<li>أكمل التمرين: المسلسلات.</li>
+</ul>
+<pre><code>git init
+git add .
+git status
+git commit -m "Xtream client and fake server"</code></pre>
+<p>قبل <code>commit</code> تحقق في <code>git status</code> أنه لا يوجد ملف فيه كلمة مرور.</p>
+</div>
+
+<h2>23. جسر إلى الدرس القادم</h2>
+<p>البرنامج يجلب القائمة، لكنه ينساها فور انتهائه. وكل تشغيل يطلب كل شيء من جديد.</p>
+<p>في الدرس القادم نحفظ القائمة في SQLite، ونحدّثها بذكاء: ما الجديد، وما حُذف، ولماذا نرفض تحديثًا يمسح الفهرس إذا أجاب الخادم بقائمة فارغة.</p>
+
+<h2>24. خلاصة الدرس</h2>
+<div class="summary">
+<strong>الفهرس</strong> → قائمة الأعمال محفوظة عندك للبحث، دون أي فيديو.<br>
+<strong>Xtream API</strong> → player_api.php مع username وpassword وaction.<br>
+<strong>الخادم الوهمي</strong> → بيانات ثابتة مخترعة للتجربة دون اشتراك.<br>
+<strong>xtream.py</strong> → كل الطلبات من مكان واحد، بمهلة، وبأخطاء واضحة.<br>
+<strong>Environment Variables</strong> → بيانات الدخول خارج الكود.<br>
+<strong>قاعدة Vibe Coding:</strong> لا تقبل من AI كودًا يطبع رابط الطلب أو يضع كلمة المرور في الكود، ولا ترسل له بيانات دخولك الحقيقية.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-38">الدرس السابق: المشروع النهائي</a>
+<span class="nav-btn nav-disabled">الدرس 40 قريبًا</span>
+</div>
+</article>
