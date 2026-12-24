@@ -1,0 +1,303 @@
+<article class="lesson" id="lesson-40">
+<h1>الدرس الأربعون: فهرس أفلام IPTV — الحفظ في SQLite والتحديث الآمن</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> الدرس 39 (Client لـXtream والخادم الوهمي)، وSQLite (الدرس 18).<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>حفظ قائمة الأفلام في SQLite بمفتاح ثابت هو معرّف المزوّد.</li>
+<li>حساب الفرق بين القائمة الجديدة والفهرس: الجديد، وما تغيّر اسمه، وما حُذف.</li>
+<li>تطبيق الفرق كله أو لا شيء، داخل Transaction واحدة.</li>
+<li>رفض تحديث يمسح الفهرس عندما يجيب المزوّد بقائمة فارغة أو ناقصة.</li>
+<li>أخذ نسخة احتياطية قبل كل تحديث، واسترجاعها.</li>
+<li>تسجيل كل تحديث في جدول للرجوع إليه.</li>
+</ul>
+</div>
+
+<h2>1. أين وصلنا؟</h2>
+<p>في الدرس 39 جلب <code>sync.py</code> قائمة الأفلام وطبعها، ثم نسيها. الآن نحفظها، ونحدّثها كل يوم دون أن نخسر شيئًا.</p>
+<div class="flow">المزوّد → sync.py → حساب الفرق → الحماية → SQLite</div>
+
+<h2>2. لماذا لا نمسح ونعيد الكتابة؟</h2>
+<p>أسهل طريقة: نحذف الجدول كل مرة ونكتب القائمة الجديدة. لكنها خطيرة:</p>
+<ul>
+<li>إذا انقطع البرنامج في المنتصف، يبقى الفهرس نصف فارغ.</li>
+<li>إذا أجاب المزوّد بقائمة فارغة بسبب عطل، يُمسح كل شيء.</li>
+<li>لا نعرف ما الجديد اليوم، ولا متى ظهر كل فيلم أول مرة.</li>
+</ul>
+<p>لذلك نستعمل <strong>التحديث التفاضلي</strong>: نقارن، ثم نطبّق الفرق فقط.</p>
+
+<h2>3. المفتاح: معرّف المزوّد</h2>
+<p>الاسم يتغيّر (<code>HD</code> تصبح <code>FHD</code> مثلًا)، أما <code>stream_id</code> فثابت للفيلم عند المزوّد. نجعله <code>PRIMARY KEY</code>، فنعرف به هل الفيلم جديد أم موجود.</p>
+
+<h2>4. الملف الجديد: catalog.py</h2>
+<pre><code>"""الفهرس في SQLite: حفظ، وتحديث تفاضلي، وحماية من التحديث الخطير."""
+import shutil
+import sqlite3
+from datetime import datetime
+from pathlib import Path
+
+DB = Path("catalog.db")
+MIN_KEEP = 0.5   # نرفض قائمة أصغر من نصف الفهرس الحالي
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS movies(
+    id INTEGER PRIMARY KEY,         -- stream_id عند المزوّد
+    name TEXT NOT NULL,
+    category TEXT,
+    added INTEGER,
+    first_seen TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS updates(
+    id INTEGER PRIMARY KEY,
+    at TEXT NOT NULL,
+    status TEXT NOT NULL,
+    added INTEGER, changed INTEGER, removed INTEGER,
+    message TEXT
+);
+"""
+
+
+class UpdateRefused(Exception):
+    pass
+
+
+def connect(path=DB):
+    conn = sqlite3.connect(path)
+    conn.executescript(SCHEMA)
+    return conn
+
+
+def backup(path=DB):
+    """نسخة احتياطية قبل كل تحديث."""
+    if Path(path).exists():
+        shutil.copy2(path, str(path) + ".bak")
+
+
+def restore(path=DB):
+    shutil.copy2(str(path) + ".bak", path)
+
+
+def apply_catalog(conn, movies, categories):
+    """قارن القائمة الجديدة بالفهرس، وطبّق الفرق فقط، في Transaction واحدة."""
+    now = datetime.now().isoformat(timespec="seconds")
+    old = dict(conn.execute("SELECT id, name FROM movies"))
+    new = {int(m["stream_id"]): m for m in movies}
+
+    # الحماية: قائمة فارغة أو أصغر بكثير = خلل عند المزوّد، لا حذف حقيقي
+    if not new or (old and len(new) &lt; len(old) * MIN_KEEP):
+        msg = f"refused: {len(new)} movies received, {len(old)} in the index"
+        conn.execute("INSERT INTO updates(at, status, message) VALUES (?, 'refused', ?)", (now, msg))
+        conn.commit()
+        raise UpdateRefused(msg)
+
+    added = [i for i in new if i not in old]
+    removed = [i for i in old if i not in new]
+    changed = [i for i in new if i in old and new[i]["name"] != old[i]]
+
+    with conn:   # كل شيء أو لا شيء
+        for i in added:
+            m = new[i]
+            conn.execute(
+                "INSERT INTO movies(id, name, category, added, first_seen) VALUES (?, ?, ?, ?, ?)",
+                (i, m["name"], categories.get(m["category_id"]), int(m.get("added") or 0), now))
+        for i in changed:
+            conn.execute("UPDATE movies SET name = ? WHERE id = ?", (new[i]["name"], i))
+        conn.executemany("DELETE FROM movies WHERE id = ?", [(i,) for i in removed])
+        conn.execute(
+            "INSERT INTO updates(at, status, added, changed, removed) VALUES (?, 'ok', ?, ?, ?)",
+            (now, len(added), len(changed), len(removed)))
+    return len(added), len(changed), len(removed)</code></pre>
+<p>نشرحه في الأقسام التالية.</p>
+
+<h2>5. الجدولان</h2>
+<ul>
+<li><code>movies</code>: فيلم في كل سطر. <code>first_seen</code> تاريخ أول ظهور في الفهرس، ولا يتغيّر بعد ذلك.</li>
+<li><code>updates</code>: سجل كل تحديث: متى، وهل نجح أو رُفض، وكم أضاف وغيّر وحذف.</li>
+</ul>
+<p><code>CREATE TABLE IF NOT EXISTS</code> تنشئ الجدول في أول تشغيل فقط، فيمكن استدعاء <code>connect()</code> كل مرة.</p>
+
+<h2>6. حساب الفرق</h2>
+<p>نضع الفهرس الحالي في Dictionary ‏(المعرّف ← الاسم)، والقائمة الجديدة في Dictionary آخر. ثم:</p>
+<table>
+<tr><th>الحالة</th><th>الشرط</th></tr>
+<tr><td>جديد</td><td>في القائمة الجديدة وليس في الفهرس</td></tr>
+<tr><td>محذوف</td><td>في الفهرس وليس في القائمة الجديدة</td></tr>
+<tr><td>تغيّر اسمه</td><td>في الاثنين، والاسم مختلف</td></tr>
+</table>
+<p>البحث في Dictionary سريع، فالمقارنة تبقى سريعة حتى مع خمسين ألف فيلم.</p>
+
+<h2>7. كل شيء أو لا شيء: Transaction</h2>
+<p><code>with conn:</code> تفتح Transaction: إذا نجحت كل الأوامر تُحفظ معًا، وإذا وقع خطأ في أي سطر يرجع الفهرس كما كان.</p>
+<div class="success"><strong>النتيجة:</strong> لا يوجد أبدًا فهرس نصف محدَّث، حتى لو أغلقت الحاسوب في منتصف التحديث.</div>
+
+<h2>8. الحماية: رفض التحديث الخطير</h2>
+<p>قبل أي تغيير نسأل: هل هذه القائمة معقولة؟</p>
+<ul>
+<li>قائمة فارغة: نرفضها.</li>
+<li>قائمة أصغر من نصف الفهرس الحالي: نرفضها.</li>
+</ul>
+<p>المزوّدون لا يحذفون نصف كتالوجهم في ليلة. قائمة كهذه تعني عطلًا عندهم، أو جوابًا مقطوعًا.</p>
+<p>عند الرفض نسجّل السبب في <code>updates</code> ونرفع <code>UpdateRefused</code>، والفهرس لم يُلمس.</p>
+<div class="note"><strong>لماذا 0.5؟</strong> رقم حذر وسهل الفهم. يمكنك تغييره، لكنه في مكان واحد: <code>MIN_KEEP</code>.</div>
+
+<h2>9. النسخة الاحتياطية</h2>
+<p><code>backup()</code> تنسخ <code>catalog.db</code> إلى <code>catalog.db.bak</code> قبل كل تحديث. إذا قبلنا تحديثًا ثم اكتشفنا أنه خاطئ، نرجع خطوة بـ<code>restore()</code>.</p>
+<p>الحماية تمنع الخطأ المتوقع. النسخة الاحتياطية تنقذك من الخطأ غير المتوقع.</p>
+
+<h2>10. sync.py الجديد</h2>
+<pre><code>"""جلب القائمة من المزوّد وحفظها في الفهرس."""
+import sys
+
+from catalog import UpdateRefused, apply_catalog, backup, connect
+from xtream import XtreamError, call, login
+
+try:
+    login()
+    categories = {c["category_id"]: c["category_name"] for c in call("get_vod_categories")}
+    movies = call("get_vod_streams")
+except XtreamError as e:
+    sys.exit(f"Error: {e}")   # لم نلمس الفهرس
+
+backup()
+conn = connect()
+try:
+    added, changed, removed = apply_catalog(conn, movies, categories)
+    total = conn.execute("SELECT COUNT(*) FROM movies").fetchone()[0]
+    print(f"OK: +{added} new, {changed} renamed, -{removed} removed. {total} movies in the index.")
+except UpdateRefused as e:
+    sys.exit(f"Update refused, index kept: {e}")
+finally:
+    conn.close()</code></pre>
+<ul>
+<li>إذا فشل الاتصال بالمزوّد نخرج قبل لمس الفهرس.</li>
+<li><code>sys.exit</code> مع رسالة تجعل البرنامج ينتهي برمز خطأ. سنحتاج ذلك في GitHub Actions: تحديث مرفوض يظهر فشلًا أحمر لا نجاحًا.</li>
+<li><code>finally</code> تغلق الاتصال بقاعدة البيانات في كل الحالات.</li>
+</ul>
+
+<h2>11. نحاكي الأيام في الخادم الوهمي</h2>
+<p>لنختبر التحديث نحتاج قائمة تتغيّر. نضيف إلى <code>fake_xtream.py</code> (مع <code>import os</code> في أعلاه) دالة تختار القائمة حسب متغير <code>FAKE_MODE</code>:</p>
+<pre><code>def current_movies():
+    """FAKE_MODE يحاكي ما يحدث عند المزوّد بين تحديثين."""
+    mode = os.environ.get("FAKE_MODE", "")
+    if mode == "empty":   # خلل عند المزوّد
+        return []
+    if mode == "next":    # اليوم التالي: فيلم جديد، وآخر حُذف، وثالث تغيّر اسمه
+        movies = [m for m in MOVIES if m["stream_id"] != 104]
+        movies[0] = dict(movies[0], name="|AR| الرسالة (1976) FHD")
+        return movies + [{"stream_id": 105, "name": "|AR| ذيب (2014)", "category_id": "1", "added": "1700000400"}]
+    return MOVIES</code></pre>
+<p>ونجعل <code>get_vod_streams</code> تعيد <code>current_movies()</code> بدل <code>MOVIES</code>.</p>
+
+<h2>12. جرّب: اليوم الأول</h2>
+<p>شغّل الخادم كالعادة، وفي Terminal ثانٍ (مع متغيرات الدرس 39):</p>
+<pre><code>python sync.py</code></pre>
+<pre><code>OK: +4 new, 0 renamed, -0 removed. 4 movies in the index.</code></pre>
+<p>شغّله مرة ثانية: <code>+0 new</code>. لا شيء تغيّر، فلا شيء كُتب.</p>
+
+<h2>13. جرّب: اليوم التالي</h2>
+<p>أوقف الخادم وأعد تشغيله في وضع "next". في PowerShell:</p>
+<pre><code>$env:FAKE_MODE = "next"
+python fake_xtream.py</code></pre>
+<p>في macOS أو Linux: <code>FAKE_MODE=next python3 fake_xtream.py</code>. ثم شغّل <code>sync.py</code>:</p>
+<pre><code>OK: +1 new, 1 renamed, -1 removed. 4 movies in the index.</code></pre>
+
+<h2>14. جرّب: عطل عند المزوّد</h2>
+<p>أعد تشغيل الخادم بـ<code>FAKE_MODE</code> = <code>empty</code>، ثم <code>sync.py</code>:</p>
+<pre><code>Update refused, index kept: refused: 0 movies received, 4 in the index</code></pre>
+<p>الفهرس ما زال فيه 4 أفلام. هذا ما كانت ستمسحه الطريقة السهلة.</p>
+
+<h2>15. افحص الفهرس بنفسك</h2>
+<pre><code>python -c "import sqlite3; c = sqlite3.connect('catalog.db'); print(*c.execute('SELECT * FROM updates'), sep='\n')"</code></pre>
+<p>ستجد سطرًا لكل تشغيل، منها سطر <code>refused</code> وسببه. ويمكنك فتح <code>catalog.db</code> في برنامج DB Browser for SQLite لرؤية الجداول.</p>
+
+<h2>16. Debugging: أخطاء شائعة</h2>
+<ul>
+<li><strong>database is locked:</strong> الملف مفتوح في DB Browser وفيه تغيير لم يُحفظ. أغلقه.</li>
+<li><strong>UNIQUE constraint failed:</strong> أدخلت فيلمًا موجودًا. هذا يعني أن حساب "الجديد" خاطئ، غالبًا لأن المعرّف نص في مكان ورقم في آخر. لذلك نحوّله بـ<code>int()</code>.</li>
+<li><strong>كل تشغيل يعدّ كل الأفلام جديدة:</strong> نفس السبب، أو أن <code>catalog.db</code> تُنشأ في مجلد آخر لأنك شغّلت البرنامج من مكان مختلف.</li>
+<li><strong>رُفض تحديث حقيقي:</strong> المزوّد حذف فعلًا أكثر من النصف. استرجع الثقة يدويًا: افحص القائمة، ثم غيّر <code>MIN_KEEP</code> لمرة واحدة.</li>
+</ul>
+
+<h2>17. Prompt جيد لهذا الدرس</h2>
+<pre><code>Here is catalog.py, a SQLite index of an IPTV movie list keyed by stream_id.
+Review apply_catalog():
+- the update must be all or nothing
+- an empty list, or one under half of the index, must never delete anything
+- a renamed movie keeps its first_seen date
+Do not replace the differential update with delete-and-reinsert.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>هذا catalog.py، فهرس SQLite لقائمة أفلام IPTV مفتاحه stream_id.<br>راجع apply_catalog():<br>- التحديث يجب أن يكون كله أو لا شيء<br>- قائمة فارغة، أو أصغر من نصف الفهرس، يجب ألا تحذف أي شيء أبدًا<br>- الفيلم الذي تغيّر اسمه يحتفظ بتاريخ first_seen<br>لا تستبدل التحديث التفاضلي بالحذف ثم إعادة الإدخال.</p></div></details>
+
+<h2>18. Prompt لكتابة اختبار</h2>
+<pre><code>Write pytest tests for apply_catalog() using an in-memory SQLite database
+(sqlite3.connect(":memory:")). Cover: first import, nothing changed,
+one added + one renamed + one removed, and an empty list being refused
+without touching the index.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>اكتب اختبارات pytest لـapply_catalog() باستعمال قاعدة SQLite في الذاكرة<br>(sqlite3.connect(":memory:")). غطِّ: أول استيراد، ولا شيء تغيّر،<br>وفيلم جديد مع آخر تغيّر اسمه وثالث حُذف، ورفض قائمة فارغة<br>دون لمس الفهرس.</p></div></details>
+<div class="note"><code>connect(path)</code> تقبل أي مسار، لذلك يمكن للاختبار أن يمرّر <code>":memory:"</code> فلا يلمس فهرسك الحقيقي.</div>
+
+<h2>19. تمرين</h2>
+<div class="exercise">
+<p>أضف وضعًا جديدًا إلى الخادم الوهمي: <code>FAKE_MODE=half</code> يعيد فيلمًا واحدًا فقط من أربعة. توقّع قبل التجربة: هل يُقبل التحديث أم يُرفض؟ ثم جرّب وتأكد.</p>
+</div>
+
+<h2>20. تمرين ثانٍ: المسلسلات</h2>
+<div class="exercise">
+<p>إذا أضفت المسلسلات في تمرين الدرس 39، أنشئ لها جدول <code>series</code> بنفس الفكرة، ومفتاحه <code>series_id</code>. لا تنسخ <code>apply_catalog</code>: اجعلها تأخذ اسم الجدول واسم المفتاح.</p>
+</div>
+
+<h2>21. اختبار ذاتي</h2>
+<ol class="quiz">
+<li data-choices="stream_id لأنه ثابت للفيلم عند المزوّد|الاسم لأنه واضح|رقم السطر في القائمة" data-answer="0">ما المفتاح الذي نعرف به الفيلم بين تحديثين؟</li>
+<li data-choices="نطبّق الفرق فقط: الجديد والمتغيّر والمحذوف|نحذف الجدول ونعيد كتابته|نضيف القائمة كلها فوق القديمة" data-answer="0">ما معنى التحديث التفاضلي؟</li>
+<li data-choices="يرجع الفهرس كما كان قبل التحديث|يبقى ما كُتب قبل الخطأ|تُحذف قاعدة البيانات" data-answer="0">ماذا يحدث إذا وقع خطأ داخل with conn:؟</li>
+<li data-choices="نرفضها ونبقي الفهرس كما هو|نحذف كل الأفلام|نضيفها إلى الفهرس" data-answer="0">أجاب المزوّد بقائمة فارغة. ماذا نفعل؟</li>
+<li data-choices="مرفوض، لأن 40 أصغر من نصف 100|مقبول، لأن القائمة ليست فارغة|مقبول دائمًا" data-answer="0">في الفهرس 100 فيلم، وأجاب المزوّد بـ40. ما مصير التحديث؟</li>
+<li data-choices="حتى يظهر التحديث المرفوض فشلًا في GitHub Actions|لتسريع البرنامج|لحذف النسخة الاحتياطية" data-answer="0">لماذا ينتهي sync.py برمز خطأ عند الرفض؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>stream_id: الاسم يتغيّر، والمعرّف ثابت.</li>
+<li>نقارن ونطبّق الفرق فقط.</li>
+<li>Transaction: كل شيء أو لا شيء.</li>
+<li>نرفضها ونسجّل السبب، والفهرس لا يُلمس.</li>
+<li>مرفوض: الحد الأدنى 50.</li>
+<li>حتى لا يبدو التحديث المرفوض ناجحًا.</li>
+</ol>
+</details>
+
+<h2>22. مهمة المشروع</h2>
+<div class="exercise">
+<p>أضف <code>catalog.py</code>، وحدّث <code>sync.py</code> و<code>fake_xtream.py</code>، ثم:</p>
+<ul>
+<li>جرّب الأيام الثلاثة: الأول، والتالي، والعطل. وتأكد من النتائج في الأقسام 12–14.</li>
+<li>افحص جدول <code>updates</code>.</li>
+<li>جرّب <code>restore()</code>: هل رجع الفهرس كما كان قبل آخر تحديث؟</li>
+<li>تأكد في <code>git status</code> أن <code>catalog.db</code> و<code>.bak</code> غير موجودين (بفضل <code>*.db</code> في .gitignore، أضف <code>*.bak</code> أيضًا).</li>
+</ul>
+<pre><code>git add .
+git commit -m "SQLite index with differential, guarded updates"</code></pre>
+</div>
+
+<h2>23. جسر إلى الدرس القادم</h2>
+<p>الفهرس محفوظ ومحمي، لكن البحث فيه بـ<code>LIKE</code> بطيء مع عشرات الآلاف، ولا يجد "الرساله" إذا كتبت "الرسالة"، ولا "Le Grand Voyage" إذا كتبت "grand voyag".</p>
+<p>في الدرس القادم نبني بحثًا حقيقيًا بـFTS5: سريع، وجزئي، ويوحّد الحروف العربية.</p>
+
+<h2>24. خلاصة الدرس</h2>
+<div class="summary">
+<strong>stream_id</strong> → مفتاح ثابت يربط الفيلم بين التحديثات.<br>
+<strong>التحديث التفاضلي</strong> → جديد، وتغيّر اسمه، وحُذف: نطبّق الفرق فقط.<br>
+<strong>Transaction</strong> → كل شيء أو لا شيء.<br>
+<strong>الحماية</strong> → قائمة فارغة أو أقل من النصف تُرفض، والفهرس لا يُلمس.<br>
+<strong>.bak</strong> → نسخة قبل كل تحديث، للرجوع خطوة.<br>
+<strong>updates</strong> → سجل كل تحديث وسبب كل رفض.<br>
+<strong>قاعدة Vibe Coding:</strong> إذا اقترح AI "احذف الجدول وأعد كتابته" لتبسيط التحديث، فاسأله: ماذا يحدث إذا أجاب المزوّد بقائمة فارغة؟
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-39">الدرس السابق: أول اتصال بـXtream API</a>
+<span class="nav-btn nav-disabled">الدرس 41 قريبًا</span>
+</div>
+</article>
