@@ -29,12 +29,48 @@ def fail(msg):
     sys.exit(f"build.py: {msg}")
 
 
+REVIEW_PICK = 10
+
+
+def lesson_mcqs(lid, body):
+    """Multiple-choice questions of a lesson, each with its answer and a link back to the lesson."""
+    num = re.match(r"lesson-(\d+)", lid).group(1)
+    out = []
+    for m in re.finditer(r'<ol class="quiz"[^>]*>(.*?)</ol>\s*(<details class="details">.*?</details>)?', body, re.S):
+        qs = re.findall(r"<li data-choices=.*?</li>", m.group(1), re.S)
+        if not qs:
+            continue
+        ans = re.findall(r"<li>(.*?)</li>", re.search(r"<ol>(.*?)</ol>", m.group(2), re.S).group(1), re.S) if m.group(2) else []
+        for i, q in enumerate(qs):
+            a = ans[i] if i < len(ans) else ""
+            out.append((q, f'{a} <a href="#{lid}">راجع الدرس {num}</a>'))
+    return out
+
+
+def review_section(rid, group, nums, mcqs, prev_id, next_id):
+    qs = "\n".join(q for q, _ in mcqs)
+    ans = "\n".join(f"<li>{a}</li>" for _, a in mcqs)
+    nav = ""
+    if prev_id:
+        nav += f'<a class="nav-btn nav-next" href="#{prev_id}">الدرس السابق</a>\n'
+    if next_id:
+        nav += f'<a class="nav-btn nav-next" href="#{next_id}">الدرس التالي</a>\n'
+    return (f'<section class="lesson review" id="{rid}">\n<h1>مراجعة المرحلة: {group["title"]}</h1>\n'
+            f'<p>أسئلة من الدروس {min(nums)}–{max(nums)}. في كل محاولة {REVIEW_PICK} أسئلة مختلفة، '
+            f'وعند الخطأ تجد رابطًا إلى الدرس الذي جاء منه السؤال.</p>\n'
+            f'<ol class="quiz" data-pick="{REVIEW_PICK}">\n{qs}\n</ol>\n'
+            f'<details class="details">\n<summary><strong>إظهار الأجوبة</strong></summary>\n<ol>\n{ans}\n</ol>\n</details>\n'
+            f'<div class="lesson-nav">\n{nav}</div>\n</section>')
+
+
 def build(out):
     course = json.loads(read("course.json"))
     groups, lessons, seen = [], [], set()
 
+    order = [i["id"] for g in course["groups"] for i in g["lessons"]]
+    reviews = 0
     for group in course["groups"]:
-        links = []
+        links, mcqs, nums = [], [], []
         for item in group["lessons"]:
             lid, path = item["id"], f"lessons/{item['file']}"
             if lid in seen:
@@ -50,10 +86,24 @@ def build(out):
                 fail(f"{path} must end with </{opening.group(1)}>")
             lessons.append(body)
             links.append(f'<a href="#{lid}" data-id="{lid}"><span class="ck"></span>{item["nav"]}</a>')
+            if re.fullmatch(r"lesson-\d+", lid):
+                mcqs += lesson_mcqs(lid, body)
+                nums.append(int(lid.split("-")[1]))
+        if len(mcqs) >= REVIEW_PICK and not group.get("appendix"):
+            reviews += 1
+            rid = f"review-{reviews}"
+            last = group["lessons"][-1]["id"]
+            nxt = order[order.index(last) + 1] if order.index(last) + 1 < len(order) else None
+            # the last lesson's own "next" button leads to the review first
+            lessons[-1] = re.sub(r'(<div class="lesson-nav">.*<a class="nav-btn nav-next" href=")#' + re.escape(str(nxt)) + r'(">)[^<]*',
+                                 lambda m: m.group(1) + f"#{rid}" + m.group(2) + "التالي: مراجعة المرحلة", lessons[-1], count=1, flags=re.S)
+            lessons.append(review_section(rid, group, nums, mcqs, last, nxt))
+            group["lessons"].append({"id": rid, "nav": "مراجعة المرحلة"})
+            links.append(f'<a href="#{rid}" data-id="{rid}" class="sb-review"><span class="ck"></span>مراجعة المرحلة</a>')
         groups.append(f'<div class="sb-group"><h3>{group["title"]}<span class="gc"></span></h3>{"".join(links)}</div>')
 
     on_disk = {p.name for p in (ROOT / "lessons").glob("*.html")}
-    listed = {i["file"] for g in course["groups"] for i in g["lessons"]}
+    listed = {i["file"] for g in course["groups"] for i in g["lessons"] if "file" in i}
     for extra in sorted(on_disk - listed):
         print(f"build.py: warning: lessons/{extra} is not in course.json and was left out", file=sys.stderr)
 

@@ -238,6 +238,11 @@
           "nav": "ملحق: Snapshot MyTasks النهائية"
         },
         {
+          "id": "cards",
+          "file": "appendix-cards.html",
+          "nav": "ملحق: بطاقات المصطلحات"
+        },
+        {
           "id": "glossary",
           "file": "appendix-glossary.html",
           "nav": "ملحق: قاموس المصطلحات"

@@ -341,3 +341,22 @@ pre.ex-bad .copy{display:none}
 @media print{.upd-bar{display:none}}
 @media(max-width:600px){.topbar-inner{gap:8px}.brand{flex-shrink:0;overflow:visible!important}.tb-actions{gap:6px;min-width:0}.progress-mini{padding:4px 8px!important;font-size:.78rem!important;white-space:nowrap}}
 @media(max-width:370px){.progress-mini{display:none!important}}
+/* reading time in the index, practice tile, flashcards, phase review */
+.sidebar a .rt{margin-inline-start:auto;flex:none;font-size:.75rem;font-weight:500;color:var(--muted)}
+.sidebar a.sb-review{color:var(--primary)!important;font-weight:700!important}
+.practice{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;margin-top:12px;background:#fff;color:var(--primary);border-radius:14px;padding:12px 14px;text-decoration:none;min-height:44px}
+.practice b{font-size:1rem}.practice small{grid-column:1;color:var(--muted);font-size:.82rem}
+.practice span{grid-row:1/3;grid-column:2;background:var(--primary2);color:#fff;padding:9px 14px;border-radius:10px;font-weight:700;font-size:.9rem}
+.fc-stat{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px;font-size:.88rem;color:var(--muted)}
+.fc-stat span{background:var(--card,#fff);border:1px solid var(--border);border-radius:999px;padding:4px 12px}
+.fc-stat b{color:var(--text)}
+.fc-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;width:100%;min-height:200px;margin:10px 0;padding:20px 16px;border:1px solid var(--border);border-radius:16px;background:var(--card,#fff);color:var(--text);font:inherit;cursor:pointer;text-align:center;box-shadow:0 2px 10px rgba(15,61,99,.08)}
+.fc-term{font-size:1.6rem;font-weight:700;color:var(--primary)}
+.fc-term.fc-small{font-size:1.1rem}
+.fc-hint{font-size:.85rem;color:var(--muted)}
+.fc-def{font-size:1.05rem;line-height:1.8}
+.fc-card.flip{cursor:default;border-color:var(--primary)}
+a.qz-btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.review .qz-a a{display:inline-block;margin-top:6px;font-weight:700}
+body.dark .practice{background:#111a2b}
+.fc-card,.qz-opt,.qz-btn,.practice{-webkit-tap-highlight-color:transparent}

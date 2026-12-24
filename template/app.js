@@ -11,7 +11,7 @@ if(!st.ids2){const rk=o=>o&&typeof o==='object'?Object.fromEntries(Object.entrie
 {const h=location.hash.slice(1);if(/^lesson-\d+[a-z]$/.test(h)||/^lesson-\d+[a-z]-/.test(h)){const n=mid(h);if(n!==h)history.replaceState(null,'','#'+n)}}
 const lessons=$$('.main > .lesson');const ids=lessons.map(l=>l.id);
 const countable=ids.filter(i=>/^lesson-\d+[a-z]?$/.test(i));
-const title=id=>{const a=$(`.sidebar a[data-id="${id}"]`);return a?a.textContent:id};
+const title=id=>{const a=$(`.sidebar a[data-id="${id}"]`);return a?(a.dataset.t||a.textContent):id};
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),1600)};
 // prefs
 const applyPrefs=()=>{document.documentElement.style.setProperty('--fs',st.fs+'px');document.body.classList.toggle('dark',st.dark);document.body.classList.toggle('single',st.single)};
@@ -42,8 +42,9 @@ lessons.forEach(l=>{
  const h1=l.querySelector('h1');const words=l.innerText.split(/\s+/).length;
  const h2s=[...l.querySelectorAll('h2')];h2s.forEach((h,i)=>{if(!h.id)h.id=l.id+'-s'+(i+1)});
  const meta=document.createElement('div');meta.className='lesson-meta';
- meta.innerHTML=`<span>⏱ ~${Math.max(1,Math.round(words/130))} دقيقة قراءة</span><span>${h2s.length} قسمًا</span>`;
- h1.after(meta);
+ const mins=Math.max(1,Math.round(words/130));l._min=mins;
+ meta.innerHTML=`<span>⏱ ~${mins} دقيقة قراءة</span><span>${h2s.length} قسمًا</span>`;
+ if(l.id!=='cards'&&!l.classList.contains('review'))h1.after(meta);
  if(h2s.length>3){const d=document.createElement('details');d.className='ltoc';
   d.innerHTML='<summary>محتويات الدرس</summary><ol></ol>';const ol=d.querySelector('ol');
   h2s.forEach((h,i)=>{if(!h.id)h.id=l.id+'-s'+(i+1);const li=document.createElement('li');li.innerHTML=`<a href="#${h.id}"></a>`;li.firstChild.textContent=h.textContent.replace(/^\d+\.\s*/,'');ol.append(li)});
@@ -55,6 +56,10 @@ lessons.forEach(l=>{
   const nav=l.querySelector('.lesson-nav');nav?nav.before(b):l.append(b)}
 });
 // bookmarks on sections and a note per lesson, listed under "محفوظاتي" in the sidebar
+// reading time in the index and on the phase tiles
+const fmtMin=m=>m<60?`${Math.max(5,Math.round(m/5)*5)} د`:`${(Math.round(m/30)/2).toString().replace('.5','½')} س`;
+$$('.sidebar a[data-id]').forEach(a=>{const l=document.getElementById(a.dataset.id);if(!l||!l._min||!/^lesson-/.test(l.id))return;a.dataset.t=a.textContent;const t=document.createElement('small');t.className='rt';t.textContent=fmtMin(l._min);a.append(t)});
+$$('.phase').forEach(ph=>{const m=ph.dataset.ids.split(' ').reduce((s,i)=>s+(/^lesson-/.test(i)&&document.getElementById(i)?._min||0),0);if(m){const s=ph.querySelector('small');s.textContent+=(s.textContent?' · ':'')+'قراءة ≈ '+fmtMin(m)}});
 st.bm=st.bm||{};st.notes=st.notes||{};
 const clean=t=>t.replace(/^\d+\.\s*/,'').trim();
 function bmBtn(h){const b=document.createElement('button');b.type='button';b.className='bm';
@@ -237,13 +242,52 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
   bar.innerHTML='<span>نسخة جديدة من الدورة جاهزة.</span><button type="button" class="upd-go">تحديث الآن</button><button type="button" class="upd-x" aria-label="لاحقًا">✕</button>';
   bar.querySelector('.upd-go').onclick=()=>location.reload();bar.querySelector('.upd-x').onclick=()=>bar.remove();document.body.append(bar)});
 }
+// flashcards: glossary terms with spaced repetition (Leitner boxes)
+st.fc=st.fc||{};
+const FC_DAYS=[0,1,3,7,16,35],DAY=864e5,terms=Object.keys(GL);
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const fcStats=()=>{const now=Date.now();return{all:terms.length,m:terms.filter(k=>st.fc[k]?.b>=3).length,due:terms.filter(k=>st.fc[k]&&st.fc[k].due<=now).length,nw:terms.filter(k=>!st.fc[k]).length}};
+function renderPractice(){const e=$('#practice');if(!e||!terms.length)return;const s=fcStats();
+ e.innerHTML=`<a class="practice" href="#cards"><b>بطاقات المصطلحات</b><small>${s.due?s.due+' بطاقة مستحقة اليوم':s.m+' من '+s.all+' متقنة'}</small><span>تدرّب ←</span></a>`}
+const fcBox=$('#fc');
+if(fcBox&&terms.length){let q=[],i=0,ok=0,seen=0,again=new Set();
+ const stat=s=>`<p class="fc-stat"><span>مستحقة اليوم <b>${s.due}</b></span><span>جديدة <b>${s.nw}</b></span><span>متقنة <b>${s.m}</b></span></p>`;
+ const intro=()=>{const s=fcStats();
+  fcBox.innerHTML=`<div class="qz-head"><b>بطاقات المصطلحات</b><span>${s.m} من ${s.all} متقنة</span></div>
+  <p class="qz-sub">ترى المصطلح، تتذكر معناه، ثم تقلب البطاقة. ما تعرفه يعود بعد أيام، وما لا تعرفه يعود قريبًا.</p>${stat(s)}
+  <button class="qz-btn qz-main">${s.due+s.nw?'ابدأ جلسة (حتى 10 بطاقات)':'لا شيء مستحق: راجع 10 عشوائية'}</button>`;
+  fcBox.querySelector('.qz-main').onclick=start};
+ const start=()=>{const now=Date.now();q=[...shuf(terms.filter(k=>st.fc[k]&&st.fc[k].due<=now)),...shuf(terms.filter(k=>!st.fc[k]))].slice(0,10);
+  if(!q.length)q=shuf(terms).slice(0,10);i=0;ok=0;seen=q.length;again=new Set();show()};
+ const show=()=>{const k=q[i];
+  fcBox.innerHTML=`<div class="qz-head"><b>بطاقات المصطلحات</b><span>${Math.min(i+1,seen)} من ${seen}${i>=seen?' · إعادة':''}</span></div>
+  <button class="fc-card"><span class="fc-term" dir="ltr"></span><span class="fc-hint">ما معناه؟ اضغط لقلب البطاقة</span></button><div class="fc-act"></div>`;
+  fcBox.querySelector('.fc-term').textContent=k;const card=fcBox.querySelector('.fc-card');
+  card.onclick=()=>{if(card.classList.contains('flip'))return;card.classList.add('flip');
+   card.innerHTML=`<span class="fc-term fc-small" dir="ltr"></span><span class="fc-def">${GL[k]}</span>`;card.querySelector('.fc-term').textContent=k;
+   const act=fcBox.querySelector('.fc-act');act.innerHTML=`<div class="qz-row"><button class="qz-btn qz-yes">عرفتها</button><button class="qz-btn qz-no">لم أعرفها</button></div>`;
+   act.querySelector('.qz-yes').onclick=()=>grade(k,true);act.querySelector('.qz-no').onclick=()=>grade(k,false)};
+  if(fcBox.getBoundingClientRect().top<60)fcBox.scrollIntoView({block:'start',behavior:'instant'})};
+ const grade=(k,good)=>{const c=st.fc[k]||{b:0};const first=i<seen;
+  if(good){if(first){c.b=Math.min(c.b+1,FC_DAYS.length-1);ok++}}
+  else{c.b=0;if(!again.has(k)){again.add(k);q.push(k)}}
+  c.due=Date.now()+FC_DAYS[c.b]*DAY;st.fc[k]=c;save();i++;i<q.length?show():end()};
+ const end=()=>{const s=fcStats();
+  fcBox.innerHTML=`<div class="qz-head"><b>انتهت الجلسة</b></div><p class="qz-score">${ok} من ${seen}</p>
+  <p class="qz-sub">${again.size?'البطاقات التي لم تعرفها ستعود في الجلسة القادمة.':'ممتاز! ستعود هذه البطاقات بعد أيام.'}</p>${stat(s)}
+  <div class="qz-row"><button class="qz-btn qz-main">جلسة أخرى</button><a class="qz-btn qz-again" href="#glossary">القاموس كاملًا</a></div>`;
+  fcBox.querySelector('.qz-main').onclick=start;renderPractice()};
+ intro()}
+renderPractice();addEventListener('hashchange',renderPractice);
 // interactive quizzes: one question at a time, built from each lesson's <ol class="quiz">
 // - <li data-choices="A|B|C" data-answer="1"> : multiple choice, instant feedback
 // - otherwise, with answers in the next <details class="details">: think, reveal, self-mark
 // - otherwise (no answers): checklist with yes / not yet
 st.quiz=st.quiz||{};
-$$('.main > .lesson ol.quiz').forEach((ol,qi)=>{
- const l=ol.closest('.lesson');const key=l.id+(qi?'-'+qi:'');
+// a quiz's saved score is keyed by its lesson and its place in that lesson (older keys used the place on the whole page)
+if(!st.ids3){for(const k of Object.keys(st.quiz)){const m=/^(.*)-(\d+)$/.exec(k);if(m&&ids.includes(m[1])){if(!st.quiz[m[1]])st.quiz[m[1]]=st.quiz[k];delete st.quiz[k]}}st.ids3=1;save()}
+$$('.main > .lesson ol.quiz').forEach(ol=>{
+ const l=ol.closest('.lesson');const qn=[...l.querySelectorAll('ol.quiz')].indexOf(ol);const key=l.id+(qn?'-q'+qn:'');
  let det=ol.nextElementSibling;if(!(det&&det.matches('details.details')))det=null;
  const ans=det?[...det.querySelectorAll('ol > li')].map(x=>x.innerHTML):[];
  const Q=[...ol.children].map((li,i)=>({q:li.innerHTML,a:ans[i]||'',
@@ -252,13 +296,13 @@ $$('.main > .lesson ol.quiz').forEach((ol,qi)=>{
  const mode=Q.every(x=>x.ch)?'mcq':ans.length?'self':'check';
  ol.classList.add('qz-src');det?.classList.add('qz-src');
  const box=document.createElement('div');box.className='qz';ol.before(box);
- let order=[],pos=0,res={};
+ let order=[],pos=0,res={},runFull=false;const pick=+ol.dataset.pick||0;
  const dots=()=>`<div class="qz-dots">${order.map((k,i)=>`<i class="${res[k]===true?'y':res[k]===false?'n':i===pos?'c':''}"></i>`).join('')}</div>`;
  const head=()=>`<div class="qz-head"><b>${mode==='check'?'راجع نفسك':'اختبر نفسك'}</b><span>${pos+1} من ${order.length}</span></div>`+dots();
- function start(only){order=only||Q.map((_,i)=>i);pos=0;res={};show()}
+ function start(only){if(only)order=only;else{order=Q.map((_,i)=>i);if(pick&&pick<order.length){for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}order=order.slice(0,pick)}}runFull=!only;pos=0;res={};show()}
  function intro(){const last=st.quiz[key];
-  box.innerHTML=`<div class="qz-head"><b>${mode==='check'?'راجع نفسك':'اختبر نفسك'}</b><span>${Q.length} أسئلة</span></div>
-  <p class="qz-sub">${mode==='mcq'?'اختر الإجابة، وستعرف فورًا إن كانت صحيحة.':mode==='self'?'فكّر في الإجابة أولًا، ثم اكشفها وقيّم نفسك.':'أجب بصدق: هل تستطيع ذلك الآن؟'}</p>
+  box.innerHTML=`<div class="qz-head"><b>${mode==='check'?'راجع نفسك':'اختبر نفسك'}</b><span>${pick&&pick<Q.length?pick:Q.length} أسئلة</span></div>
+  <p class="qz-sub">${pick&&pick<Q.length?'في كل محاولة '+pick+' أسئلة عشوائية من '+Q.length+' سؤالًا في دروس هذه المرحلة. ':''}${mode==='mcq'?'اختر الإجابة، وستعرف فورًا إن كانت صحيحة.':mode==='self'?'فكّر في الإجابة أولًا، ثم اكشفها وقيّم نفسك.':'أجب بصدق: هل تستطيع ذلك الآن؟'}</p>
   ${last?`<p class="qz-last">آخر نتيجة: ${last.s} من ${last.t}</p>`:''}
   <button class="qz-btn qz-main">${last?'أعد الاختبار':'ابدأ'}</button>`;
   box.querySelector('.qz-main').onclick=()=>start()}
@@ -283,14 +327,14 @@ $$('.main > .lesson ol.quiz').forEach((ol,qi)=>{
    body.innerHTML=`<div class="qz-row"><button class="qz-btn qz-yes">نعم</button><button class="qz-btn qz-no">ليس بعد</button></div>`;
    body.querySelector('.qz-yes').onclick=()=>{res[k]=true;next()};body.querySelector('.qz-no').onclick=()=>{res[k]=false;next()}}
   if(box.getBoundingClientRect().top<60)box.scrollIntoView({block:'start',behavior:'instant'})}
- function end(){const miss=order.filter(k=>!res[k]);const s=order.length-miss.length,t=order.length,full=t===Q.length;
+ function end(){const miss=order.filter(k=>!res[k]);const s=order.length-miss.length,t=order.length,full=runFull;
   if(full){st.quiz[key]={s,t};save()}
   const btnDone=l.querySelector('.done-btn');const canDone=btnDone&&!st.done[l.id]&&full&&s>=Math.ceil(t*.7);
   box.innerHTML=`<div class="qz-head"><b>النتيجة</b></div>
   <p class="qz-score">${s} من ${t}</p>
   <p class="qz-sub">${miss.length===0?(mode==='check'?'أنت جاهز.':'ممتاز! أتقنت هذا الدرس.'):mode==='check'?'راجع الدروس المرتبطة بما لم تُتقنه بعد.':'راجع الأقسام المرتبطة بالأسئلة التي لم تعرفها، ثم أعدها.'}</p>
   ${miss.length?`<div class="qz-miss">${miss.map(k=>`<div>${Q[k].q}</div>`).join('')}</div>`:''}
-  <div class="qz-row">${miss.length?`<button class="qz-btn qz-main qz-retry">أعد ما لم تعرفه (${miss.length})</button>`:''}<button class="qz-btn qz-again">أعد الاختبار كاملًا</button></div>
+  <div class="qz-row">${miss.length?`<button class="qz-btn qz-main qz-retry">أعد ما لم تعرفه (${miss.length})</button>`:''}<button class="qz-btn qz-again">${pick&&pick<Q.length?'أسئلة جديدة':'أعد الاختبار كاملًا'}</button></div>
   ${canDone?`<button class="qz-btn qz-yes qz-done">علّم الدرس كمُنتهٍ</button>`:''}`;
   box.querySelector('.qz-retry')?.addEventListener('click',()=>start(miss));
   box.querySelector('.qz-again').onclick=()=>start();
