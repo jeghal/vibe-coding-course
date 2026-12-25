@@ -2,7 +2,7 @@
 <h1>الدرس الثاني والخمسون: فهرس أفلام IPTV — اختبارات آلية بالخوادم الوهمية</h1>
 
 <div class="objectives">
-<strong>المكتسبات القبلية:</strong> الدروس 39–51، والاختبارات (الدرس 31).<br><br>
+<strong>المكتسبات القبلية:</strong> الدروس 39–51، والاختبارات بـpytest (الدرس 33).<br><br>
 <strong>في نهاية الدرس ستكون قادرًا على:</strong>
 <ul>
 <li>تحويل التجارب اليدوية إلى اختبارات <code>unittest</code> تعمل بأمر واحد.</li>
@@ -19,7 +19,7 @@
 <div class="flow">git push → Tests على GitHub → خوادم وهمية → 26 اختبارًا في نحو 20 ثانية → أخضر أو أحمر</div>
 
 <h2>2. لماذا unittest؟</h2>
-<p>جاء مع Python، فلا مكتبة إضافية ولا إعداد. في الدرس 31 استعملنا <code>pytest</code>، وهو يشغّل اختبارات <code>unittest</code> أيضًا إذا فضّلته.</p>
+<p>جاء مع Python، فلا مكتبة إضافية ولا إعداد. في الدرس 33 استعملنا <code>pytest</code>، وهو يشغّل اختبارات <code>unittest</code> أيضًا إذا فضّلته.</p>
 <pre><code>python -m unittest discover -s tests -v</code></pre>
 
 <h2>3. ثلاثة أنواع</h2>

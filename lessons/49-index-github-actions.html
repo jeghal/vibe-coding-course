@@ -2,7 +2,7 @@
 <h1>الدرس التاسع والأربعون: فهرس أفلام IPTV — التحديث اليومي على GitHub Actions</h1>
 
 <div class="objectives">
-<strong>المكتسبات القبلية:</strong> الدروس 39–48، وGitHub Actions (الدرس 35).<br><br>
+<strong>المكتسبات القبلية:</strong> الدروس 39–48، ومفهوم CI/CD (الدرس 35). هذا أول Workflow نكتبه.<br><br>
 <strong>في نهاية الدرس ستكون قادرًا على:</strong>
 <ul>
 <li>تشغيل التحديث كل ليلة على خوادم GitHub، دون حاسوبك.</li>
@@ -229,7 +229,7 @@ jobs:
 <li><strong>schedule:</strong> الساعة بتوقيت UTC. GitHub قد يؤخر التشغيل المجدول في أوقات الضغط، فاختر دقيقة غير 00.</li>
 <li><strong>workflow_dispatch:</strong> زر تشغيل يدوي، مع خيار <code>demo</code>.</li>
 <li><strong>permissions: contents: read:</strong> الـWorkflow لا يستطيع الكتابة في المستودع.</li>
-<li><strong>concurrency:</strong> تشغيل واحد في مجموعة <code>iptv</code>. التشغيل الثاني ينتظر ولا يُلغى الأول.</li>
+<li><strong>concurrency:</strong> تشغيل واحد في مجموعة <code>iptv</code>، والتشغيل الجاري لا يُلغى. لكن GitHub يبقي تشغيلًا <strong>واحدًا</strong> فقط في الانتظار: إذا وصل ثالث، يُلغى المنتظر قبله. فلا تشغّل Diagnostic أثناء التحديث، وإلا قد يُلغى تحديث ينتظر.</li>
 <li><strong>persist-credentials: false:</strong> لا يبقى رمز GitHub في مجلد المشروع بعد checkout.</li>
 <li><strong>env على مستوى الـJob:</strong> في وضع demo عناوين الخوادم الوهمية، وإلا الأسرار.</li>
 <li><strong>continue-on-error</strong> لخطوة Gemini: هي مساعدة اختيارية، وفشلها لا يُفشل التحديث.</li>
@@ -349,7 +349,7 @@ If it is a provider or network problem, say so and do not change the code.</code
 <li data-choices="Secret|Variable|في الكود" data-answer="0">أين نضع XTREAM_PASS في GitHub؟</li>
 <li data-choices="0، لأنه ليس خطأ ونحاول الليلة القادمة|1، لأنه فشل|2، لأن الأسرار ناقصة" data-answer="0">الاشتراك مستعمل وقت التحديث. ما رمز الخروج؟</li>
 <li data-choices="عبر GITHUB_OUTPUT وsteps.update.outputs|عبر ملف في المستودع|عبر متغير Python مشترك" data-answer="0">كيف تعرف خطوة match أن التحديث نجح؟</li>
-<li data-choices="تشغيل واحد في كل مرة، فلا يُستعمل الاشتراك مرتين|تسريع التشغيل|إلغاء التشغيل القديم دائمًا" data-answer="0">ما فائدة concurrency: group: iptv؟</li>
+<li data-choices="تشغيل واحد في كل مرة، فلا يُستعمل الاشتراك مرتين|تسريع التشغيل|إلغاء التشغيل الجاري عند وصول جديد" data-answer="0">ما فائدة concurrency: group: iptv؟</li>
 <li data-choices="لأنه يختبر الـWorkflow كاملًا دون اشتراك ولا أسرار|لأنه أسرع من الحقيقي|لأن GitHub يتطلبه" data-answer="0">لماذا نضيف وضع demo؟</li>
 <li data-choices="كل تشغيل يبدأ بفهرس فارغ|الأسرار تظهر في السجلات|الجدولة لا تعمل" data-answer="0">ما المشكلة التي بقيت دون حل في هذا الدرس؟</li>
 </ol>
@@ -360,7 +360,7 @@ If it is a provider or network problem, say so and do not change the code.</code
 <li>Secret: مشفّر ومخفي في السجلات.</li>
 <li>0 مع تنبيه.</li>
 <li>GITHUB_OUTPUT.</li>
-<li>تشغيل واحد، والثاني ينتظر.</li>
+<li>تشغيل واحد، والجديد ينتظر. ومنتظر واحد فقط.</li>
 <li>تجربة كاملة قبل أي سر.</li>
 <li>لا ذاكرة بين التشغيلات، وهو موضوع الدرس 50.</li>
 </ol>

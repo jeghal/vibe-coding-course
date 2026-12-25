@@ -2,7 +2,7 @@
 <h1>الدرس الحادي والخمسون: فهرس أفلام IPTV — فهرس خفيف للتلفاز</h1>
 
 <div class="objectives">
-<strong>المكتسبات القبلية:</strong> الدروس 42 و46 و50، وJavaScript ‏fetch (الدرس 12).<br><br>
+<strong>المكتسبات القبلية:</strong> الدروس 42 و46 و50، وJavaScript ‏fetch (الدرس 21).<br><br>
 <strong>في نهاية الدرس ستكون قادرًا على:</strong>
 <ul>
 <li>تصدير الفهرس في ملفات JSON صغيرة مخصّصة لجهاز ضعيف.</li>
@@ -312,6 +312,7 @@ if (typeof module !== "undefined") module.exports = { loadIndex };</code></pre>
 """
 import re
 import socket
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -321,12 +322,14 @@ from catalog import DB
 PORT = 8850
 FOLDER = Path("tv")
 ALLOWED = re.compile(r"^/(manifest|top|movies-\d{1,4})\.json$")
+EXPORTING = threading.Lock()          # تلفازان في نفس اللحظة: تصدير واحد
 
 
 def refresh():
     manifest = FOLDER / "manifest.json"
-    if DB.exists() and (not manifest.exists() or DB.stat().st_mtime &gt; manifest.stat().st_mtime):
-        print(tvindex.export(FOLDER))
+    with EXPORTING:
+        if DB.exists() and (not manifest.exists() or DB.stat().st_mtime &gt; manifest.stat().st_mtime):
+            print(tvindex.export(FOLDER))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -372,6 +375,7 @@ if __name__ == "__main__":
 <li><strong>GET فقط:</strong> أي طريقة أخرى ترفض.</li>
 <li><strong>تصدير عند الحاجة:</strong> عندما يطلب التلفاز <code>manifest.json</code> والفهرس أحدث منه. لا تصدير إذا لم يتغيّر شيء.</li>
 <li><strong>فشل التصدير</strong> لا يوقف الخادم: التلفاز يأخذ آخر فهرس سليم.</li>
+<li><strong>قفل <code>EXPORTING</code>:</strong> الخادم يجيب عدة طلبات في نفس الوقت. بدون القفل، قد يبدأ تصديران معًا ويتداخلان في <code>tv.new</code>.</li>
 </ul>
 <div class="warning"><strong>0.0.0.0</strong> يعني أن أي جهاز على شبكتك يصل إليه، عكس <code>app.py</code> الذي يبقى على 127.0.0.1. الملفات بلا أسرار، لكن: شغّله في البيت فقط، لا في شبكة مقهى. وعندما يسألك جدار حماية Windows، اسمح للشبكات الخاصة (Private) فقط.</div>
 

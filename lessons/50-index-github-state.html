@@ -140,7 +140,6 @@ jobs:
       GEMINI_API: ${{ inputs.demo &amp;&amp; 'http://127.0.0.1:8820/v1beta' || 'https://generativelanguage.googleapis.com/v1beta' }}
       GEMINI_API_KEY: ${{ inputs.demo &amp;&amp; 'demo-gemini-key' || secrets.GEMINI_API_KEY }}
       GEMINI_MODELS: ${{ inputs.demo &amp;&amp; 'main-model,fallback-model' || vars.GEMINI_MODELS }}
-      GH_TOKEN: ${{ github.token }}   # رمز مؤقت لهذا التشغيل فقط، للأمر gh
     steps:
       - uses: actions/checkout@v4
         with:
@@ -160,6 +159,8 @@ jobs:
 
       - name: Load the saved state
         if: ${{ !inputs.demo }}         # وضع demo لا يلمس الحالة الحقيقية
+        env:
+          GH_TOKEN: ${{ github.token }}   # للأمر gh فقط، في هذه الخطوة وحدها
         run: |
           if out=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/state" --jq .id 2&gt;&amp;1); then
             gh release download state -p state.db.gz -D saved
@@ -193,6 +194,8 @@ jobs:
 
       - name: Save the state
         if: ${{ !cancelled() &amp;&amp; !inputs.demo &amp;&amp; steps.update.outputs.result == 'ok' }}
+        env:
+          GH_TOKEN: ${{ github.token }}   # للأمر gh فقط، في هذه الخطوة وحدها
         run: |
           python ci.py state-save
           gh release view state &gt; /dev/null 2&gt;&amp;1 ||
@@ -213,7 +216,7 @@ jobs:
 <h2>7. ما الذي تغيّر؟</h2>
 <ul>
 <li><strong>contents: write:</strong> الكتابة في Release تحتاجها. الخطوات لا تكتب في الكود، لكن الصلاحية تسمح بذلك نظريًا، لذلك لا نضيف Actions خارجية.</li>
-<li><strong>GH_TOKEN:</strong> رمز مؤقت يعطيه GitHub لهذا التشغيل فقط، وينتهي بانتهائه. ليس Secret تضيفه أنت.</li>
+<li><strong>GH_TOKEN:</strong> رمز مؤقت يعطيه GitHub لهذا التشغيل فقط، وينتهي بانتهائه. ليس Secret تضيفه أنت. ونضعه في الخطوتين اللتين تستعملان <code>gh</code> فقط: <code>match.py</code> و<code>assist.py</code> لا تحتاجانه، فلا تريانه.</li>
 <li><strong>Load the saved state:</strong> يميّز بين "لا Release بعد" (404، أول تشغيل) وأي خطأ آخر (توقف). لو اعتبرنا كل خطأ "أول تشغيل"، لبدأ من الصفر عند أول عطل في الشبكة.</li>
 <li><strong>Save the state:</strong> فقط إذا نجح التحديث، حتى لو فشلت <code>match</code> بعده: الفهرس متماسك بفضل Transactions، وحفظه يوفّر إعادة التحديث.</li>
 <li><strong>وضع demo لا يلمس الحالة:</strong> لا يحمّلها ولا يحفظها. وإلا استبدلت الأفلام الوهمية فهرسك الحقيقي.</li>
