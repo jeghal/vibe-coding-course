@@ -105,6 +105,25 @@ function flKind(t){
 function flNode(t){const s=document.createElement('span');s.className='fn '+flKind(t);s.textContent=t;return s}
 function flSym(sym){const s=document.createElement('span');s.className='fa';s.setAttribute('aria-hidden','true');
  s.dataset.s=sym;s.textContent=sym==='→'?'→':sym==='↔'?'⇄':sym==='>'?'أفضل من':sym;return s}
+// a request and its response: Client ⇄ Server as two sides with a going and a returning arrow
+// "A → Request → X → … → Response → A" (also "U → A → Request … Response → A → U")
+function flTrip(n,syms){
+ if(n.length<5||syms.some(s=>s!=='→')||n[0]!==n[n.length-1])return null;
+ const i=n.findIndex(t=>/Request/.test(t)),j=n.length-1-[...n].reverse().findIndex(t=>/Response/.test(t));
+ if(i<1||j>=n.length-1||j-i<2)return null;
+ const client=n.slice(0,i),after=n.slice(j+1).reverse(),inner=n.slice(i+1,j);
+ if(client.join('|')!==after.join('|')||inner.some(t=>flKind(t)==='msg'))return null;
+ const side=(items,syms)=>{const d=document.createElement('div');d.className='rt-side';
+  items.forEach((t,k)=>{if(k){const a=document.createElement('span');a.className='rt-v';a.setAttribute('aria-hidden','true');a.textContent=syms[k-1];d.append(a)}d.append(flNode(t))});return d};
+ const arrow=(label,dir)=>{const d=document.createElement('div');d.className='rt-a '+dir;
+  const l=document.createElement('span');l.className='fn msg';l.textContent=label;
+  const ln=document.createElement('span');ln.className='ln';ln.setAttribute('aria-hidden','true');d.append(l,ln);return d};
+ let srv=inner,ss=inner.slice(1).map(()=>'↓');
+ if(inner.length>=3&&inner[inner.length-1]===inner[inner.length-3]){srv=inner.slice(0,-1);ss=srv.slice(1).map(()=>'↓');ss[ss.length-1]='⇅'}
+ const row=document.createElement('div');row.className='fr rt';
+ const mid=document.createElement('div');mid.className='rt-mid';mid.append(arrow(n[i],'go'),arrow(n[j],'back'));
+ row.append(side(client,client.slice(1).map(()=>'⇅')),mid,side(srv,ss));
+ return row}
 function drawFlow(el){
  if(el._drawn)return;el._drawn=true;
  const tmp=el.innerHTML.replace(/&nbsp;/g,' ').replace(/<br\s*\/?>\s*↓/gi,' → ').replace(/<br\s*\/?>/gi,'\n\n');
@@ -119,6 +138,7 @@ function drawFlow(el){
    if(m&&rows.length>1){row.className='fr kv';row.append(flNode(m[1]),flSym(':'),Object.assign(document.createElement('span'),{className:'fv',textContent:m[2]}))}
    else{row.className='fr one';row.append(flNode(r.nodes[0]))}}
   else if(pairs&&r.syms[0]!=='≠'&&r.syms[0]!=='>'&&r.syms[0]!=='↔'){row.className='fr kv';const v=document.createElement('span');v.className='fv';v.textContent=r.nodes[1];row.append(flNode(r.nodes[0]),flSym(r.syms[0]),v)}
+  else if(flTrip(r.nodes,r.syms)){out.append(flTrip(r.nodes,r.syms));return}
   else{const len=r.nodes.join('').length,n=r.nodes.length,cmp=r.syms.every(s=>s!=='→');
    row.className='fr chain '+(n<=3&&(cmp?len<=40:len<=22)?'h':n<=6&&len<=60?'hv':'v');
    r.nodes.forEach((t,i)=>{if(i)row.append(flSym(r.syms[i-1]));row.append(flNode(t))})}
