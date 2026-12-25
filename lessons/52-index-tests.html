@@ -1,0 +1,554 @@
+<article class="lesson" id="lesson-52">
+<h1>الدرس الثاني والخمسون: فهرس أفلام IPTV — اختبارات آلية بالخوادم الوهمية</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> الدروس 39–51، والاختبارات (الدرس 31).<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>تحويل التجارب اليدوية إلى اختبارات <code>unittest</code> تعمل بأمر واحد.</li>
+<li>تشغيل الخوادم الوهمية من داخل الاختبار وإيقافها.</li>
+<li>عزل كل اختبار في مجلد مؤقت، فلا يلمس فهرسك ولا يتأثر بغيره.</li>
+<li>التمييز بين اختبار القواعد الصافية واختبار السلسلة كاملة.</li>
+<li>التأكد أن الاختبار يمسك الخطأ فعلًا، بإعادة خطأ قديم عمدًا.</li>
+<li>تشغيل الاختبارات على GitHub مع كل push، بلا أسرار.</li>
+</ul>
+</div>
+
+<h2>1. أين وصلنا؟</h2>
+<p>في كل درس جرّبنا يدويًا: نشغّل الخوادم الوهمية، ونكتب الأوامر، ونقارن بالجدول. هذا يكفي مرة واحدة. لكن تعديلًا في <code>groups.py</code> اليوم قد يكسر فهرس التلفاز، ولن تعيد كل تجارب 13 درسًا لتعرف.</p>
+<div class="flow">git push → Tests على GitHub → خوادم وهمية → 26 اختبارًا في نحو 20 ثانية → أخضر أو أحمر</div>
+
+<h2>2. لماذا unittest؟</h2>
+<p>جاء مع Python، فلا مكتبة إضافية ولا إعداد. في الدرس 31 استعملنا <code>pytest</code>، وهو يشغّل اختبارات <code>unittest</code> أيضًا إذا فضّلته.</p>
+<pre><code>python -m unittest discover -s tests -v</code></pre>
+
+<h2>3. ثلاثة أنواع</h2>
+<table>
+<tr><th>النوع</th><th>مثال</th><th>السرعة</th></tr>
+<tr><td>قواعد صافية</td><td><code>parse_name</code>، <code>choose</code>، <code>verdict</code>، <code>parse</code></td><td>أجزاء من الثانية</td></tr>
+<tr><td>وحدة مع خادم وهمي</td><td><code>run_update</code> مع Xtream وهمي</td><td>أقل من ثانية</td></tr>
+<tr><td>السلسلة كما يشغّلها المستخدم</td><td><code>sync.py</code> ثم <code>match.py</code> ثم <code>assist.py</code></td><td>ثوانٍ</td></tr>
+</table>
+<p>اكتب الكثير من الأول، لأنه سريع ويحدد الخطأ بدقة. والقليل من الثالث، لأنه يمسك ما لا تراه الأجزاء وحدها.</p>
+
+<h2>4. helpers.py: الأساس المشترك</h2>
+<pre><code>"""أدوات مشتركة: مجلد عمل مؤقت لكل اختبار، وتشغيل الخوادم الوهمية وإيقافها."""
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+PROJECT = Path(__file__).resolve().parent.parent
+
+# قبل أي import من المشروع: بعض الوحدات تقرأ العناوين عند تحميلها
+os.environ.update({
+    "XTREAM_URL": "http://127.0.0.1:8800", "XTREAM_USER": "demo", "XTREAM_PASS": "demo123",
+    "TMDB_API": "http://127.0.0.1:8810/3", "TMDB_TOKEN": "demo-token",
+    "GEMINI_API": "http://127.0.0.1:8820/v1beta", "GEMINI_API_KEY": "demo-gemini-key",
+    "GEMINI_MODELS": "main-model,fallback-model",
+    "GITHUB_API": "http://127.0.0.1:8830", "GITHUB_TOKEN": "demo-gh-token",
+})
+sys.path.insert(0, str(PROJECT))
+
+PORTS = {"fake_xtream.py": 8800, "fake_tmdb.py": 8810, "fake_gemini.py": 8820,
+         "fake_github.py": 8830, "tvshare.py": 8850}
+
+
+def port_open(port):
+    with socket.socket() as s:
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+class ProjectTest(unittest.TestCase):
+    """كل اختبار في مجلد فارغ: لا يلمس فهرسك الحقيقي، ولا يتأثر باختبار قبله."""
+
+    def setUp(self):
+        self.servers = {}
+        self.old_cwd = os.getcwd()
+        self.tmp = tempfile.mkdtemp(prefix="index-test-")
+        os.chdir(self.tmp)
+        shutil.copy(PROJECT / "corrections.json", self.tmp)
+
+    def tearDown(self):
+        for name in list(self.servers):
+            self.stop(name)
+        os.chdir(self.old_cwd)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def start(self, name, **env):
+        self.stop(name)
+        port = PORTS[name]
+        if port_open(port):
+            self.fail(f"Port {port} is already in use: stop the server running there")
+        self.servers[name] = subprocess.Popen(
+            [sys.executable, str(PROJECT / name)], cwd=self.tmp, env={**os.environ, **env},
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(100):
+            if port_open(port):
+                return
+            time.sleep(0.05)
+        self.fail(f"{name} did not start")
+
+    def stop(self, name):
+        proc = self.servers.pop(name, None)
+        if proc:
+            proc.terminate()
+            proc.wait(5)
+
+    def run_script(self, name, *args, **env):
+        """يشغّل سكربتًا من المشروع داخل مجلد الاختبار، كما يشغّله المستخدم."""
+        done = subprocess.run([sys.executable, str(PROJECT / name), *args], cwd=self.tmp,
+                              env={**os.environ, **env}, capture_output=True, text=True, timeout=60)
+        return done.returncode, done.stdout + done.stderr</code></pre>
+<ul>
+<li><strong>المتغيرات قبل أي import:</strong> <code>tmdb.py</code> و<code>gemini.py</code> تقرأ العناوين عند تحميلها. لو جاءت بعد الـimport، لاتصلت الاختبارات بالخدمات الحقيقية.</li>
+<li><strong>مجلد مؤقت لكل اختبار:</strong> المشروع يكتب <code>catalog.db</code> في المجلد الحالي، فكل اختبار يبدأ فارغًا، ويُحذف مجلده بعده.</li>
+<li><strong><code>start</code>:</strong> يشغّل الخادم الوهمي بمتغيراته، مثل <code>FAKE_MODE="next"</code>، وينتظر حتى يفتح المنفذ. ويرفض إذا كان المنفذ مستعملًا: خادم نسيته مفتوحًا قد يعطي نتائج خاطئة.</li>
+<li><strong><code>run_script</code>:</strong> يشغّل السكربت كما يشغّله المستخدم، ويعيد رمز الخروج والنص المطبوع.</li>
+</ul>
+
+<h2>5. test_rules.py: القواعد</h2>
+<pre><code>"""القواعد الصافية: بلا شبكة ولا ملفات. سريعة جدًا."""
+import json
+import unittest
+
+import helpers  # noqa: F401  (يضبط المسارات والمتغيرات أولًا)
+from evidence import verdict
+from gemini import GeminiError, parse
+from groups import parse_name
+from search import normalize
+from tmdb import choose
+
+
+class Names(unittest.TestCase):
+    def test_parse_name(self):
+        self.assertEqual(parse_name("|FR| Le Grand Voyage (2004) FHD"), ("Le Grand Voyage", "2004", "FR", "FHD"))
+        self.assertEqual(parse_name("|EN| Blade Runner 2049 (2017)")[:2], ("Blade Runner 2049", "2017"))
+        self.assertEqual(parse_name("|EN| 1917")[:2], ("1917", ""))
+
+    def test_normalize_arabic(self):
+        self.assertEqual(normalize("أميلي"), normalize("اميلي"))
+        self.assertEqual(normalize("الرسالة"), normalize("الرساله"))
+
+
+class Choose(unittest.TestCase):
+    A = {"id": 1, "title": "Amélie", "release_date": "2001-04-25"}
+    B = {"id": 2, "title": "Amélie", "release_date": "2001-09-01"}
+
+    def test_one_clear_result(self):
+        self.assertEqual(choose([self.A], "Amélie", "2001")[0]["id"], 1)
+
+    def test_two_candidates_means_no_guess(self):
+        self.assertIsNone(choose([self.A, self.B], "Amélie", "2001")[0])
+
+    def test_year_must_agree(self):
+        self.assertIsNone(choose([self.A], "Amélie", "2004")[0])
+
+
+class Evidence(unittest.TestCase):
+    def test_verdicts(self):
+        self.assertEqual(verdict(1004, 1004, None, None), "confirmed")
+        self.assertEqual(verdict(1004, 2222, None, None), "conflict")
+        self.assertEqual(verdict(1004, None, 122, 120), "consistent")
+        self.assertEqual(verdict(1004, None, 90, 120), "conflict")
+        self.assertEqual(verdict(1004, None, None, None), "unknown")
+
+
+def answer(items):
+    return {"candidates": [{"content": {"parts": [{"text": json.dumps(items)}]}}]}
+
+
+class GeminiParse(unittest.TestCase):
+    def test_keeps_only_valid_items(self):
+        hints = parse(answer([
+            {"i": 0, "title": "Amélie", "year": "2001"},
+            {"i": "1", "title": "Wrong type for i"},
+            {"i": 2, "title": 42},
+            {"i": 3, "title": "Too old", "year": "1850"},
+            {"i": 9, "title": "Out of range"},
+        ]), 4)
+        self.assertEqual(hints, [("Amélie", "2001"), None, None, None])
+
+    def test_not_a_list(self):
+        self.assertEqual(parse(answer({"i": 0, "title": "x"}), 2), [None, None])
+
+    def test_unreadable(self):
+        with self.assertRaises(GeminiError):
+            parse({"error": "nothing"}, 1)</code></pre>
+<p>كل قاعدة شرحناها في درس أصبحت سطرًا: "مرشحان = لا تخمين" (الدرس 46)، و"السنة يجب أن تتفق"، و"كل ما لا يطابق الشكل يُهمل" (الدرس 48).</p>
+
+<h2>6. test_update.py: التحديث والحمايات</h2>
+<pre><code>"""التحديث مع Xtream وهمي: الفرق، والحمايات."""
+import sqlite3
+
+from helpers import ProjectTest
+
+from catalog import UpdateRefused
+from lock import LockBusy, UpdateLock
+from updater import SubscriptionBusy, run_update
+from xtream import XtreamError
+
+
+def count():
+    return sqlite3.connect("catalog.db").execute("SELECT COUNT(*) FROM movies").fetchone()[0]
+
+
+class Update(ProjectTest):
+    def test_first_update_then_differences(self):
+        self.start("fake_xtream.py")
+        self.assertIn("+15 new", run_update())
+        self.start("fake_xtream.py", FAKE_MODE="next")
+        self.assertIn("+1 new, 1 renamed, -1 removed", run_update())
+
+    def test_empty_list_is_refused_and_index_kept(self):
+        self.start("fake_xtream.py")
+        run_update()
+        self.start("fake_xtream.py", FAKE_MODE="empty")
+        with self.assertRaises(UpdateRefused):
+            run_update()
+        self.assertEqual(count(), 15)
+
+    def test_subscription_in_use(self):
+        self.start("fake_xtream.py", FAKE_ACTIVE="1")
+        with self.assertRaises(SubscriptionBusy):
+            run_update()
+
+    def test_wrong_password(self):
+        self.start("fake_xtream.py")
+        code, out = self.run_script("sync.py", XTREAM_PASS="bad")
+        self.assertNotEqual(code, 0)
+        self.assertNotIn("bad", out.replace("Wrong username or password", ""))   # لا تُطبع كلمة المرور
+
+    def test_server_down(self):
+        with self.assertRaises(XtreamError):
+            run_update()
+
+    def test_lock(self):
+        self.start("fake_xtream.py")
+        with UpdateLock():
+            with self.assertRaises(LockBusy):
+                run_update()</code></pre>
+<p>اختبار كلمة المرور الخاطئة يتحقق أيضًا أن كلمة المرور لا تُطبع في الرسالة. القاعدة من الدرس 39 صارت تُفحص تلقائيًا.</p>
+
+<h2>7. test_linking.py: الربط وGemini</h2>
+<pre><code>"""الربط بـTMDB واقتراحات Gemini، كما يشغّلها المستخدم."""
+import sqlite3
+
+from helpers import ProjectTest
+
+
+class Linking(ProjectTest):
+    def setUp(self):
+        super().setUp()
+        self.start("fake_xtream.py")
+        self.start("fake_tmdb.py")
+        self.run_script("sync.py")
+
+    def test_match_then_gemini(self):
+        code, out = self.run_script("match.py")
+        self.assertEqual(code, 0, out)
+        self.assertIn("5 linked", out)
+        self.start("fake_gemini.py", FAKE_BUSY_MODEL="main-model")
+        code, out = self.run_script("assist.py")
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 linked, 1 no_answer, 2 rejected, 1 suggested", out)
+        self.assertIn("requests today: 2 / 20", out)           # المشغول + البديل
+        results = dict(sqlite3.connect("catalog.db").execute("SELECT group_key, result FROM ai_hints"))
+        self.assertEqual(results["اميلي بولان|2001"], "linked")
+        injected = [k for k in results if k.startswith("ignore the rules")]
+        self.assertEqual(results[injected[0]], "rejected")     # نص داخل الاسم لا يمر
+        code, out = self.run_script("find.py", "أميلي")
+        self.assertIn("[TMDB 1004]", out)
+
+    def test_gemini_guards(self):
+        self.run_script("match.py")
+        code, out = self.run_script("assist.py")                # Gemini متوقف
+        self.assertEqual(code, 1)
+        self.assertIn("Cannot reach Gemini", out)
+        self.start("fake_gemini.py", FAKE_BUSY_MODEL="main-model")
+        code, out = self.run_script("assist.py", GEMINI_MODELS="main-model")
+        self.assertIn("All models are busy", out)
+        code, out = self.run_script("assist.py", GEMINI_API_KEY="wrong")
+        self.assertIn("Gemini error 403", out)</code></pre>
+<p>العنوان الذي يحاول التلاعب بالنموذج ("Ignore the rules…") يجب أن ينتهي <code>rejected</code>. لو غيّر أحد <code>verify</code> يومًا وأضعف الحماية، يصبح الاختبار أحمر.</p>
+
+<h2>8. test_state.py: الحالة والنسخ من GitHub</h2>
+<pre><code>"""الحالة بين التشغيلات، ونسخ الحاسوب من GitHub."""
+import gzip
+import json
+import shutil
+import sqlite3
+from pathlib import Path
+
+from helpers import ProjectTest
+
+
+class State(ProjectTest):
+    def setUp(self):
+        super().setUp()
+        self.start("fake_xtream.py")
+        self.run_script("sync.py")
+
+    def publish(self, run_id):
+        """تشغيل GitHub: يحفظ الحالة ويضعها في release/."""
+        code, out = self.run_script("ci.py", "state-save", GITHUB_RUN_ID=run_id)
+        self.assertEqual(code, 0, out)
+        Path("release").mkdir(exist_ok=True)
+        for name in ("state.db.gz", "state.json"):
+            shutil.copy(Path("out") / name, Path("release") / name)
+        shutil.copy("out/state.db.gz", f"state-{run_id}.db.gz")
+        shutil.copy("out/state.json", f"state-{run_id}.json")
+
+    def test_damaged_state_keeps_the_index(self):
+        Path("bad.gz").write_bytes(gzip.compress(b"not a database"))
+        code, out = self.run_script("ci.py", "state-load", "bad.gz")
+        self.assertEqual(code, 1)
+        self.assertEqual(sqlite3.connect("catalog.db").execute("SELECT COUNT(*) FROM movies").fetchone()[0], 15)
+
+    def test_save_then_load(self):
+        self.publish("1")
+        Path("catalog.db").unlink()
+        code, out = self.run_script("ci.py", "state-load", "release/state.db.gz")
+        self.assertIn("State loaded: 15 movies", out)
+
+    def test_pull_guards(self):
+        self.publish("1")
+        self.publish("2")
+        self.start("fake_github.py")
+        Path("settings.json").write_text('{"source": "github", "github_repo": "me/index"}')
+        Path("catalog.db").unlink()
+
+        self.assertIn("Updated from GitHub: 15 movies", self.run_script("pull.py")[1])   # والرمز لم يذهب لخادم التحميل
+        self.assertIn("Already up to date", self.run_script("pull.py")[1])
+        shutil.copy("state-1.db.gz", "release/state.db.gz")
+        shutil.copy("state-1.json", "release/state.json")
+        self.assertIn("older than", self.run_script("pull.py")[1])
+
+        Path("state_applied.json").unlink()
+        shutil.copy("state-2.json", "release/state.json")                  # بصمة 2 وملف 1
+        self.assertIn("checksum does not match", self.run_script("pull.py")[1])
+        self.assertIn("refused the token", self.run_script("pull.py", GITHUB_TOKEN="bad")[1])
+
+    def test_state_json(self):
+        self.publish("7")
+        info = json.loads(Path("release/state.json").read_text())
+        self.assertEqual((info["run_id"], info["movies"]), ("7", 15))</code></pre>
+<p>GitHub الوهمي يرفض أي تحميل يحمل الرمز، فنجاح <code>pull</code> يثبت أن الرمز لم يذهب إلى خادم التحميل.</p>
+
+<h2>9. test_tv.py: العقد والخادم المنزلي</h2>
+<pre><code>"""فهرس التلفاز: العقد، والخادم المنزلي."""
+import json
+import shutil
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from helpers import ProjectTest
+
+import check_tv
+import tvindex
+
+
+class TvIndex(ProjectTest):
+    def setUp(self):
+        super().setUp()
+        self.start("fake_xtream.py")
+        self.start("fake_tmdb.py")
+        self.start("fake_gemini.py")
+        self.run_script("sync.py")
+        self.run_script("match.py")
+        self.run_script("assist.py")         # بعد الربط والاقتراحات: 15 نسخة تصبح 10 أعمال، كما في الدرس 51
+
+    def test_export_respects_the_contract(self):
+        self.assertIn("10 works", tvindex.export("tv"))
+        self.assertIn("OK: format 1, 10 works, 15 versions", check_tv.check("tv"))
+
+    def test_small_parts(self):
+        tvindex.export("tv", part_bytes=700)
+        manifest = json.loads(Path("tv/manifest.json").read_text())
+        self.assertGreater(len(manifest["parts"]), 1)
+        check_tv.check("tv")
+
+    def test_empty_index_is_not_exported(self):
+        tvindex.export("tv")
+        Path("catalog.db").unlink()
+        with self.assertRaises(RuntimeError):
+            tvindex.export("tv")
+        check_tv.check("tv")                                            # القديم باقٍ وسليم
+
+    def break_and_check(self, change):
+        tvindex.export("tv")
+        shutil.copytree("tv", "broken")
+        m = json.loads(Path("broken/manifest.json").read_text())
+        change(m)
+        Path("broken/manifest.json").write_text(json.dumps(m, ensure_ascii=False))
+        return check_tv.check("broken")
+
+    def test_contract_breaks(self):
+        with self.assertRaisesRegex(ValueError, "Unknown format"):
+            self.break_and_check(lambda m: m.update(format=2))
+        shutil.rmtree("broken")
+        with self.assertRaisesRegex(ValueError, "Missing required"):
+            self.break_and_check(lambda m: m["fields"].remove("title"))
+        shutil.rmtree("broken")
+        with self.assertRaisesRegex(ValueError, "://"):
+            self.break_and_check(lambda m: m.update(note="http://provider/movie/u/p/1.mkv"))
+
+    def test_share_serves_only_index_files(self):
+        self.start("tvshare.py")
+        base = "http://127.0.0.1:8850"
+        with urllib.request.urlopen(base + "/manifest.json") as r:
+            self.assertEqual(json.load(r)["works"], 10)
+        for path in ("/catalog.db", "/settings.json", "/corrections.json", "/tv/manifest.json"):
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(base + path)
+            self.assertEqual(e.exception.code, 404, path)</code></pre>
+
+<h2>10. الاختبار وجد خطأ في الدرس 51</h2>
+<p>في أول تشغيل، فشل <code>test_export_respects_the_contract</code>: ‏11 عملًا بدل 10. السبب لم يكن في الكود، بل في الدرس 51 نفسه: أوامره كانت <code>sync</code> ثم <code>match</code> فقط، لكن النتيجة المكتوبة (10 أعمال، و"أميلي" بأربع نسخ) تحتاج <code>assist.py</code> أيضًا. النسخة العربية ربطها اقتراح Gemini.</p>
+<p>صحّحنا الدرس 51. هذا ما تفعله الاختبارات: كل رقم كتبناه في جدول صار شيئًا يُفحص، لا شيئًا نثق فيه.</p>
+
+<h2>11. هل يمسك الاختبار الخطأ فعلًا؟</h2>
+<p>اختبار لا يفشل أبدًا قد لا يختبر شيئًا. أعدنا خطأين قديمين عمدًا في نسخة من المشروع:</p>
+<table>
+<tr><th>الخطأ المُعاد</th><th>ما فشل</th></tr>
+<tr><td><code>state_load</code> يكتب في الفهرس قبل الفحص (الدرس 50)</td><td><code>test_damaged_state_keeps_the_index</code></td></tr>
+<tr><td>رابط تشغيل بكلمة المرور داخل فهرس التلفاز</td><td>ثلاثة اختبارات: <code>contains '://'</code></td></tr>
+</table>
+<p>ثم أرجعنا الكود الصحيح، فعادت كلها خضراء. هذه الطريقة اسمها Mutation Testing: غيّر الكود عمدًا، وتأكد أن اختبارًا يلاحظ.</p>
+
+<h2>12. tests.yml على GitHub</h2>
+<pre><code>name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: Check the TV reader syntax
+        run: node --check tv-reader.js
+      - name: Run the tests (fake servers only, no secrets)
+        run: python -m unittest discover -s tests -v</code></pre>
+<ul>
+<li><strong>بلا أسرار:</strong> كل شيء وهمي. يعمل حتى على Pull Request من نسخة (Fork)، لأنه لا يحتاج شيئًا محميًا.</li>
+<li><strong>لا مجموعة <code>concurrency</code>:</strong> لا يستعمل الاشتراك، فلا يزاحم التحديث الليلي.</li>
+<li><strong><code>node --check</code>:</strong> قارئ التلفاز على الأقل خالٍ من أخطاء الكتابة.</li>
+</ul>
+<div class="success"><strong>النتيجة محليًا:</strong> 26 اختبارًا، كلها خضراء، في نحو 20 ثانية. وactionlint بلا ملاحظات على الـWorkflows الثلاثة.</div>
+
+<h2>13. Debugging: أخطاء شائعة</h2>
+<ul>
+<li><strong>Port 8800 is already in use:</strong> خادم وهمي ما زال يعمل من تجربة يدوية. أغلق نافذته.</li>
+<li><strong>اختبار ينجح وحده ويفشل مع الباقي:</strong> اختبار يترك أثرًا، مثل ملف خارج المجلد المؤقت أو متغير بيئة. ابحث عن مسار مطلق.</li>
+<li><strong>اختبار بطيء يتصل بالإنترنت:</strong> متغير ناقص في <code>helpers.py</code>، فاستعمل البرنامج عنوانًا حقيقيًا. أضفه هناك.</li>
+<li><strong>No module named helpers:</strong> شغّل بـ<code>discover -s tests</code>، لا <code>python -m unittest tests.test_tv</code>.</li>
+<li><strong>اختبار يفشل بعد تغيير مقصود:</strong> عدّل الاختبار <strong>في نفس الـcommit</strong>، واكتب لماذا تغيّر الرقم.</li>
+</ul>
+
+<h2>14. Prompt جيد لهذا الدرس</h2>
+<pre><code>Here are my tests and the module evidence.py.
+Change evidence.py in 5 small ways that a careless edit could make
+(a wrong comparison, a swapped value, a missing case).
+For each change, tell me if a test would fail. If none would, write the missing test.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>هذه اختباراتي ووحدة evidence.py.<br>غيّر evidence.py بخمس طرق صغيرة قد يُحدثها تعديل متسرّع<br>(مقارنة خاطئة، قيمة مبدّلة، حالة ناقصة).<br>لكل تغيير، أخبرني هل سيفشل اختبار. إذا لم يفشل أي واحد، اكتب الاختبار الناقص.</p></div></details>
+
+<h2>15. Prompt قبل أي تعديل كبير</h2>
+<pre><code>Before you change groups.py, run: python -m unittest discover -s tests
+After your change, run it again and show me both results.
+Do not edit any test to make it pass unless I agree.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>قبل أن تغيّر groups.py، شغّل: python -m unittest discover -s tests<br>بعد التغيير، شغّلها مرة أخرى وأرني النتيجتين.<br>لا تعدّل أي اختبار ليجعله ينجح إلا إذا وافقت.</p></div></details>
+<div class="warning">السطر الأخير مهم: أسهل طريقة يجعل بها AI اختبارًا أخضر هي تغيير الاختبار نفسه.</div>
+
+<h2>16. تمرين</h2>
+<div class="exercise">
+<p>أعد خطأ الجدولة من الدرس 50: اجعل <code>check_github</code> تعيد <code>None</code> عند "Already up to date". اكتب اختبارًا في <code>test_rules.py</code> يفشل بسببه، باستبدال <code>scheduler.pull</code> بدالة وهمية، ثم أرجع الكود الصحيح.</p>
+</div>
+
+<h2>17. تمرين ثانٍ</h2>
+<div class="exercise">
+<p>أضف اختبارًا لـ<code>corrections.json</code>: قرار <code>"le grand voyage|1971": 0</code> يجب أن يبقى "ليس على TMDB" بعد <code>match.py</code>، حتى لو وجد البحث نتيجة.</p>
+</div>
+
+<h2>18. اختبار ذاتي</h2>
+<ol class="quiz">
+<li data-choices="لأن بعض الوحدات تقرأ العناوين عند تحميلها|لأن unittest يتطلب ذلك|لتسريع الاختبارات" data-answer="0">لماذا تُضبط المتغيرات في helpers.py قبل أي import؟</li>
+<li data-choices="فلا يلمس فهرسك ولا يتأثر باختبار قبله|لأن GitHub يتطلبه|لتوفير المساحة" data-answer="0">لماذا مجلد مؤقت لكل اختبار؟</li>
+<li data-choices="أعد خطأ قديمًا عمدًا وتأكد أن اختبارًا يفشل|اقرأ الاختبار مرتين|اجعل كل الاختبارات تنجح" data-answer="0">كيف تتأكد أن الاختبار يمسك الخطأ فعلًا؟</li>
+<li data-choices="لا، لأن كل شيء وهمي|نعم، كل الأسرار|سر Xtream فقط" data-answer="0">هل يحتاج tests.yml أسرارًا؟</li>
+<li data-choices="صحّحنا الدرس، فالرقم المكتوب كان يحتاج خطوة ناقصة|غيّرنا الاختبار إلى 11|حذفنا الاختبار" data-answer="0">فشل اختبار التلفاز بـ11 بدل 10. ماذا فعلنا؟</li>
+<li data-choices="لا يعدّل اختبارًا ليجعله ينجح دون موافقتك|يكتب اختبارات أكثر|يحذف الاختبارات البطيئة" data-answer="0">ماذا تطلب من AI قبل تعديل كبير؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>العناوين تُقرأ عند التحميل.</li>
+<li>عزل كامل.</li>
+<li>Mutation Testing.</li>
+<li>لا.</li>
+<li>بحثنا عن السبب: كان في الدرس، لا في الكود.</li>
+<li>الاختبارات تحمي الكود، فلا تُعدَّل لإسكاتها.</li>
+</ol>
+</details>
+
+<h2>19. مهمة المشروع</h2>
+<div class="exercise">
+<p>أضف مجلد <code>tests/</code> و<code>.github/workflows/tests.yml</code>، ثم:</p>
+<ul>
+<li>شغّل الاختبارات محليًا: 26 أخضر.</li>
+<li>أعد أحد الخطأين في القسم 11، وتأكد أن اختبارًا يفشل، ثم أرجعه.</li>
+<li>ارفع إلى GitHub، وتأكد أن Tests خضراء في تبويب Actions.</li>
+<li>من الآن: لا تدمج أي تعديل والاختبارات حمراء.</li>
+</ul>
+<pre><code>git add .
+git commit -m "Automated tests with the fake servers"
+git push</code></pre>
+</div>
+
+<h2>20. ماذا بنيت في هذا المسار؟</h2>
+<table>
+<tr><th>الدروس</th><th>الجزء</th></tr>
+<tr><td>39–40</td><td>عميل Xtream، وفهرس SQLite بالفرق والحمايات</td></tr>
+<tr><td>41–43</td><td>بحث FTS5 بالعربية، وتجميع النسخ، وتطبيق محلي</td></tr>
+<tr><td>44–45</td><td>خزنة الأسرار، والجدولة، والتشغيل بـVLC</td></tr>
+<tr><td>46–48</td><td>الربط بـTMDB، والأدلة والتقرير، وGemini بضوابط</td></tr>
+<tr><td>49–50</td><td>تحديث ليلي على GitHub، وذاكرة بين التشغيلات</td></tr>
+<tr><td>51–52</td><td>فهرس التلفاز بعقد ثابت، واختبارات آلية</td></tr>
+</table>
+<p>والقواعد نفسها تكرّرت في كل درس: الأسرار خارج الكود، ولا شيء يُطبّق دون تحقق، والوهمي قبل الحقيقي، وكل خطوة يمكن الرجوع عنها.</p>
+<div class="note">مع اشتراك حقيقي: اقرأ شروطه، واستعمله لما يسمح به فقط. كل ما في هذا المسار يعمل بالخوادم الوهمية، والانتقال إلى الحقيقي قرارك ومسؤوليتك.</div>
+
+<h2>21. خلاصة الدرس</h2>
+<div class="summary">
+<strong>unittest</strong> → بلا مكتبات، وأمر واحد.<br>
+<strong>helpers.py</strong> → متغيرات وهمية قبل الـimport، ومجلد مؤقت، وخوادم تُشغّل وتُوقف.<br>
+<strong>ثلاثة أنواع</strong> → قواعد كثيرة، وسلسلة قليلة.<br>
+<strong>Mutation Testing</strong> → أعد خطأ قديمًا، ويجب أن يفشل اختبار.<br>
+<strong>tests.yml</strong> → مع كل push، بلا أسرار.<br>
+<strong>قاعدة Vibe Coding:</strong> الاختبارات هي ما يجعل AI آمنًا على مشروع كبير: اطلب منه تشغيلها قبل وبعد كل تعديل، ولا تقبل أن يغيّرها ليسكتها.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-51">الدرس السابق: فهرس خفيف للتلفاز</a>
+<a class="nav-btn nav-next" href="#reference-snapshot">التالي: الملاحق</a>
+</div>
+</article>

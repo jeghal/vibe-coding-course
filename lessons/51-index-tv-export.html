@@ -378,11 +378,12 @@ if __name__ == "__main__":
 <h2>12. جرّب</h2>
 <pre><code>python sync.py
 python match.py
+python assist.py
 python tvindex.py
 python check_tv.py</code></pre>
 <pre><code>TV index: 10 works in 1 part(s)
 OK: format 1, 10 works, 15 versions, 1 part(s)</code></pre>
-<p>15 نسخة أصبحت 10 أعمال. "أميلي" عمل واحد بأربع نسخ: AR وEN/HD وFR وFR/4K. جرّب أجزاء صغيرة لترى التقسيم:</p>
+<p>15 نسخة أصبحت 10 أعمال. "أميلي" عمل واحد بأربع نسخ: AR وEN/HD وFR وFR/4K. النسخة العربية "أميلي بولان" ربطها اقتراح Gemini في الدرس 48: بدون <code>assist.py</code> تكون 11 عملًا. جرّب أجزاء صغيرة لترى التقسيم:</p>
 <pre><code>python -c "import tvindex; print(tvindex.export('tv', part_bytes=700))"</code></pre>
 <p>ثم شغّل <code>python tvshare.py</code>، وافتح الرابط الذي يطبعه من هاتفك على نفس الشبكة. وبعد <code>sync.py</code> جديد، الطلب التالي يُصدّر فهرسًا جديدًا تلقائيًا.</p>
 <div class="success">قرأنا الفهرس بـ<code>tv-reader.js</code> عبر <code>tvshare.py</code>: عشرة أعمال، والقائمة الجاهزة، و"أميلي" بنسخها الأربع.</div>
@@ -469,6 +470,6 @@ git commit -m "Light TV index with a format contract"</code></pre>
 
 <div class="lesson-nav">
 <a class="nav-btn nav-next" href="#lesson-50">الدرس السابق: ذاكرة بين التشغيلات</a>
-<span class="nav-btn nav-disabled">الدرس 52 قريبًا</span>
+<a class="nav-btn nav-next" href="#lesson-52">الدرس التالي: اختبارات آلية</a>
 </div>
 </article>
