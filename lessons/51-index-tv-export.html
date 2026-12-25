@@ -1,0 +1,474 @@
+<article class="lesson" id="lesson-51">
+<h1>الدرس الحادي والخمسون: فهرس أفلام IPTV — فهرس خفيف للتلفاز</h1>
+
+<div class="objectives">
+<strong>المكتسبات القبلية:</strong> الدروس 42 و46 و50، وJavaScript ‏fetch (الدرس 12).<br><br>
+<strong>في نهاية الدرس ستكون قادرًا على:</strong>
+<ul>
+<li>تصدير الفهرس في ملفات JSON صغيرة مخصّصة لجهاز ضعيف.</li>
+<li>تقليل الحجم بالمصفوفات بدل الكائنات، وفهم دور الضغط.</li>
+<li>تقسيم البيانات إلى أجزاء، وتحضير قوائم جاهزة للشاشة الأولى.</li>
+<li>كتابة عقد صيغة (Format Contract) يتطوّر دون أن يكسر التطبيقات القديمة.</li>
+<li>نشر ملفات على الشبكة المنزلية بأمان: مجلد واحد، قراءة فقط.</li>
+<li>كتابة فاحص يقرأ الملفات كما يقرؤها التلفاز، ويرفض كل خرق للعقد.</li>
+</ul>
+</div>
+
+<h2>1. لماذا فهرس آخر؟</h2>
+<p>تطبيق التلفاز لا يستطيع فتح SQLite، ولا يجب أن يتصل بالمزوّد ليجلب آلاف الأسماء كل مرة. يحتاج شيئًا بسيطًا: ملفات JSON صغيرة، فيها كل عمل مرة واحدة، مجمّعًا ومربوطًا ومترجمًا كما في الدروس السابقة.</p>
+<div class="flow">catalog.db → tvindex.py → tv/manifest.json + top.json + movies-N.json → tvshare.py → التلفاز</div>
+<div class="note">لا نكتب تطبيق التلفاز في هذا الدرس. نكتب ما يحتاجه: الملفات، والعقد، وقارئًا جاهزًا تضعه في تطبيقك.</div>
+
+<h2>2. ما يدخل وما لا يدخل</h2>
+<table>
+<tr><th>يدخل</th><th>لا يدخل أبدًا</th></tr>
+<tr><td>العنوان، السنة، الملصق، التقييم، رقم TMDB، الأسماء الأخرى</td><td>رابط المزوّد، اسم المستخدم، كلمة المرور</td></tr>
+<tr><td>النسخ: رقم المزوّد، اللغة، الجودة</td><td>روابط التشغيل</td></tr>
+</table>
+<p>التلفاز يبني رابط التشغيل بنفسه، من رقم النسخة وحساب محفوظ عنده، كما فعلنا في <code>playback.py</code>. هكذا ملفات الفهرس لا تحمل سرًا، ويمكن نقلها وفحصها ونشرها على الشبكة المنزلية دون خوف.</p>
+
+<h2>3. المصفوفات بدل الكائنات</h2>
+<p>كائن يكرّر أسماء الحقول في كل عمل:</p>
+<pre><code>{"title":"أميلي","year":"2001","vote":7.9,"versions":[{"id":114,"lang":"AR","quality":""}]}</code></pre>
+<p>مصفوفة تكتبها مرة واحدة في <code>fields</code>:</p>
+<pre><code>["أميلي","2001",7.9,[[114,"AR",""]]]</code></pre>
+<p>قسنا على كتالوج وهمي من 12,000 عمل (نحو 20,000 نسخة):</p>
+<table>
+<tr><th>الشكل</th><th>الحجم</th></tr>
+<tr><td>كائنات بمسافات</td><td>4.3 MB</td></tr>
+<tr><td>كائنات مضغوطة المسافات</td><td>3.2 MB</td></tr>
+<tr><td>مصفوفات</td><td>1.6 MB</td></tr>
+<tr><td>مصفوفات + gzip</td><td>0.24 MB</td></tr>
+</table>
+<p>gzip يضغط أكثر بكثير، لكن ليس كل متصفح تلفاز يفك ملفًا مضغوطًا بنفسه. نكتب JSON عاديًا، ويمكن للخادم أن يضغطه أثناء النقل إذا أردت لاحقًا. المصفوفات وحدها قسمت الحجم على اثنين، دون أي شرط على التلفاز.</p>
+
+<h2>4. tvindex.py</h2>
+<pre><code>"""تصدير فهرس خفيف لتطبيق التلفاز: tv/manifest.json وtv/top.json وtv/movies-N.json.
+
+العقد (FORMAT 1):
+- كل عمل مصفوفة، وأسماء الحقول في "fields". القارئ يقرأ بالاسم، لا بالموضع.
+- حقل جديد يُضاف في الآخر فقط. حذف حقل أو تغيير معناه = FORMAT 2.
+- لا بيانات دخول، ولا روابط تشغيل: التلفاز يبني الرابط من الرقم وحسابه المحفوظ عنده.
+"""
+import hashlib
+import json
+import shutil
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from catalog import connect
+from search import normalize
+
+FORMAT = 1
+FIELDS = ["title", "year", "poster", "vote", "tmdb_id", "other_titles", "added", "first_seen", "versions"]
+VERSION_FIELDS = ["id", "lang", "quality"]
+PART_BYTES = 3_000_000            # جزء يحمّله التلفاز ويقرؤه دون أن يثقل الذاكرة
+TOP = 100
+
+
+def build_works(conn):
+    rows = conn.execute("""
+        SELECT m.id, m.title, m.year, m.lang, m.quality, m.group_key, m.added, m.first_seen,
+               l.tmdb_id, t.title, t.title_ar, t.year, t.poster, t.vote
+        FROM movies m
+        LEFT JOIN tmdb_links l ON l.group_key = m.group_key AND l.status IN ('auto', 'manual')
+        LEFT JOIN tmdb_movies t ON t.tmdb_id = l.tmdb_id
+        ORDER BY m.id""").fetchall()
+    works = {}
+    for (mid, title, year, lang, quality, key, added, first_seen,
+         tid, t_title, t_ar, t_year, poster, vote) in rows:
+        w = works.setdefault(f"tmdb:{tid}" if tid else key, {
+            "title": t_ar or title, "year": t_year or year or "",     # العربية، وإلا كما يكتبه المزوّد
+            "poster": poster or "", "vote": round(vote or 0, 1), "tmdb_id": tid or 0,
+            "titles": set(), "added": 0, "first_seen": first_seen[:10], "versions": []})
+        w["titles"].update((title, t_title))              # للبحث في التلفاز بكل الأسماء
+        w["added"] = max(w["added"], int(added or 0))
+        w["first_seen"] = min(w["first_seen"], first_seen[:10])
+        w["versions"].append([mid, lang or "", quality or ""])
+    out = []
+    for w in works.values():
+        w["other_titles"] = sorted(t for t in w.pop("titles") if t and t != w["title"])
+        w["versions"].sort(key=lambda v: (v[1], v[2], v[0]))
+        out.append([w[f] for f in FIELDS])
+    out.sort(key=lambda row: (normalize(row[0]), row[1]))
+    return out
+
+
+def dump(data):
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def split(works, limit):
+    """أجزاء لا يتجاوز كل منها limit، ولا يُقسم عمل بين جزأين."""
+    parts, current, size = [], [], 0
+    for row in works:
+        n = len(dump(row)) + 1
+        if current and size + n &gt; limit:
+            parts.append(current)
+            current, size = [], 0
+        current.append(row)
+        size += n
+    if current:
+        parts.append(current)
+    return parts
+
+
+def export(folder="tv", part_bytes=PART_BYTES):
+    conn = connect()
+    try:
+        works = build_works(conn)
+    finally:
+        conn.close()
+    if not works:
+        raise RuntimeError("The index is empty: nothing exported, the TV keeps its last index")
+
+    folder = Path(folder)
+    new = folder.with_name(folder.name + ".new")
+    shutil.rmtree(new, ignore_errors=True)
+    new.mkdir()
+    head = {"format": FORMAT, "fields": FIELDS, "version_fields": VERSION_FIELDS}
+
+    def write(name, data):
+        body = dump(data)
+        (new / name).write_bytes(body)
+        return {"file": name, "bytes": len(body), "sha256": hashlib.sha256(body).hexdigest()}
+
+    parts = []
+    overhead = len(dump({**head, "part": 9999, "works": []}))
+    for n, chunk in enumerate(split(works, part_bytes - overhead), 1):
+        info = write(f"movies-{n}.json", {**head, "part": n, "works": chunk})
+        parts.append({**info, "works": len(chunk)})
+    i_first, i_vote = FIELDS.index("first_seen"), FIELDS.index("vote")
+    top = write("top.json", {**head,
+                             "newest": sorted(works, key=lambda w: w[i_first], reverse=True)[:TOP],
+                             "rated": sorted((w for w in works if w[i_vote]), key=lambda w: w[i_vote], reverse=True)[:TOP]})
+    manifest = {**head, "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "works": len(works), "parts": parts, "top": top}
+    write("manifest.json", manifest)        # الفهرس يكتمل بهذا الملف، آخر شيء
+
+    # تبديل المجلد دفعة واحدة: التلفاز لا يرى أبدًا manifest يشير إلى جزء غير موجود
+    old = folder.with_name(folder.name + ".old")
+    shutil.rmtree(old, ignore_errors=True)
+    if folder.exists():
+        folder.rename(old)
+    new.rename(folder)
+    shutil.rmtree(old, ignore_errors=True)
+    return f"TV index: {len(works)} works in {len(parts)} part(s)"
+
+
+if __name__ == "__main__":
+    try:
+        print(export(*sys.argv[1:2]))
+    except RuntimeError as e:
+        sys.exit(f"Error: {e}")</code></pre>
+
+<h2>5. عمل واحد، كل نسخه</h2>
+<ul>
+<li>الأعمال المربوطة بنفس فيلم TMDB تصبح عملًا واحدًا، كما في <code>find_works</code>.</li>
+<li>العنوان: العربي من TMDB، وإلا كما يكتبه المزوّد. الأسماء الأخرى في <code>other_titles</code>، ليبحث التلفاز بكل الأسماء.</li>
+<li><code>added</code> الأحدث، و<code>first_seen</code> الأقدم: نسخة جديدة لفيلم قديم لا تجعله "جديدًا".</li>
+<li>الترتيب بالعنوان المطبّع: نفس الإدخال يعطي نفس الملفات.</li>
+</ul>
+
+<h2>6. أجزاء، وقائمة جاهزة</h2>
+<ul>
+<li><strong>أجزاء من نحو 3 MB:</strong> التلفاز يحمّل ويقرأ جزءًا ثم التالي، ويعرض التقدم. لا يُقسم عمل بين جزأين.</li>
+<li><strong>top.json:</strong> أحدث 100 وأعلى 100 تقييمًا، كاملين. الشاشة الأولى تظهر فورًا، والباقي يُحمّل بعدها.</li>
+<li><strong>manifest.json:</strong> الصيغة، والحقول، وقائمة الأجزاء مع حجم وبصمة كل جزء.</li>
+</ul>
+
+<h2>7. الملفات تتغيّر دفعة واحدة</h2>
+<p>لو كتبنا الملفات مباشرة في <code>tv/</code>، قد يقرأ التلفاز <code>manifest.json</code> الجديد ثم جزءًا قديمًا. لذلك:</p>
+<ol>
+<li>نكتب كل شيء في <code>tv.new/</code>، و<code>manifest.json</code> آخرًا.</li>
+<li>نبدّل المجلدين بإعادة تسمية.</li>
+</ol>
+<p>وفهرس فارغ لا يُصدَّر أبدًا: التلفاز يحتفظ بآخر فهرس سليم.</p>
+
+<h2>8. العقد</h2>
+<p>التلفاز وبرنامجك يتطوّران بسرعات مختلفة. قد تضيف حقلًا اليوم، والتلفاز ما زال بنسخة الشهر الماضي. العقد يحدد ما يحق لكل طرف:</p>
+<table>
+<tr><th>التغيير</th><th>مسموح في FORMAT 1؟</th></tr>
+<tr><td>حقل جديد في آخر <code>fields</code></td><td>نعم: القارئ القديم يتجاهله</td></tr>
+<tr><td>حذف حقل أو تغيير معناه</td><td>لا: FORMAT 2</td></tr>
+<tr><td>تغيير ترتيب الحقول</td><td>نعم، لأن القارئ يقرأ بالاسم</td></tr>
+</table>
+<p>والقارئ يرفض صيغة لا يعرفها برسالة "حدّث التطبيق"، بدل أن يعرض بيانات خاطئة.</p>
+
+<h2>9. check_tv.py: اقرأ كما يقرأ التلفاز</h2>
+<pre><code>"""يقرأ tv/ كما يقرؤه التلفاز، ويرفض أي خرق للعقد. يُستعمل في الاختبارات."""
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+KNOWN_FORMATS = {1}
+NEEDED = {"title", "year", "versions"}            # ما لا يعمل التلفاز بدونه
+NEEDED_VERSION = {"id", "lang"}
+FORBIDDEN = ("://", "username", "password")      # لا روابط ولا بيانات دخول
+
+
+def load(folder, name, expected=None):
+    body = (folder / name).read_bytes()
+    if expected and hashlib.sha256(body).hexdigest() != expected:
+        raise ValueError(f"{name}: checksum does not match the manifest")
+    text = body.decode("utf-8")
+    for word in FORBIDDEN:
+        if word in text:
+            raise ValueError(f"{name}: contains {word!r}")
+    return json.loads(text)
+
+
+def check(folder="tv"):
+    folder = Path(folder)
+    m = load(folder, "manifest.json")
+    if m["format"] not in KNOWN_FORMATS:
+        raise ValueError(f"Unknown format {m['format']}: update the TV app")
+    fields, vfields = m["fields"], m["version_fields"]
+    if not NEEDED &lt;= set(fields) or not NEEDED_VERSION &lt;= set(vfields):
+        raise ValueError("Missing required fields")
+    f_versions, v_id = fields.index("versions"), vfields.index("id")
+    ids, total = set(), 0
+    for p in m["parts"]:
+        part = load(folder, p["file"], p["sha256"])
+        if part["fields"] != fields or len(part["works"]) != p["works"]:
+            raise ValueError(f"{p['file']}: does not match the manifest")
+        for w in part["works"]:
+            if len(w) != len(fields):
+                raise ValueError(f"{p['file']}: a work has {len(w)} fields")
+            for v in w[f_versions]:
+                if len(v) != len(vfields) or not isinstance(v[v_id], int) or v[v_id] in ids:
+                    raise ValueError(f"{p['file']}: bad or repeated version {v}")
+                ids.add(v[v_id])
+        total += len(part["works"])
+    if total != m["works"]:
+        raise ValueError("The parts do not add up to the manifest")
+    load(folder, m["top"]["file"], m["top"]["sha256"])
+    return f"OK: format {m['format']}, {total} works, {len(ids)} versions, {len(m['parts'])} part(s)"
+
+
+if __name__ == "__main__":
+    try:
+        print(check(*sys.argv[1:2]))
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        sys.exit(f"Contract broken: {e}")</code></pre>
+<p>جرّبناه على ملفات كسرناها عمدًا:</p>
+<table>
+<tr><th>الخرق</th><th>النتيجة</th></tr>
+<tr><td>format 2</td><td>Unknown format 2: update the TV app</td></tr>
+<tr><td>حقل جديد في الآخر</td><td>OK</td></tr>
+<tr><td>حذف حقل title</td><td>Missing required fields</td></tr>
+<tr><td>جزء تغيّر وبصمته قديمة</td><td>checksum does not match</td></tr>
+<tr><td>رابط تشغيل داخل الملف</td><td>contains '://'</td></tr>
+<tr><td>نفس النسخة في عملين</td><td>bad or repeated version</td></tr>
+<tr><td>جزء مفقود</td><td>No such file</td></tr>
+</table>
+
+<h2>10. tv-reader.js: القارئ في تطبيق التلفاز</h2>
+<pre><code>// قارئ الفهرس في تطبيق التلفاز: يقرأ بالاسم، ويرفض صيغة لا يعرفها.
+const KNOWN_FORMATS = [1];
+
+async function getJson(base, name) {
+  const r = await fetch(`${base}/${name}`);
+  if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
+  return r.json();
+}
+
+function toObjects(rows, fields, versionFields) {
+  return rows.map(row =&gt; {
+    const w = Object.fromEntries(fields.map((f, i) =&gt; [f, row[i]]));
+    w.versions = w.versions.map(v =&gt; Object.fromEntries(versionFields.map((f, i) =&gt; [f, v[i]])));
+    return w;
+  });
+}
+
+async function loadIndex(base, onProgress = () =&gt; {}) {
+  const m = await getJson(base, "manifest.json");
+  if (!KNOWN_FORMATS.includes(m.format)) throw new Error("Update the TV app: unknown index format " + m.format);
+  const top = await getJson(base, m.top.file);          // الشاشة الأولى جاهزة بسرعة
+  const works = [];
+  for (const [n, p] of m.parts.entries()) {
+    const part = await getJson(base, p.file);
+    works.push(...toObjects(part.works, m.fields, m.version_fields));
+    onProgress(n + 1, m.parts.length);
+  }
+  return {
+    generated: m.generated,
+    newest: toObjects(top.newest, m.fields, m.version_fields),
+    rated: toObjects(top.rated, m.fields, m.version_fields),
+    works,
+  };
+}
+
+if (typeof module !== "undefined") module.exports = { loadIndex };</code></pre>
+<p>يقرأ <code>top.json</code> أولًا لتظهر الشاشة الأولى، ثم الأجزاء، ويحوّل المصفوفات إلى كائنات بالأسماء. باقي تطبيقك يعمل بكائنات عادية: <code>w.title</code> و<code>w.versions[0].lang</code>.</p>
+
+<h2>11. tvshare.py: الفهرس على الشبكة المنزلية</h2>
+<pre><code>"""يقدّم مجلد tv/ للتلفاز على الشبكة المنزلية، للقراءة فقط.
+
+لا يقدّم إلا ملفات الفهرس الخفيف: لا قاعدة البيانات، ولا الإعدادات، ولا الأسرار.
+يعيد التصدير عندما يكون الفهرس أحدث من tv/manifest.json.
+"""
+import re
+import socket
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import tvindex
+from catalog import DB
+
+PORT = 8850
+FOLDER = Path("tv")
+ALLOWED = re.compile(r"^/(manifest|top|movies-\d{1,4})\.json$")
+
+
+def refresh():
+    manifest = FOLDER / "manifest.json"
+    if DB.exists() and (not manifest.exists() or DB.stat().st_mtime &gt; manifest.stat().st_mtime):
+        print(tvindex.export(FOLDER))
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if not ALLOWED.match(self.path):
+            return self.reply(404, b"Not Found")
+        if self.path == "/manifest.json":
+            try:
+                refresh()
+            except Exception as e:            # التلفاز يأخذ آخر فهرس سليم
+                print("Export failed:", e)
+        path = FOLDER / self.path[1:]
+        if not path.exists():
+            return self.reply(404, b"Not Found")
+        self.reply(200, path.read_bytes(), "application/json; charset=utf-8")
+
+    def reply(self, code, body, kind="text/plain"):
+        self.send_response(code)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+def lan_address():
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("192.168.0.1", 9))           # لا يُرسل شيء: فقط لمعرفة عنوان هذا الحاسوب
+            return s.getsockname()[0]
+        except OSError:
+            return "127.0.0.1"
+
+
+if __name__ == "__main__":
+    print(f"TV index: http://{lan_address()}:{PORT}/manifest.json  (Ctrl+C to stop)")
+    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()</code></pre>
+<ul>
+<li><strong>قائمة بيضاء:</strong> أربعة أشكال أسماء فقط. <code>/catalog.db</code> و<code>/../catalog.db</code> و<code>/settings.json</code> كلها 404.</li>
+<li><strong>GET فقط:</strong> أي طريقة أخرى ترفض.</li>
+<li><strong>تصدير عند الحاجة:</strong> عندما يطلب التلفاز <code>manifest.json</code> والفهرس أحدث منه. لا تصدير إذا لم يتغيّر شيء.</li>
+<li><strong>فشل التصدير</strong> لا يوقف الخادم: التلفاز يأخذ آخر فهرس سليم.</li>
+</ul>
+<div class="warning"><strong>0.0.0.0</strong> يعني أن أي جهاز على شبكتك يصل إليه، عكس <code>app.py</code> الذي يبقى على 127.0.0.1. الملفات بلا أسرار، لكن: شغّله في البيت فقط، لا في شبكة مقهى. وعندما يسألك جدار حماية Windows، اسمح للشبكات الخاصة (Private) فقط.</div>
+
+<h2>12. جرّب</h2>
+<pre><code>python sync.py
+python match.py
+python tvindex.py
+python check_tv.py</code></pre>
+<pre><code>TV index: 10 works in 1 part(s)
+OK: format 1, 10 works, 15 versions, 1 part(s)</code></pre>
+<p>15 نسخة أصبحت 10 أعمال. "أميلي" عمل واحد بأربع نسخ: AR وEN/HD وFR وFR/4K. جرّب أجزاء صغيرة لترى التقسيم:</p>
+<pre><code>python -c "import tvindex; print(tvindex.export('tv', part_bytes=700))"</code></pre>
+<p>ثم شغّل <code>python tvshare.py</code>، وافتح الرابط الذي يطبعه من هاتفك على نفس الشبكة. وبعد <code>sync.py</code> جديد، الطلب التالي يُصدّر فهرسًا جديدًا تلقائيًا.</p>
+<div class="success">قرأنا الفهرس بـ<code>tv-reader.js</code> عبر <code>tvshare.py</code>: عشرة أعمال، والقائمة الجاهزة، و"أميلي" بنسخها الأربع.</div>
+
+<h2>13. Debugging: أخطاء شائعة</h2>
+<ul>
+<li><strong>التلفاز لا يصل:</strong> الحاسوب والتلفاز على نفس الشبكة؟ جدار الحماية سمح بالشبكات الخاصة؟ جرّب الرابط من الهاتف أولًا.</li>
+<li><strong>العنوان يتغيّر بعد إعادة تشغيل الراوتر:</strong> احجز عنوانًا ثابتًا للحاسوب في إعدادات الراوتر (DHCP reservation).</li>
+<li><strong>CORS في تطبيق التلفاز:</strong> إذا كان تطبيقك صفحة من مصدر آخر، أضف Header ‏<code>Access-Control-Allow-Origin</code> في <code>reply</code>.</li>
+<li><strong>التلفاز يعرض فهرسًا قديمًا:</strong> <code>Cache-Control: no-cache</code> موجود. تحقق من <code>generated</code> في manifest.</li>
+<li><strong>Unknown format:</strong> غيّرت FORMAT ولم تحدّث التطبيق. هذا مقصود.</li>
+</ul>
+
+<h2>14. Prompt جيد لهذا الدرس</h2>
+<pre><code>Here is my TV index contract (tvindex.py docstring and check_tv.py).
+I want to add a "runtime" field and rename "vote" to "rating".
+For each change, tell me if it keeps FORMAT 1 or needs FORMAT 2,
+and what an old TV app would show after the change.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>هذا عقد فهرس التلفاز عندي (وصف tvindex.py وcheck_tv.py).<br>أريد إضافة حقل "runtime" وتغيير اسم "vote" إلى "rating".<br>لكل تغيير، أخبرني هل يبقى FORMAT 1 أم يحتاج FORMAT 2،<br>وماذا سيعرض تطبيق تلفاز قديم بعد التغيير.</p></div></details>
+
+<h2>15. Prompt لتطبيق التلفاز</h2>
+<pre><code>Here is tv-reader.js. My TV app is a web app on an old TV browser.
+Use loadIndex() to show top.json first, then a progress bar while parts load.
+Do not change the file format, and do not store any provider password in the index.</code></pre>
+<details class="tr"><summary>الترجمة</summary><div class="tr-body"><p>هذا tv-reader.js. تطبيق التلفاز عندي تطبيق ويب على متصفح تلفاز قديم.<br>استعمل loadIndex() لعرض top.json أولًا، ثم شريط تقدّم أثناء تحميل الأجزاء.<br>لا تغيّر صيغة الملفات، ولا تحفظ أي كلمة مرور للمزوّد في الفهرس.</p></div></details>
+
+<h2>16. تمرين</h2>
+<div class="exercise">
+<p>أضف حقل <code>runtime</code> (بالدقائق، من <code>link_evidence.tmdb_minutes</code>) في آخر <code>FIELDS</code>. شغّل <code>check_tv.py</code>، ثم اقرأ الملفات بـ<code>tv-reader.js</code> القديم. يجب أن يعمل الاثنان دون تعديل.</p>
+</div>
+
+<h2>17. تمرين ثانٍ</h2>
+<div class="exercise">
+<p>في <code>tvshare.py</code>، أضف مسار <code>/health</code> يعيد <code>generated</code> وعدد الأعمال فقط. ثم تأكد أن القائمة البيضاء ما زالت ترفض كل شيء آخر.</p>
+</div>
+
+<h2>18. اختبار ذاتي</h2>
+<ol class="quiz">
+<li data-choices="التلفاز يبنيه من رقم النسخة وحسابه المحفوظ|يوجد في movies-N.json|يطلبه من tvshare.py" data-answer="0">من أين يأتي رابط التشغيل في التلفاز؟</li>
+<li data-choices="أسماء الحقول تُكتب مرة واحدة|لأن التلفاز لا يقرأ الكائنات|لأنها تُضغط بـgzip" data-answer="0">لماذا المصفوفات أصغر من الكائنات؟</li>
+<li data-choices="FORMAT 1، لأن القارئ القديم يتجاهله|FORMAT 2|لا يمكن" data-answer="0">أضفت حقلًا في آخر fields. أي صيغة؟</li>
+<li data-choices="نكتب في tv.new ثم نبدّل المجلدين|نكتب manifest أولًا|نحذف tv ثم نكتب" data-answer="0">كيف لا يرى التلفاز manifest جديدًا مع جزء قديم؟</li>
+<li data-choices="لأن الشاشة الأولى تظهر قبل تحميل كل الأجزاء|لأنها أصغر من manifest|لأن العقد يتطلبها" data-answer="0">لماذا top.json؟</li>
+<li data-choices="أربعة أشكال أسماء فقط، في مجلد tv|كل ملفات المشروع للقراءة|catalog.db وحده" data-answer="0">ماذا يقدّم tvshare.py؟</li>
+</ol>
+
+<details class="details">
+<summary><strong>إظهار الأجوبة</strong></summary>
+<ol>
+<li>التلفاز، فلا سر في الملفات.</li>
+<li>الأسماء مرة واحدة في fields.</li>
+<li>FORMAT 1.</li>
+<li>مجلد مؤقت ثم تبديل.</li>
+<li>شاشة أولى سريعة.</li>
+<li>قائمة بيضاء صغيرة.</li>
+</ol>
+</details>
+
+<h2>19. مهمة المشروع</h2>
+<div class="exercise">
+<p>أضف <code>tvindex.py</code> و<code>check_tv.py</code> و<code>tvshare.py</code> و<code>tv-reader.js</code>، وأضف <code>tv/</code> و<code>tv.new/</code> و<code>tv.old/</code> إلى <code>.gitignore</code>، ثم:</p>
+<ul>
+<li>صدّر الفهرس وافحصه، وطابق النتائج مع القسم 12.</li>
+<li>افتح <code>manifest.json</code> من هاتفك عبر <code>tvshare.py</code>.</li>
+<li>إذا كان عندك تطبيق تلفاز: ضع فيه <code>tv-reader.js</code> واعرض <code>top.json</code>.</li>
+</ul>
+<pre><code>git add .
+git commit -m "Light TV index with a format contract"</code></pre>
+</div>
+
+<h2>20. جسر إلى الدرس القادم</h2>
+<p>المشروع الآن كبير: تحديث، وربط، وأدلة، وAI، وGitHub، وتلفاز. وكل جزء جرّبناه يدويًا بالخوادم الوهمية. في الدرس الأخير نحوّل هذه التجارب إلى اختبارات آلية تعمل مع كل push، فلا يكسر تعديل اليوم ما بنيناه أمس.</p>
+
+<h2>21. خلاصة الدرس</h2>
+<div class="summary">
+<strong>فهرس خفيف</strong> → عمل واحد بكل نسخه، بلا أسرار ولا روابط.<br>
+<strong>مصفوفات + fields</strong> → نصف الحجم، والقراءة بالاسم.<br>
+<strong>أجزاء + top.json</strong> → شاشة أولى سريعة، وذاكرة مريحة.<br>
+<strong>tv.new ثم تبديل</strong> → لا خليط بين قديم وجديد.<br>
+<strong>العقد</strong> → حقل في الآخر = نفس الصيغة، وغير ذلك = FORMAT 2.<br>
+<strong>tvshare.py</strong> → مجلد واحد، قائمة بيضاء، GET فقط، شبكة البيت فقط.<br>
+<strong>قاعدة Vibe Coding:</strong> عندما يتكلم برنامجان، اكتب العقد أولًا، ثم اطلب من AI فاحصًا يرفض كل خرق له.
+</div>
+
+<div class="lesson-nav">
+<a class="nav-btn nav-next" href="#lesson-50">الدرس السابق: ذاكرة بين التشغيلات</a>
+<span class="nav-btn nav-disabled">الدرس 52 قريبًا</span>
+</div>
+</article>
